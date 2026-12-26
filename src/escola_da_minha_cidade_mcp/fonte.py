@@ -1,0 +1,73 @@
+"""Proveniência: bloco `fonte` e `cruzamento_sugerido` de toda resposta.
+
+Mesmas convenções dos projetos irmãos: dá para citar e repetir a consulta
+fora do servidor, e o código IBGE do município aponta para o cruzamento
+com os outros três conectores. Nenhum servidor chama o outro.
+"""
+
+from __future__ import annotations
+
+import re
+from typing import Any
+
+from .config import URL_FONTE_OFICIAL
+
+FONTE_OFICIAL = "INEP — Censo Escolar e IDEB (dados abertos)"
+
+LIMITACOES = [
+    "Dado anual (Censo Escolar) e bienal (IDEB); toda resposta declara o ano.",
+    "IDEB reflete contexto socioeconômico e participação, não só a escola; "
+    "este servidor não ordena escolas por qualidade.",
+    "Sem ENEM por escola/cidade: o INEP não divulga esse agregado desde 2015.",
+    "Sem endereço, bairro ou CEP na tabela de escola do Censo 2025.",
+    "Só agregados por escola/município; nenhum dado de aluno é usado.",
+]
+
+PROJETOS_IRMAOS = [
+    "mcp-portal-transparencia",
+    "preco-na-bomba-mcp",
+    "siconfi-mcp",
+]
+
+
+def montar_fonte(
+    *,
+    ano_censo: int | None = None,
+    ano_ideb: int | None = None,
+    amostra: int | None = None,
+    metodo: str | None = None,
+) -> dict[str, Any]:
+    """Bloco de proveniência que acompanha toda resposta de consulta."""
+    fonte: dict[str, Any] = {
+        "fonte_oficial": FONTE_OFICIAL,
+        "url_fonte": URL_FONTE_OFICIAL,
+        "limitacoes": list(LIMITACOES),
+    }
+    if ano_censo is not None:
+        fonte["ano_censo"] = ano_censo
+    if ano_ideb is not None:
+        fonte["ano_ideb"] = ano_ideb
+    if amostra is not None:
+        fonte["amostra"] = amostra
+    if metodo:
+        fonte["metodo"] = metodo
+    return fonte
+
+
+def cruzamento_sugerido(codigo_ibge: str) -> dict[str, Any]:
+    """Handoff estruturado para os projetos irmãos, pelo código IBGE.
+
+    Nenhum servidor chama o outro: quem cruza é o assistente, com os
+    conectores instalados lado a lado.
+    """
+    digitos = re.sub(r"\D", "", codigo_ibge or "")
+    return {
+        "identificador": {"tipo": "codigo_ibge_municipio", "valor": digitos},
+        "projetos_irmaos": list(PROJETOS_IRMAOS),
+        "pergunta": (
+            "Consultar este município nos conectores irmãos: dinheiro federal "
+            "que chegou à cidade (Portal da Transparência), custo de "
+            "abastecer e cozinhar (Preço na Bomba) e finanças da prefeitura "
+            "(SICONFI)."
+        ),
+    }
