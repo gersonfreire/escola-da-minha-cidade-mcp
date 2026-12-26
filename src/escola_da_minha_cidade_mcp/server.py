@@ -1,9 +1,10 @@
 """Servidor MCP das escolas e do IDEB da cidade (dados abertos do INEP).
 
-Estrutura inicial: expõe `cobertura_e_metodologia`, que declara o estado
-do projeto, a fonte e as limitações. As ferramentas de consulta do MVP
-entram depois do pipeline de ingestão (ROADMAP, itens 1 e 2). Nada aqui
-inventa dado: sem base gerada, a resposta diz isso.
+MVP com cinco ferramentas sobre a base local gerada pelo pipeline de
+ingestão (`escola-da-minha-cidade-atualizar`): escolas da cidade, ficha
+da escola, IDEB da cidade, infraestrutura escolar e cobertura/
+metodologia. Nada aqui inventa dado: sem base gerada, a resposta diz
+isso e instrui como gerar.
 """
 
 from __future__ import annotations
@@ -18,19 +19,20 @@ from typing import Any
 from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 
-from . import __version__, exportacao, roteiros
+from . import __version__, consultas, exportacao, roteiros
 from .config import Config
-from .fonte import LIMITACOES, cruzamento_sugerido, montar_fonte
+from .fonte import cruzamento_sugerido, montar_fonte
 
 INSTRUCOES = """\
 Consulta as escolas e o IDEB da cidade nos dados abertos do INEP (Censo
 Escolar e IDEB por escola, rede e município).
 
-Estado atual: em desenvolvimento. O spike de validação da fonte está
-concluído e o pipeline de ingestão é o próximo passo; por enquanto a
-única ferramenta é cobertura_e_metodologia, que declara fonte, cobertura
-medida e limitações. Não invente escola, IDEB nem número nenhum a partir
-deste servidor enquanto as ferramentas de consulta não existirem.
+Ferramentas: escolas_da_cidade, ficha_da_escola, ideb_da_cidade,
+infraestrutura_escolar e cobertura_e_metodologia, sobre a base local
+gerada por escola-da-minha-cidade-atualizar. Se uma consulta responder
+que a base ainda não foi gerada, repasse a instrução da resposta e não
+invente escola, IDEB nem número nenhum. Cidade pode ser nome+UF ou
+código IBGE; nome repetido em várias UFs devolve candidatos, peça a UF.
 
 Limitações que valem desde já:
 - ENEM por escola/cidade não existe como divulgação oficial desde 2015 e
@@ -174,60 +176,116 @@ def _com_formato(ferramenta: str):
 
 
 @mcp.tool(
+    title="Escolas da cidade",
+    description=(
+        "Escolas em atividade do município (nome+UF ou código IBGE), por "
+        "rede e etapa, com matrículas, docentes, turmas e infraestrutura "
+        "resumida; resumo por rede e etapa e ordem neutra por nome, sem "
+        "ranking. Ano do Censo declarado. Aceita formato='markdown' ou 'csv'."
+    ),
+    annotations=LEITURA,
+)
+@_com_formato("escolas_da_cidade")
+def escolas_da_cidade(
+    cidade: str = "",
+    uf: str = "",
+    codigo_ibge: str = "",
+    rede: str = "",
+    etapa: str = "",
+    limite: int = 50,
+    ano_censo: int = 0,
+) -> dict[str, Any]:
+    """Escolas em atividade da cidade, com bloco `fonte`."""
+    return consultas.escolas_da_cidade(
+        cidade, uf, codigo_ibge, rede, etapa, limite, ano_censo
+    )
+
+
+@mcp.tool(
+    title="Ficha da escola",
+    description=(
+        "Uma escola pelo código INEP ou por nome+cidade: rede, situação, "
+        "etapas, matrículas, turmas, docentes, alunos por turma, "
+        "infraestrutura e série do IDEB quando divulgada. Nome ambíguo "
+        "devolve candidatos. Aceita formato='markdown' ou 'csv'."
+    ),
+    annotations=LEITURA,
+)
+@_com_formato("ficha_da_escola")
+def ficha_da_escola(
+    codigo_inep: str = "",
+    nome: str = "",
+    cidade: str = "",
+    uf: str = "",
+    codigo_ibge: str = "",
+    ano_censo: int = 0,
+) -> dict[str, Any]:
+    """Ficha da escola, com bloco `fonte`."""
+    return consultas.ficha_da_escola(
+        codigo_inep, nome, cidade, uf, codigo_ibge, ano_censo
+    )
+
+
+@mcp.tool(
+    title="IDEB da cidade",
+    description=(
+        "IDEB das redes do município (municipal, estadual, pública) por "
+        "etapa, com série histórica, variação do último ciclo e cobertura "
+        "de escolas com IDEB divulgado. Ano sem valor é sem divulgação, "
+        "nunca zero. Aceita formato='markdown' ou 'csv'."
+    ),
+    annotations=LEITURA,
+)
+@_com_formato("ideb_da_cidade")
+def ideb_da_cidade(
+    cidade: str = "",
+    uf: str = "",
+    codigo_ibge: str = "",
+    etapa: str = "",
+    rede: str = "",
+) -> dict[str, Any]:
+    """IDEB da cidade por rede e etapa, com bloco `fonte`."""
+    return consultas.ideb_da_cidade(cidade, uf, codigo_ibge, etapa, rede)
+
+
+@mcp.tool(
+    title="Infraestrutura escolar",
+    description=(
+        "Quantas escolas em atividade da cidade têm biblioteca, "
+        "laboratórios, quadra, internet, água potável e itens de "
+        "acessibilidade, com percentual e denominador declarados em cada "
+        "item. Aceita formato='markdown' ou 'csv'."
+    ),
+    annotations=LEITURA,
+)
+@_com_formato("infraestrutura_escolar")
+def infraestrutura_escolar(
+    cidade: str = "",
+    uf: str = "",
+    codigo_ibge: str = "",
+    rede: str = "",
+    ano_censo: int = 0,
+) -> dict[str, Any]:
+    """Infraestrutura das escolas da cidade, com bloco `fonte`."""
+    return consultas.infraestrutura_escolar(
+        cidade, uf, codigo_ibge, rede, ano_censo
+    )
+
+
+@mcp.tool(
     title="Cobertura e metodologia",
     description=(
-        "Estado do projeto, fonte oficial (Censo Escolar e IDEB do INEP), "
-        "cobertura medida no spike de validação, limitações declaradas "
-        "(ENEM fora do MVP, sem endereço/bairro, sem ranking de escolas) e "
-        "próximos passos do roadmap. Use para saber o que este servidor já "
-        "responde e o que ainda não responde. Aceita formato='markdown' "
-        "ou 'csv'."
+        "Estado do projeto, cobertura da base local (anos do Censo e do "
+        "IDEB, registros, municípios), metodologia do pipeline e "
+        "limitações declaradas (ENEM fora do MVP, sem endereço/bairro, "
+        "sem ranking). Aceita formato='markdown' ou 'csv'."
     ),
     annotations=LEITURA,
 )
 @_com_formato("cobertura_e_metodologia")
 def cobertura_e_metodologia() -> dict[str, Any]:
     """Cobertura, metodologia e limitações, com bloco `fonte`."""
-    return {
-        "estado": "em_desenvolvimento",
-        "versao": __version__,
-        "ferramentas_disponiveis": ["cobertura_e_metodologia"],
-        "ferramentas_planejadas_mvp": [
-            "escolas_da_cidade",
-            "ficha_da_escola",
-            "ideb_da_cidade",
-            "infraestrutura_escolar",
-        ],
-        "cobertura_medida_no_spike": {
-            "censo_escolar_2025": {
-                "escolas": 214192,
-                "escolas_em_atividade": 180540,
-                "municipios": 5571,
-                "matriculas_educacao_basica": 46018380,
-            },
-            "ideb_2025": {
-                "serie_historica": (
-                    "anos iniciais e finais desde 2005; ensino médio desde 2017, "
-                    "no mesmo arquivo"
-                ),
-                "ideb_preenchido_escolas": "64% a 79% conforme a etapa",
-                "ideb_preenchido_municipios": "82% a 95% conforme a etapa",
-            },
-        },
-        "limitacoes": list(LIMITACOES),
-        "proximo_passo": (
-            "Pipeline de ingestão com base local (ROADMAP, item 1), depois as "
-            "ferramentas do MVP (item 2)."
-        ),
-        "fonte": montar_fonte(
-            ano_censo=2025,
-            ano_ideb=2025,
-            metodo=(
-                "Spike de validação sobre os arquivos oficiais baixados em "
-                "25/12/2026; relatório em docs/validacao-fonte-inep.md."
-            ),
-        ),
-    }
+    return consultas.cobertura_e_metodologia()
 
 
 # ---------------------------------------------------------------- roteiros
@@ -276,7 +334,7 @@ def main(argv: list[str] | None = None) -> None:
     transporte = args.transporte or config.transporte
     if transporte == "http":
         print(
-            "O modo HTTP protegido ainda não entrou (ROADMAP, item 9); "
+            "O modo HTTP protegido ainda não entrou (ROADMAP, item 6); "
             "por enquanto use o transporte stdio.",
             file=sys.stderr,
         )

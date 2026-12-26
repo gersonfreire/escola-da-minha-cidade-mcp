@@ -3,15 +3,16 @@
 Cada roteiro orienta a consulta pelas ferramentas do MVP e fixa as
 ressalvas da fonte: ano do dado declarado, IDEB com contexto e sem
 ranking de escolas, escola sem IDEB divulgado dita assim (nunca zero) e
-nenhum número inventado enquanto a ferramenta pedida não existir.
+nenhum número inventado quando a base local ainda não foi gerada.
 """
 
 from __future__ import annotations
 
 _GUARDA = (
-    "Se a ferramenta indicada ainda não estiver disponível neste servidor, "
-    "chame cobertura_e_metodologia, diga o estado atual do projeto e não "
-    "invente escola, IDEB nem número nenhum. "
+    "Se a resposta disser que a base local ainda não foi gerada, chame "
+    "cobertura_e_metodologia, repasse a instrução de gerar a base com "
+    "escola-da-minha-cidade-atualizar e não invente escola, IDEB nem "
+    "número nenhum. "
 )
 _RESSALVAS = (
     "Declare o ano do Censo e do IDEB do bloco fonte. IDEB reflete contexto "

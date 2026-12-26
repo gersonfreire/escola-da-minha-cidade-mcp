@@ -15,6 +15,7 @@ from escola_da_minha_cidade_mcp.server import cobertura_e_metodologia, mcp
 def _sessao_limpa(monkeypatch):
     server._respostas_por_sessao.clear()
     monkeypatch.delenv("ESCOLA_DA_MINHA_CIDADE_PEDIDO_ESTRELA", raising=False)
+    monkeypatch.setenv("ESCOLA_DA_MINHA_CIDADE_BASE", "/tmp/nao-existe-escolas.db")
     yield
     server._respostas_por_sessao.clear()
 

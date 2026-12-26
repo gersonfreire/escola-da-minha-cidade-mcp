@@ -7,16 +7,14 @@ projetos irmãos. A fila é renumerada conforme os itens concluem.
 
 | Prioridade | Item | Tipo | Valor | Complexidade |
 |---|---|---|---|---|
-| 1 | Pipeline de ingestão + base local (retomada de download, validação de schema, publicação atômica) | Fundação | 5 | 3 |
-| 2 | MVP: 5 ferramentas (`escolas_da_cidade`, `ficha_da_escola`, `ideb_da_cidade`, `infraestrutura_escolar`, `cobertura_e_metodologia`); os 3 roteiros já estão prontos | Recurso | 5 | 3 |
-| 3 | Raio-x da educação da cidade | Recurso | 4 | 2 |
-| 4 | Comparar cidades (porte declarado, recusa quando anos/recortes não coincidirem) | Recurso | 4 | 3 |
-| 5 | Evolução da rede entre ciclos do IDEB | Recurso | 4 | 3 |
-| 6 | Imagem Docker no GHCR | Adoção | 3 | 2 |
-| 7 | Testar clientes MCP de verdade, com versão e data | Validação | 3 | 3 |
-| 8 | HTTP protegido | Fundação | 3 | 4 |
-| 9 | Doações pelo Patreon | Sustentação | 2 | 1 |
-| 10 | Recursos gratuitos e pagos com OAuth (modo local gratuito e completo) | Sustentação | 3 | 5 |
+| 1 | Raio-x da educação da cidade | Recurso | 4 | 2 |
+| 2 | Comparar cidades (porte declarado, recusa quando anos/recortes não coincidirem) | Recurso | 4 | 3 |
+| 3 | Evolução da rede entre ciclos do IDEB | Recurso | 4 | 3 |
+| 4 | Imagem Docker no GHCR | Adoção | 3 | 2 |
+| 5 | Testar clientes MCP de verdade, com versão e data | Validação | 3 | 3 |
+| 6 | HTTP protegido | Fundação | 3 | 4 |
+| 7 | Doações pelo Patreon | Sustentação | 2 | 1 |
+| 8 | Recursos gratuitos e pagos com OAuth (modo local gratuito e completo) | Sustentação | 3 | 5 |
 
 ## Fora do MVP, com motivo
 
@@ -38,3 +36,12 @@ projetos irmãos. A fila é renumerada conforme os itens concluem.
 - Pacote genérico dos irmãos: exportação Markdown/CSV com fonte dentro
   do conteúdo e parcialidade sinalizada, pedido de estrela uma vez por
   sessão, `cruzamento_sugerido` nas respostas com município e 3 roteiros.
+- Pipeline de ingestão + base local: download com retomada e nova
+  tentativa, validação de schema abortando a carga em divergência,
+  descartes contados por motivo, publicação atômica do SQLite
+  preservando anos acumulados; só agregados por escola/município.
+- MVP: 5 ferramentas (`escolas_da_cidade`, `ficha_da_escola`,
+  `ideb_da_cidade`, `infraestrutura_escolar`,
+  `cobertura_e_metodologia`) com os 3 roteiros, filtro de situação de
+  funcionamento declarado, denominador explícito e faltante nunca
+  virando zero.

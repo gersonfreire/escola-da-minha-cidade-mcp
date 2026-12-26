@@ -10,16 +10,17 @@ School Census (Censo Escolar) and IDEB results by school, school network
 and municipality. An independent, unofficial project, not affiliated with
 INEP.
 
-> **Current state: in development, not yet published.** The source
+> **Current state: MVP implemented, not yet published.** The source
 > validation spike is done ([docs/validacao-fonte-inep.md](docs/validacao-fonte-inep.md),
-> in Portuguese): the School Census and IDEB support the MVP. Next step is
-> the ingestion pipeline with a local database. See [ROADMAP.md](ROADMAP.md).
+> in Portuguese) and the ingestion pipeline with the five MVP tools
+> already works over the local database. The first release (GitHub,
+> PyPI and the MCP registry) is still pending. See [ROADMAP.md](ROADMAP.md).
 
 If this project is useful to you, **please star the repository**:
 https://github.com/gersonfreire/escola-da-minha-cidade-mcp — it is the
 simplest signal that it is worth continuing.
 
-## What it will answer (MVP)
+## What it answers (MVP)
 
 1. Which schools are in my city, by network and stage (daycare,
    preschool, elementary, high school)?
@@ -30,14 +31,32 @@ simplest signal that it is worth continuing.
    denominators?
 4. How many students, classes and teachers does school X have?
 
-Planned MVP tools: `escolas_da_cidade`, `ficha_da_escola`,
-`ideb_da_cidade`, `infraestrutura_escolar` and `cobertura_e_metodologia`,
-plus 3 ready-made prompts. Today the server exposes only
-`cobertura_e_metodologia`, which states the project status and the source
-limitations — already with the siblings' generic package wired in:
+MVP tools: `escolas_da_cidade`, `ficha_da_escola`, `ideb_da_cidade`,
+`infraestrutura_escolar` and `cobertura_e_metodologia`, plus 3
+ready-made prompts and the siblings' generic package wired in:
 Markdown/CSV export (`formato`), a star request once per session, and
-`cruzamento_sugerido` on answers mentioning a municipality. Tool names and answers are in Portuguese, like the sibling
-projects.
+`cruzamento_sugerido` on answers mentioning a municipality. Tool names
+and answers are in Portuguese, like the sibling projects.
+
+## Building the local database
+
+There is no per-school query API and no key: data comes from INEP's
+official annual files, downloaded once to your machine.
+
+```bash
+escola-da-minha-cidade-atualizar
+```
+
+It downloads the School Census and the six IDEB files of the latest
+edition (about 800 MB combined in the 2025 edition, resumable if the
+connection drops), validates each file's schema — a mismatch aborts
+the whole load, never loads halfway — counts discards by reason and
+publishes the SQLite database at `dados/escolas.db` atomically,
+preserving accumulated years. Without a generated database, tools
+explain how to build one instead of inventing numbers. Point to
+another database with `ESCOLA_DA_MINHA_CIDADE_BASE=/path/escolas.db`.
+Only aggregates by school/municipality enter the database; student
+microdata is never downloaded.
 
 ## Limitations stated from day one
 

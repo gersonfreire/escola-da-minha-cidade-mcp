@@ -26,3 +26,19 @@ versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
   não contam), `cruzamento_sugerido` estruturado nas respostas com
   município, pelo código IBGE, e 3 roteiros prontos com as ressalvas da
   fonte.
+- Pipeline de ingestão (`escola-da-minha-cidade-atualizar`): baixa o
+  Censo Escolar e os seis arquivos do IDEB da edição mais recente com
+  retomada de download e nova tentativa, valida o schema de cada
+  arquivo abortando a carga inteira em divergência, conta descartes por
+  motivo e publica a base local SQLite de forma atômica, preservando
+  os anos acumulados. Só agregados por escola/município; microdados de
+  aluno nunca são baixados. Lista de 5.571 municípios do IBGE no
+  pacote para resolver nome de cidade sem rede.
+- Ferramentas do MVP sobre a base local: `escolas_da_cidade` (escolas
+  em atividade por rede e etapa, ordem neutra), `ficha_da_escola`
+  (código INEP ou nome+cidade, com série do IDEB), `ideb_da_cidade`
+  (redes por etapa, série histórica e cobertura com denominador) e
+  `infraestrutura_escolar` (percentual com denominador explícito);
+  `cobertura_e_metodologia` passa a declarar a cobertura da base
+  gerada. Faltante é dito como faltante, nunca zero; nenhum ranking de
+  qualidade.

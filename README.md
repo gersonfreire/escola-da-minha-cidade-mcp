@@ -9,16 +9,17 @@ Servidor MCP (Model Context Protocol) sobre os dados abertos do INEP: Censo
 Escolar e IDEB por escola, rede e município. Projeto independente e não
 oficial, sem vínculo com o INEP.
 
-> **Estado atual: em desenvolvimento, ainda não publicado.** O spike de
-> validação da fonte está concluído ([docs/validacao-fonte-inep.md](docs/validacao-fonte-inep.md)):
-> Censo Escolar e IDEB sustentam o MVP. O próximo passo é o pipeline de
-> ingestão com base local. Veja o [ROADMAP.md](ROADMAP.md).
+> **Estado atual: MVP implementado, ainda não publicado.** O spike de
+> validação da fonte está concluído ([docs/validacao-fonte-inep.md](docs/validacao-fonte-inep.md))
+> e o pipeline de ingestão com as cinco ferramentas do MVP já funciona
+> sobre a base local. Falta a primeira publicação (GitHub, PyPI e
+> registro MCP). Veja o [ROADMAP.md](ROADMAP.md).
 
 Se este projeto for útil para você, **dê uma estrela no repositório**:
 https://github.com/gersonfreire/escola-da-minha-cidade-mcp — é o sinal mais
 simples de que vale continuar.
 
-## O que ele vai responder (MVP)
+## O que ele responde (MVP)
 
 1. Quais são as escolas da minha cidade, por rede e etapa (creche,
    pré-escola, fundamental, médio)?
@@ -28,14 +29,38 @@ simples de que vale continuar.
    e acessibilidade — com percentual e denominador declarados?
 4. Quantos alunos, turmas e professores tem a escola X?
 
-Ferramentas planejadas do MVP: `escolas_da_cidade`, `ficha_da_escola`,
+Ferramentas do MVP: `escolas_da_cidade`, `ficha_da_escola`,
 `ideb_da_cidade`, `infraestrutura_escolar` e `cobertura_e_metodologia`,
 com 3 roteiros prontos ("Escolas da minha cidade", "Como está a educação
-da minha cidade" e "Comparar a educação entre cidades"). Hoje o servidor
-expõe apenas `cobertura_e_metodologia`, que declara o estado do projeto
-e as limitações da fonte — já com o pacote genérico dos irmãos ligado:
-exportação Markdown/CSV (`formato`), pedido de estrela uma vez por
-sessão e `cruzamento_sugerido` nas respostas com município.
+da minha cidade" e "Comparar a educação entre cidades") e o pacote
+genérico dos irmãos ligado: exportação Markdown/CSV (`formato`), pedido
+de estrela uma vez por sessão e `cruzamento_sugerido` nas respostas com
+município.
+
+## Como gerar a base local
+
+Não há API de consulta por escola nem chave: os dados vêm dos arquivos
+anuais oficiais do INEP, baixados uma vez para a sua máquina.
+
+```bash
+escola-da-minha-cidade-atualizar
+```
+
+O comando baixa o Censo Escolar e os seis arquivos do IDEB da edição
+mais recente (cerca de 800 MB somados na edição de 2025, com retomada
+se a conexão cair), valida o schema de cada arquivo — divergência
+aborta a carga inteira, nunca carrega pela metade —, conta descartes
+por motivo e publica a base SQLite em `dados/escolas.db` de forma
+atômica, preservando os anos já acumulados. Os ZIPs ficam em
+`dados/cache-inep/` para a próxima rodada. Opções: `--ano-censo`,
+`--ano-ideb`, `--destino`, `--censo-zip`/`--ideb-dir` para arquivos já
+baixados, `--sem-censo`/`--sem-ideb` e `--recriar`. Sem a base gerada,
+as ferramentas explicam como gerar em vez de inventar número. Para
+apontar outra base: `ESCOLA_DA_MINHA_CIDADE_BASE=/caminho/escolas.db`.
+
+Só agregados por escola/município entram na base: das tabelas do Censo,
+apenas cadastro, situação, matrículas, docentes, turmas e
+infraestrutura por escola. Microdados de aluno nunca são baixados.
 
 ## Limitações declaradas desde o dia um
 

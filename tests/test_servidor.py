@@ -1,4 +1,4 @@
-"""Testes offline da estrutura inicial: servidor, fonte e configuração."""
+"""Testes offline do servidor, da fonte e da configuração."""
 
 from __future__ import annotations
 
@@ -44,11 +44,20 @@ def test_readmes_citam_os_quatro_projetos():
             assert projeto in texto, (nome, projeto)
 
 
-def test_cobertura_declara_estado_e_limitacoes():
+def test_cobertura_declara_estado_e_limitacoes(monkeypatch, tmp_path):
+    monkeypatch.setenv(
+        "ESCOLA_DA_MINHA_CIDADE_BASE", str(tmp_path / "nao-existe.db")
+    )
     resposta = cobertura_e_metodologia()
-    assert resposta["estado"] == "em_desenvolvimento"
-    assert resposta["ferramentas_disponiveis"] == ["cobertura_e_metodologia"]
-    assert "enem_da_cidade" not in resposta["ferramentas_planejadas_mvp"]
+    assert resposta["estado"] == "mvp_sem_base_local"
+    assert resposta["ferramentas_disponiveis"] == [
+        "escolas_da_cidade",
+        "ficha_da_escola",
+        "ideb_da_cidade",
+        "infraestrutura_escolar",
+        "cobertura_e_metodologia",
+    ]
+    assert "enem_da_cidade" not in resposta["ferramentas_disponiveis"]
     texto = json.dumps(resposta, ensure_ascii=False)
     assert "ENEM" in texto and "2015" in texto
     assert resposta["fonte"]["ano_censo"] == 2025
@@ -82,7 +91,13 @@ def test_config_do_ambiente(monkeypatch):
 
 def test_ferramentas_registradas_e_teto_de_descricoes():
     ferramentas = asyncio.run(mcp.list_tools())
-    assert [f.name for f in ferramentas] == ["cobertura_e_metodologia"]
+    assert [f.name for f in ferramentas] == [
+        "escolas_da_cidade",
+        "ficha_da_escola",
+        "ideb_da_cidade",
+        "infraestrutura_escolar",
+        "cobertura_e_metodologia",
+    ]
     total = sum(len(f.description or "") for f in ferramentas)
     assert total <= MAX_TOTAL_DESCRICOES
     for ferramenta in ferramentas:
