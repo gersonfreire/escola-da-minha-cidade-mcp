@@ -11,9 +11,10 @@ Servidor MCP (Model Context Protocol) sobre os dados abertos do INEP: Censo
 Escolar e IDEB por escola, rede e município. Projeto independente e não
 oficial, sem vínculo com o INEP.
 
-> **Versão 0.1.0 (26/12/2026)** — primeira publicação no GitHub, no
+> **Versão 0.2.0 (26/12/2026)** — publicação no GitHub, no
 > PyPI (`escola-da-minha-cidade-mcp`) e no registro oficial de
-> servidores MCP. O spike de validação da fonte está concluído
+> servidores MCP, com a ferramenta combinada `raio_x_educacao_cidade`.
+> O spike de validação da fonte está concluído
 > ([docs/validacao-fonte-inep.md](docs/validacao-fonte-inep.md)) e o
 > pipeline de ingestão com as ferramentas do MVP e o raio-x da
 > educação da cidade funciona sobre a base local. Instalação: `uvx escola-da-minha-cidade-mcp` (transporte

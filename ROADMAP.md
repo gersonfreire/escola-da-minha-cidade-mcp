@@ -53,3 +53,6 @@ projetos irmãos. A fila é renumerada conforme os itens concluem.
   publicação por trusted publishing com atestação de procedência e
   SBOM, ações fixadas por SHA de commit, Dependabot semanal e OpenSSF
   Scorecard.
+- 0.2.0 (26/12/2026): publicação no GitHub, no PyPI e no registro
+  oficial de servidores MCP, com a ferramenta combinada
+  `raio_x_educacao_cidade`.

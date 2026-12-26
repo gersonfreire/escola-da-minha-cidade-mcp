@@ -12,8 +12,9 @@ School Census (Censo Escolar) and IDEB results by school, school network
 and municipality. An independent, unofficial project, not affiliated with
 INEP.
 
-> **Version 0.1.0 (2026-12-26)** — first release on GitHub, PyPI
-> (`escola-da-minha-cidade-mcp`) and the official MCP server registry.
+> **Version 0.2.0 (2026-12-26)** — release on GitHub, PyPI
+> (`escola-da-minha-cidade-mcp`) and the official MCP server registry,
+> with the combined `raio_x_educacao_cidade` tool.
 > The source validation spike is done
 > ([docs/validacao-fonte-inep.md](docs/validacao-fonte-inep.md), in
 > Portuguese) and the ingestion pipeline with the MVP tools and the city
