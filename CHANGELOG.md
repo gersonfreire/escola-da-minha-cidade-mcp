@@ -6,6 +6,19 @@ versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Não lançado]
 
+### Adicionado
+
+- Ferramenta combinada `raio_x_educacao_cidade`: escolas em atividade
+  por rede e etapa, matrículas, docentes e turmas (com alunos por turma
+  e por docente e o método declarado), IDEB por etapa e rede com
+  cobertura de escolas com IDEB divulgado e infraestrutura com
+  denominador explícito, numa resposta só. Anos do Censo e do IDEB
+  declarados lado a lado, sem ranking, faltante nunca vira zero; falha
+  numa seção sai parcial com o motivo, sem derrubar as outras.
+  Exportação Markdown/CSV, bloco `fonte` e `cruzamento_sugerido` no
+  padrão das demais; o roteiro "Como está a educação da minha cidade"
+  passa a usá-la.
+
 ## [0.1.0] - 2026-12-26
 
 ### Adicionado

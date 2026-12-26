@@ -38,7 +38,8 @@ def escolas_da_minha_cidade(cidade: str, uf: str = "") -> str:
 def como_esta_a_educacao_da_minha_cidade(cidade: str, uf: str = "") -> str:
     onde = f"{cidade}, {uf}" if uf else cidade
     return (
-        f"Use ideb_da_cidade e infraestrutura_escolar para {onde}. Apresente "
+        f"Use raio_x_educacao_cidade para {onde}. Apresente a rede de "
+        "escolas por rede e etapa, matrículas, docentes e turmas, "
         "o IDEB da rede municipal e da estadual por etapa e a evolução entre "
         "os ciclos, e quantas escolas têm biblioteca, laboratório, quadra, "
         "internet e acessibilidade, sempre com percentual e denominador. "

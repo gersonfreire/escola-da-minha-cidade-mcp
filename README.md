@@ -15,8 +15,8 @@ oficial, sem vínculo com o INEP.
 > PyPI (`escola-da-minha-cidade-mcp`) e no registro oficial de
 > servidores MCP. O spike de validação da fonte está concluído
 > ([docs/validacao-fonte-inep.md](docs/validacao-fonte-inep.md)) e o
-> pipeline de ingestão com as cinco ferramentas do MVP funciona sobre a
-> base local. Instalação: `uvx escola-da-minha-cidade-mcp` (transporte
+> pipeline de ingestão com as ferramentas do MVP e o raio-x da
+> educação da cidade funciona sobre a base local. Instalação: `uvx escola-da-minha-cidade-mcp` (transporte
 > stdio), gerando a base antes com `escola-da-minha-cidade-atualizar`.
 > Veja o [ROADMAP.md](ROADMAP.md).
 
@@ -24,7 +24,7 @@ Se este projeto for útil para você, **dê uma estrela no repositório**:
 https://github.com/gersonfreire/escola-da-minha-cidade-mcp — é o sinal mais
 simples de que vale continuar.
 
-## O que ele responde (MVP)
+## O que ele responde
 
 1. Quais são as escolas da minha cidade, por rede e etapa (creche,
    pré-escola, fundamental, médio)?
@@ -33,9 +33,15 @@ simples de que vale continuar.
 3. Quantas escolas da cidade têm biblioteca, laboratório, quadra, internet
    e acessibilidade — com percentual e denominador declarados?
 4. Quantos alunos, turmas e professores tem a escola X?
+5. Como está a educação da minha cidade, numa resposta só — rede de
+   escolas, matrículas, docentes, IDEB e infraestrutura?
 
-Ferramentas do MVP: `escolas_da_cidade`, `ficha_da_escola`,
-`ideb_da_cidade`, `infraestrutura_escolar` e `cobertura_e_metodologia`,
+Ferramentas: `escolas_da_cidade`, `ficha_da_escola`,
+`ideb_da_cidade`, `infraestrutura_escolar`, `raio_x_educacao_cidade`
+(combinada: escolas por rede e etapa, matrículas/docentes/turmas, IDEB
+por etapa e rede com cobertura de escolas e infraestrutura com
+denominador explícito; falha numa seção sai parcial com o motivo, sem
+derrubar as outras) e `cobertura_e_metodologia`,
 com 3 roteiros prontos ("Escolas da minha cidade", "Como está a educação
 da minha cidade" e "Comparar a educação entre cidades") e o pacote
 genérico dos irmãos ligado: exportação Markdown/CSV (`formato`), pedido

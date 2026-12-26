@@ -1,7 +1,8 @@
-"""Consultas do MVP sobre a base local gerada pelo pipeline.
+"""Consultas sobre a base local gerada pelo pipeline.
 
-Cinco ferramentas: escolas da cidade, ficha da escola, IDEB da cidade,
-infraestrutura escolar e cobertura/metodologia. Convenções da casa:
+Seis ferramentas: escolas da cidade, ficha da escola, IDEB da cidade,
+infraestrutura escolar, raio-x da educação da cidade (combinada) e
+cobertura/metodologia. Convenções da casa:
 bloco `fonte` em toda resposta (inclusive erro), ano do dado declarado,
 denominador explícito em todo percentual, faltante dito como faltante
 (nunca zero), ordenação neutra por nome — nenhum ranking de qualidade —
@@ -799,6 +800,162 @@ def infraestrutura_escolar(
     )
 
 
+# ---------------------------------------------------------------- raio-x
+
+
+def raio_x_educacao_cidade(
+    cidade: str = "",
+    uf: str = "",
+    codigo_ibge: str = "",
+    ano_censo: int = 0,
+    caminho_base: Path | None = None,
+) -> dict[str, Any]:
+    """Raio-x combinado da educação do município, numa resposta só.
+
+    Junta, sem recalcular por outro caminho, as seções das ferramentas
+    do MVP: rede de escolas em atividade por rede e etapa, matrículas,
+    docentes e turmas; IDEB por etapa e rede com cobertura de escolas;
+    e infraestrutura com denominador explícito. Falha numa seção não
+    derruba as outras: a seção vem com o erro declarado e a resposta
+    sai parcial, com o motivo. Sem ranking, faltante nunca vira zero e
+    os anos do Censo e do IDEB vão declarados lado a lado, porque nem
+    sempre coincidem.
+    """
+    caminho = caminho_base if caminho_base is not None else _caminho_da_config()
+    escolas = escolas_da_cidade(
+        cidade, uf, codigo_ibge, limite=LIMITE_MAXIMO,
+        ano_censo=ano_censo, caminho_base=caminho,
+    )
+    ideb = ideb_da_cidade(cidade, uf, codigo_ibge, caminho_base=caminho)
+    infraestrutura = infraestrutura_escolar(
+        cidade, uf, codigo_ibge, ano_censo=ano_censo, caminho_base=caminho
+    )
+    secoes = {
+        "rede_escolar": escolas,
+        "ideb": ideb,
+        "infraestrutura": infraestrutura,
+    }
+    falhas = {
+        nome: secao["erro"]
+        for nome, secao in secoes.items()
+        if "erro" in secao
+    }
+    if len(falhas) == len(secoes):
+        # Sem base (ou município inválido), o erro é um só, com instrução.
+        return escolas
+
+    municipio = next(
+        (secao["municipio"] for secao in secoes.values() if "municipio" in secao),
+        None,
+    )
+    ano_censo_ok = escolas.get("ano_censo") or infraestrutura.get("ano_censo")
+    ano_ideb = ideb.get("fonte", {}).get("ano_ideb")
+
+    if "erro" in escolas:
+        rede_escolar: dict[str, Any] = {"erro": escolas["erro"]}
+    else:
+        resumo = escolas["resumo"]
+        matriculas = resumo["matriculas_total"]
+        turmas = resumo["turmas_total"]
+        docentes = resumo["docentes_total"]
+
+        def razao(numerador: int | None, denominador: int | None) -> float | None:
+            if numerador is None or not denominador:
+                return None
+            return round(numerador / denominador, 2)
+
+        rede_escolar = {
+            "total_escolas_em_atividade": escolas["total_escolas"],
+            "por_rede": resumo["por_rede"],
+            "por_etapa": resumo["por_etapa"],
+            "matriculas_total": matriculas,
+            "docentes_total": docentes,
+            "turmas_total": turmas,
+            "escolas_sem_matriculas_declaradas": resumo[
+                "escolas_sem_matriculas_declaradas"
+            ],
+            "escolas_sem_docentes_declarados": resumo[
+                "escolas_sem_docentes_declarados"
+            ],
+            "escolas_sem_turmas_declaradas": resumo[
+                "escolas_sem_turmas_declaradas"
+            ],
+            "alunos_por_turma": razao(matriculas, turmas),
+            "alunos_por_docente": razao(matriculas, docentes),
+            "razoes_metodo": (
+                "matrículas declaradas divididas pelas turmas/docentes "
+                "declarados das escolas em atividade; docente que trabalha "
+                "em duas escolas conta nas duas, então alunos por docente "
+                "é razão da rede declarada, não tamanho de sala"
+            ),
+        }
+
+    if "erro" in ideb:
+        secao_ideb: dict[str, Any] = {"erro": ideb["erro"]}
+    else:
+        secao_ideb = {
+            "series": ideb["series"],
+            "cobertura_escolas": ideb["cobertura_escolas"],
+        }
+
+    if "erro" in infraestrutura:
+        secao_infra: dict[str, Any] = {"erro": infraestrutura["erro"]}
+    else:
+        secao_infra = {
+            "total_escolas_em_atividade": infraestrutura[
+                "total_escolas_em_atividade"
+            ],
+            "itens": infraestrutura["itens"],
+        }
+
+    alertas: list[str] = []
+    for secao in secoes.values():
+        for alerta in secao.get("alertas", []):
+            # O truncamento da lista de escolas não é parcialidade do
+            # raio-x: o resumo é calculado sobre todas as escolas e a
+            # lista individual não entra nesta resposta.
+            if "Lista truncada" in alerta:
+                continue
+            if alerta not in alertas:
+                alertas.append(alerta)
+    if ano_censo_ok and ano_ideb and ano_censo_ok != ano_ideb:
+        alertas.append(
+            f"Anos diferentes lado a lado: Censo de {ano_censo_ok} e IDEB "
+            f"de {ano_ideb}; não trate os dois como foto do mesmo ano."
+        )
+
+    resposta: dict[str, Any] = {
+        "municipio": municipio,
+        "ano_censo": ano_censo_ok,
+        "ano_ideb": ano_ideb,
+        "rede_escolar": rede_escolar,
+        "ideb": secao_ideb,
+        "infraestrutura": secao_infra,
+        "alertas": alertas,
+        "fonte": montar_fonte(
+            ano_censo=ano_censo_ok,
+            ano_ideb=ano_ideb,
+            amostra=escolas.get("total_escolas"),
+            metodo=(
+                "Combinação das seções de escolas_da_cidade, ideb_da_cidade "
+                "e infraestrutura_escolar sobre a mesma base local: escolas "
+                "em atividade por rede e etapa (etapa derivada de matrículas "
+                "declaradas), IDEB por etapa e rede com cobertura de escolas "
+                "com IDEB divulgado e infraestrutura com denominador "
+                "explícito. Sem ranking de qualidade; faltante é dito como "
+                "faltante, nunca zero."
+            ),
+        ),
+    }
+    if falhas:
+        resposta["parcial"] = True
+        resposta["parcial_motivos"] = [
+            f"seção {nome} indisponível: {erro}"
+            for nome, erro in falhas.items()
+        ]
+    return resposta
+
+
 # ---------------------------------------------------------------- cobertura
 
 
@@ -847,6 +1004,7 @@ def cobertura_e_metodologia(
             "ficha_da_escola",
             "ideb_da_cidade",
             "infraestrutura_escolar",
+            "raio_x_educacao_cidade",
             "cobertura_e_metodologia",
         ],
         "base_local": base_local,
@@ -880,8 +1038,7 @@ def cobertura_e_metodologia(
         ],
         "limitacoes": list(LIMITACOES),
         "proximo_passo": (
-            "Raio-x da educação da cidade e comparação entre cidades "
-            "(ROADMAP), depois da publicação do MVP."
+            "Comparação entre cidades com porte declarado (ROADMAP)."
         ),
         "fonte": montar_fonte(
             ano_censo=ano_censo if ano_censo is not None else 2025,

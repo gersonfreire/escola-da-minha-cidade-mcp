@@ -16,8 +16,8 @@ INEP.
 > (`escola-da-minha-cidade-mcp`) and the official MCP server registry.
 > The source validation spike is done
 > ([docs/validacao-fonte-inep.md](docs/validacao-fonte-inep.md), in
-> Portuguese) and the ingestion pipeline with the five MVP tools works
-> over the local database. Install with
+> Portuguese) and the ingestion pipeline with the MVP tools and the city
+> education x-ray works over the local database. Install with
 > `uvx escola-da-minha-cidade-mcp` (stdio transport), building the
 > database first with `escola-da-minha-cidade-atualizar`. See
 > [ROADMAP.md](ROADMAP.md).
@@ -26,7 +26,7 @@ If this project is useful to you, **please star the repository**:
 https://github.com/gersonfreire/escola-da-minha-cidade-mcp — it is the
 simplest signal that it is worth continuing.
 
-## What it answers (MVP)
+## What it answers
 
 1. Which schools are in my city, by network and stage (daycare,
    preschool, elementary, high school)?
@@ -36,9 +36,15 @@ simplest signal that it is worth continuing.
    internet and accessibility — with percentages and explicit
    denominators?
 4. How many students, classes and teachers does school X have?
+5. How is my city's education doing, in a single answer — school
+   network, enrollments, teachers, IDEB and infrastructure?
 
-MVP tools: `escolas_da_cidade`, `ficha_da_escola`, `ideb_da_cidade`,
-`infraestrutura_escolar` and `cobertura_e_metodologia`, plus 3
+Tools: `escolas_da_cidade`, `ficha_da_escola`, `ideb_da_cidade`,
+`infraestrutura_escolar`, `raio_x_educacao_cidade` (combined: schools
+by network and stage, enrollments/teachers/classes, IDEB by stage and
+network with school coverage, and infrastructure with explicit
+denominators; a failing section comes back partial with its reason,
+without taking the others down) and `cobertura_e_metodologia`, plus 3
 ready-made prompts and the siblings' generic package wired in:
 Markdown/CSV export (`formato`), a star request once per session, and
 `cruzamento_sugerido` on answers mentioning a municipality. Tool names

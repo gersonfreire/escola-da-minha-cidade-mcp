@@ -7,14 +7,13 @@ projetos irmãos. A fila é renumerada conforme os itens concluem.
 
 | Prioridade | Item | Tipo | Valor | Complexidade |
 |---|---|---|---|---|
-| 1 | Raio-x da educação da cidade | Recurso | 4 | 2 |
-| 2 | Comparar cidades (porte declarado, recusa quando anos/recortes não coincidirem) | Recurso | 4 | 3 |
-| 3 | Evolução da rede entre ciclos do IDEB | Recurso | 4 | 3 |
-| 4 | Imagem Docker no GHCR | Adoção | 3 | 2 |
-| 5 | Testar clientes MCP de verdade, com versão e data | Validação | 3 | 3 |
-| 6 | HTTP protegido | Fundação | 3 | 4 |
-| 7 | Doações pelo Patreon | Sustentação | 2 | 1 |
-| 8 | Recursos gratuitos e pagos com OAuth (modo local gratuito e completo) | Sustentação | 3 | 5 |
+| 1 | Comparar cidades (porte declarado, recusa quando anos/recortes não coincidirem) | Recurso | 4 | 3 |
+| 2 | Evolução da rede entre ciclos do IDEB | Recurso | 4 | 3 |
+| 3 | Imagem Docker no GHCR | Adoção | 3 | 2 |
+| 4 | Testar clientes MCP de verdade, com versão e data | Validação | 3 | 3 |
+| 5 | HTTP protegido | Fundação | 3 | 4 |
+| 6 | Doações pelo Patreon | Sustentação | 2 | 1 |
+| 7 | Recursos gratuitos e pagos com OAuth (modo local gratuito e completo) | Sustentação | 3 | 5 |
 
 ## Fora do MVP, com motivo
 
@@ -45,6 +44,10 @@ projetos irmãos. A fila é renumerada conforme os itens concluem.
   `cobertura_e_metodologia`) com os 3 roteiros, filtro de situação de
   funcionamento declarado, denominador explícito e faltante nunca
   virando zero.
+- Raio-x da educação da cidade: ferramenta combinada
+  `raio_x_educacao_cidade` (rede por rede/etapa, matrículas, docentes e
+  turmas, IDEB por etapa×rede com cobertura, infraestrutura com
+  denominador explícito), com falha parcial declarada por seção.
 - 0.1.0 (26/12/2026): primeira publicação no GitHub, no PyPI e no
   registro oficial de servidores MCP, com testes no GitHub Actions,
   publicação por trusted publishing com atestação de procedência e

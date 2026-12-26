@@ -174,7 +174,8 @@ def test_cobertura_com_e_sem_base(base, tmp_path):
     assert com_base["base_local"]["anos_censo"] == [2025]
     assert com_base["ferramentas_disponiveis"] == [
         "escolas_da_cidade", "ficha_da_escola", "ideb_da_cidade",
-        "infraestrutura_escolar", "cobertura_e_metodologia",
+        "infraestrutura_escolar", "raio_x_educacao_cidade",
+        "cobertura_e_metodologia",
     ]
     sem_base = consultas.cobertura_e_metodologia(
         caminho_base=tmp_path / "nao-existe.db"

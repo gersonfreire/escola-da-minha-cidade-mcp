@@ -1,9 +1,9 @@
 """Servidor MCP das escolas e do IDEB da cidade (dados abertos do INEP).
 
-MVP com cinco ferramentas sobre a base local gerada pelo pipeline de
+Seis ferramentas sobre a base local gerada pelo pipeline de
 ingestão (`escola-da-minha-cidade-atualizar`): escolas da cidade, ficha
-da escola, IDEB da cidade, infraestrutura escolar e cobertura/
-metodologia. Nada aqui inventa dado: sem base gerada, a resposta diz
+da escola, IDEB da cidade, infraestrutura escolar, raio-x da educação da cidade e
+cobertura/metodologia. Nada aqui inventa dado: sem base gerada, a resposta diz
 isso e instrui como gerar.
 """
 
@@ -28,7 +28,8 @@ Consulta as escolas e o IDEB da cidade nos dados abertos do INEP (Censo
 Escolar e IDEB por escola, rede e município).
 
 Ferramentas: escolas_da_cidade, ficha_da_escola, ideb_da_cidade,
-infraestrutura_escolar e cobertura_e_metodologia, sobre a base local
+infraestrutura_escolar, raio_x_educacao_cidade e
+cobertura_e_metodologia, sobre a base local
 gerada por escola-da-minha-cidade-atualizar. Se uma consulta responder
 que a base ainda não foi gerada, repasse a instrução da resposta e não
 invente escola, IDEB nem número nenhum. Cidade pode ser nome+UF ou
@@ -273,6 +274,28 @@ def infraestrutura_escolar(
 
 
 @mcp.tool(
+    title="Raio-x da educação da cidade",
+    description=(
+        "Raio-x combinado do município numa resposta só: escolas em "
+        "atividade por rede e etapa, matrículas, docentes e turmas, IDEB "
+        "por etapa e rede com cobertura, e infraestrutura com denominador "
+        "explícito. Anos do Censo e do IDEB declarados, sem ranking. "
+        "Aceita formato='markdown' ou 'csv'."
+    ),
+    annotations=LEITURA,
+)
+@_com_formato("raio_x_educacao_cidade")
+def raio_x_educacao_cidade(
+    cidade: str = "",
+    uf: str = "",
+    codigo_ibge: str = "",
+    ano_censo: int = 0,
+) -> dict[str, Any]:
+    """Raio-x da educação da cidade, com bloco `fonte`."""
+    return consultas.raio_x_educacao_cidade(cidade, uf, codigo_ibge, ano_censo)
+
+
+@mcp.tool(
     title="Cobertura e metodologia",
     description=(
         "Estado do projeto, cobertura da base local (anos do Censo e do "
@@ -334,7 +357,7 @@ def main(argv: list[str] | None = None) -> None:
     transporte = args.transporte or config.transporte
     if transporte == "http":
         print(
-            "O modo HTTP protegido ainda não entrou (ROADMAP, item 6); "
+            "O modo HTTP protegido ainda não entrou (ROADMAP, item 5); "
             "por enquanto use o transporte stdio.",
             file=sys.stderr,
         )
