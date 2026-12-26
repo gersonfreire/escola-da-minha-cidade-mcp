@@ -39,13 +39,19 @@ simplest signal that it is worth continuing.
 4. How many students, classes and teachers does school X have?
 5. How is my city's education doing, in a single answer — school
    network, enrollments, teachers, IDEB and infrastructure?
+6. How does my city's education compare with another city's, same year
+   and cut, with size declared and no ranking?
 
 Tools: `escolas_da_cidade`, `ficha_da_escola`, `ideb_da_cidade`,
 `infraestrutura_escolar`, `raio_x_educacao_cidade` (combined: schools
 by network and stage, enrollments/teachers/classes, IDEB by stage and
 network with school coverage, and infrastructure with explicit
 denominators; a failing section comes back partial with its reason,
-without taking the others down) and `cobertura_e_metodologia`, plus 3
+without taking the others down), `comparar_educacao_cidades` (2 to 5
+cities in the same Census and IDEB year, in the order given and with
+no ranking; differences against the first city only when both sides
+have the value — missing data refuses the difference, with its
+reason) and `cobertura_e_metodologia`, plus 3
 ready-made prompts and the siblings' generic package wired in:
 Markdown/CSV export (`formato`), a star request once per session, and
 `cruzamento_sugerido` on answers mentioning a municipality. Tool names

@@ -36,13 +36,19 @@ simples de que vale continuar.
 4. Quantos alunos, turmas e professores tem a escola X?
 5. Como está a educação da minha cidade, numa resposta só — rede de
    escolas, matrículas, docentes, IDEB e infraestrutura?
+6. Como a educação da minha cidade se compara à de outra, no mesmo ano
+   e recorte, com o porte declarado e sem ranking?
 
 Ferramentas: `escolas_da_cidade`, `ficha_da_escola`,
 `ideb_da_cidade`, `infraestrutura_escolar`, `raio_x_educacao_cidade`
 (combinada: escolas por rede e etapa, matrículas/docentes/turmas, IDEB
 por etapa e rede com cobertura de escolas e infraestrutura com
 denominador explícito; falha numa seção sai parcial com o motivo, sem
-derrubar as outras) e `cobertura_e_metodologia`,
+derrubar as outras), `comparar_educacao_cidades` (2 a 5 cidades no
+mesmo ano de Censo e de IDEB, na ordem informada e sem ranking;
+diferença contra a primeira cidade só quando os dois lados têm o
+valor — faltante recusa a diferença, com o motivo) e
+`cobertura_e_metodologia`,
 com 3 roteiros prontos ("Escolas da minha cidade", "Como está a educação
 da minha cidade" e "Comparar a educação entre cidades") e o pacote
 genérico dos irmãos ligado: exportação Markdown/CSV (`formato`), pedido

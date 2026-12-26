@@ -164,7 +164,9 @@ def test_roteiros_com_ressalvas_e_guarda_contra_invencao():
         assert "nunca como zero" in texto
     assert "formato='markdown'" in textos[1]
     assert "cruzamento_sugerido" in textos[1]
-    assert "mesmo ano e o mesmo recorte" in textos[2]
+    assert "comparar_educacao_cidades" in textos[2]
+    assert "mesmo ano de Censo e de IDEB" in textos[2]
+    assert "sem ranking" in textos[2]
 
 
 def test_ferramenta_expoe_parametro_formato():

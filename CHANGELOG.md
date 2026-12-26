@@ -6,6 +6,22 @@ versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Não lançado]
 
+### Adicionado
+
+- Ferramenta `comparar_educacao_cidades`: compara de 2 a 5 cidades
+  (código IBGE ou "Nome/UF") no mesmo ano de Censo e mesmo ano de
+  IDEB, na ordem informada e sem ranking — escolas em atividade por
+  rede e etapa, matrículas, docentes e turmas com o porte declarado
+  (alerta quando o porte difere 10× ou mais), IDEB por etapa e rede
+  com cobertura de escolas e infraestrutura com denominador
+  explícito. Diferença contra a primeira cidade só quando os dois
+  lados têm o valor no mesmo recorte; faltante, IDEB não divulgado ou
+  percentual sem denominador recusam a diferença, sem campo de
+  diferença e com o motivo declarado, mantendo os valores absolutos.
+  Exportação Markdown/CSV, bloco `fonte` e `cruzamentos_sugeridos` por
+  cidade no padrão das demais; o roteiro "Comparar a educação entre
+  cidades" passa a usá-la.
+
 ## [0.2.0] - 2026-12-26
 
 ### Adicionado

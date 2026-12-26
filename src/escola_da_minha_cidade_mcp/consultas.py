@@ -1,8 +1,8 @@
 """Consultas sobre a base local gerada pelo pipeline.
 
-Seis ferramentas: escolas da cidade, ficha da escola, IDEB da cidade,
-infraestrutura escolar, raio-x da educação da cidade (combinada) e
-cobertura/metodologia. Convenções da casa:
+Sete ferramentas: escolas da cidade, ficha da escola, IDEB da cidade,
+infraestrutura escolar, raio-x da educação da cidade (combinada),
+comparar a educação entre cidades e cobertura/metodologia. Convenções da casa:
 bloco `fonte` em toda resposta (inclusive erro), ano do dado declarado,
 denominador explícito em todo percentual, faltante dito como faltante
 (nunca zero), ordenação neutra por nome — nenhum ranking de qualidade —
@@ -19,7 +19,7 @@ from typing import Any, Callable
 
 from . import __version__
 from .config import Config
-from .fonte import LIMITACOES, montar_fonte
+from .fonte import LIMITACOES, cruzamento_sugerido, montar_fonte
 from .ingestao import COLUNAS_INFRAESTRUTURA, DESTINO_PADRAO
 from .municipios import Municipio, candidatos_por_nome, municipio_por_codigo, normalizar_nome
 
@@ -956,6 +956,407 @@ def raio_x_educacao_cidade(
     return resposta
 
 
+# ---------------------------------------------------------------- comparar cidades
+
+
+def _resolver_cidade_comparacao(entrada: str) -> Municipio:
+    """Uma entrada da lista: código IBGE, "Nome/UF" ou só o nome."""
+    texto = str(entrada or "").strip()
+    if not texto:
+        raise _ErroConsulta(
+            "Cidade vazia na lista; informe código IBGE ou \"Nome/UF\"."
+        )
+    if re.fullmatch(r"\d{7}", re.sub(r"\D", "", texto)) and not re.search(
+        r"[A-Za-zÀ-ÿ]", texto
+    ):
+        return _resolver_municipio("", "", texto)
+    if "/" in texto:
+        nome, _, uf = texto.rpartition("/")
+        return _resolver_municipio(nome.strip(), uf.strip(), "")
+    return _resolver_municipio(texto, "", "")
+
+
+def comparar_educacao_cidades(
+    cidades: list[str] | str,
+    ano_censo: int = 0,
+    ano_ideb: int = 0,
+    caminho_base: Path | None = None,
+) -> dict[str, Any]:
+    """Compara a educação de duas ou mais cidades, sem ranking.
+
+    Mesmo ano de Censo e mesmo ano de IDEB para todas, na ordem
+    informada: escolas em atividade por rede e etapa, matrículas,
+    docentes e turmas (com o porte declarado), IDEB por etapa e rede
+    com cobertura de escolas e infraestrutura com denominador. A
+    diferença contra a primeira cidade só sai quando o recorte é o
+    mesmo e os dois lados têm o valor; faltante, denominador zero ou
+    ano sem divulgação recusam a diferença, sem campo de diferença e
+    com o motivo declarado — os valores absolutos de cada cidade
+    continuam na resposta, com o ano declarado.
+    """
+    if isinstance(cidades, str):
+        entradas = [parte.strip() for parte in cidades.split(",") if parte.strip()]
+    else:
+        entradas = [str(parte).strip() for parte in (cidades or [])]
+    try:
+        if not 2 <= len(entradas) <= 5:
+            raise _ErroConsulta(
+                "Informe de 2 a 5 cidades para comparar (código IBGE ou "
+                "\"Nome/UF\"), na ordem em que devem aparecer."
+            )
+        municipios = [_resolver_cidade_comparacao(entrada) for entrada in entradas]
+        codigos = [municipio.codigo_ibge for municipio in municipios]
+        if len(set(codigos)) != len(codigos):
+            raise _ErroConsulta(
+                "Cidade repetida na lista; cada cidade entra uma vez só."
+            )
+    except _ErroConsulta as erro:
+        return {"erro": erro.mensagem, **erro.extras, "fonte": montar_fonte()}
+
+    caminho = caminho_base if caminho_base is not None else _caminho_da_config()
+    raios = [
+        raio_x_educacao_cidade(
+            codigo_ibge=municipio.codigo_ibge,
+            ano_censo=ano_censo,
+            caminho_base=caminho,
+        )
+        for municipio in municipios
+    ]
+    falhas = {
+        municipios[indice].nome: raio["erro"]
+        for indice, raio in enumerate(raios)
+        if "erro" in raio
+    }
+    if len(falhas) == len(raios):
+        # Sem base (ou ano fora da base), o erro é um só, com instrução.
+        return raios[0]
+
+    ano_censo_ok = next(
+        (raio["ano_censo"] for raio in raios if raio.get("ano_censo")), None
+    )
+    ano_ideb_base = next(
+        (raio["ano_ideb"] for raio in raios if raio.get("ano_ideb")), None
+    )
+    ano_ideb_ok = ano_ideb or ano_ideb_base
+
+    resumo_por_cidade: list[dict[str, Any]] = []
+    rede_por_cidade: list[dict[str, Any]] = []
+    ideb_por_cidade: list[dict[str, Any]] = []
+    infraestrutura_por_cidade: list[dict[str, Any]] = []
+    alertas: list[str] = [
+        "Comparação sem ranking: as cidades aparecem na ordem informada "
+        "e nenhum indicador ordena cidade por qualidade. IDEB reflete "
+        "contexto socioeconômico e participação, não só a rede."
+    ]
+    motivos_recusa: list[str] = []
+
+    for municipio, raio in zip(municipios, raios):
+        rotulo = f"{municipio.nome}/{municipio.uf}"
+        base_linha = {
+            "cidade": municipio.nome,
+            "uf": municipio.uf,
+            "codigo_ibge": municipio.codigo_ibge,
+        }
+        if "erro" in raio:
+            resumo_por_cidade.append(
+                {**base_linha, "ano_censo": ano_censo_ok, "erro": raio["erro"]}
+            )
+            motivos_recusa.append(
+                f"{rotulo}: seção indisponível ({raio['erro']}); nenhuma "
+                "diferença calculada para esta cidade"
+            )
+            continue
+        rede = raio.get("rede_escolar") or {}
+        resumo_por_cidade.append(
+            {
+                **base_linha,
+                "ano_censo": raio.get("ano_censo"),
+                "total_escolas_em_atividade": rede.get(
+                    "total_escolas_em_atividade"
+                ),
+                "matriculas_total": rede.get("matriculas_total"),
+                "docentes_total": rede.get("docentes_total"),
+                "turmas_total": rede.get("turmas_total"),
+                "alunos_por_turma": rede.get("alunos_por_turma"),
+                "alunos_por_docente": rede.get("alunos_por_docente"),
+                "escolas_sem_matriculas_declaradas": rede.get(
+                    "escolas_sem_matriculas_declaradas"
+                ),
+                "escolas_sem_docentes_declarados": rede.get(
+                    "escolas_sem_docentes_declarados"
+                ),
+                "escolas_sem_turmas_declaradas": rede.get(
+                    "escolas_sem_turmas_declaradas"
+                ),
+            }
+        )
+        for chave_rede, escolas in (rede.get("por_rede") or {}).items():
+            rede_por_cidade.append(
+                {
+                    **base_linha,
+                    "dimensao": "rede",
+                    "chave": chave_rede,
+                    "rotulo": chave_rede,
+                    "escolas": escolas,
+                    "matriculas": None,
+                }
+            )
+        for chave_etapa, dados in (rede.get("por_etapa") or {}).items():
+            rede_por_cidade.append(
+                {
+                    **base_linha,
+                    "dimensao": "etapa",
+                    "chave": chave_etapa,
+                    "rotulo": dados.get("rotulo"),
+                    "escolas": dados.get("escolas"),
+                    "matriculas": dados.get("matriculas"),
+                }
+            )
+        cobertura = {
+            item["etapa"]: item
+            for item in (raio.get("ideb") or {}).get("cobertura_escolas") or []
+        }
+        for serie in (raio.get("ideb") or {}).get("series") or []:
+            ponto = next(
+                (p for p in serie["serie"] if p["ano"] == ano_ideb_ok), None
+            )
+            cob = cobertura.get(serie["etapa"]) if ano_ideb_ok == ano_ideb_base else None
+            ideb_por_cidade.append(
+                {
+                    **base_linha,
+                    "etapa": serie["etapa"],
+                    "rotulo": serie["rotulo"],
+                    "rede": serie["rede"],
+                    "ano_ideb": ano_ideb_ok,
+                    "ideb": ponto["ideb"] if ponto else None,
+                    "variacao_ultimo_ciclo": (
+                        serie["variacao_ultimo_ciclo"]
+                        if ano_ideb_ok == ano_ideb_base
+                        else None
+                    ),
+                    "escolas_no_arquivo": cob["escolas_no_arquivo"] if cob else None,
+                    "escolas_com_ideb_divulgado": (
+                        cob["escolas_com_ideb_divulgado"] if cob else None
+                    ),
+                    "escolas_sem_ideb_divulgado": (
+                        cob["escolas_sem_ideb_divulgado"] if cob else None
+                    ),
+                }
+            )
+        for item in (raio.get("infraestrutura") or {}).get("itens") or []:
+            infraestrutura_por_cidade.append(
+                {
+                    **base_linha,
+                    "item": item["item"],
+                    "rotulo": item["rotulo"],
+                    "escolas_com": item["escolas_com"],
+                    "escolas_sem": item["escolas_sem"],
+                    "sem_informacao": item["sem_informacao"],
+                    "denominador": item["denominador"],
+                    "percentual": item["percentual"],
+                }
+            )
+        for alerta in raio.get("alertas") or []:
+            if alerta not in alertas and "não ordene" not in alerta:
+                alertas.append(f"{rotulo}: {alerta}")
+
+    # Porte declarado: cidade muito maior não é cidade melhor, e número
+    # absoluto lado a lado sem porte engana.
+    portes = [
+        linha["matriculas_total"]
+        for linha in resumo_por_cidade
+        if linha.get("matriculas_total")
+    ]
+    if len(portes) >= 2 and max(portes) >= 10 * min(portes):
+        alertas.append(
+            "Porte muito diferente entre as cidades (matrículas declaradas "
+            f"de {min(portes)} a {max(portes)}): leia razões e percentuais "
+            "com o porte ao lado, não só os números absolutos."
+        )
+    if ano_censo_ok and ano_ideb_ok and ano_censo_ok != ano_ideb_ok:
+        alertas.append(
+            f"Anos diferentes lado a lado: Censo de {ano_censo_ok} e IDEB "
+            f"de {ano_ideb_ok}, os mesmos para todas as cidades; não trate "
+            "os dois como foto do mesmo ano."
+        )
+
+    # Diferenças contra a primeira cidade, só quando comparável.
+    diferencas: list[dict[str, Any]] = []
+    base_resumo = resumo_por_cidade[0]
+    rotulo_base = f"{base_resumo['cidade']}/{base_resumo['uf']}"
+    indicadores = (
+        "total_escolas_em_atividade",
+        "matriculas_total",
+        "docentes_total",
+        "turmas_total",
+        "alunos_por_turma",
+        "alunos_por_docente",
+    )
+    for linha in resumo_por_cidade[1:]:
+        rotulo = f"{linha['cidade']}/{linha['uf']}"
+        for indicador in indicadores:
+            valor_base, valor = base_resumo.get(indicador), linha.get(indicador)
+            registro: dict[str, Any] = {
+                "cidade": linha["cidade"],
+                "uf": linha["uf"],
+                "codigo_ibge": linha["codigo_ibge"],
+                "base": rotulo_base,
+                "indicador": indicador,
+                "valor_base": valor_base,
+                "valor": valor,
+            }
+            if valor_base is None or valor is None:
+                registro["comparavel"] = False
+                registro["motivo_recusa"] = (
+                    "valor faltante em pelo menos uma das cidades; faltante "
+                    "nunca vira zero"
+                )
+                motivos_recusa.append(
+                    f"{indicador} de {rotulo} contra {rotulo_base}: "
+                    + registro["motivo_recusa"]
+                )
+            else:
+                registro["comparavel"] = True
+                registro["diferenca"] = round(valor - valor_base, 2)
+                registro["diferenca_percentual"] = (
+                    round(100 * (valor - valor_base) / valor_base, 1)
+                    if valor_base
+                    else None
+                )
+                if not valor_base:
+                    registro["motivo_sem_percentual"] = (
+                        "base zero: diferença absoluta sai, percentual não"
+                    )
+            diferencas.append(registro)
+
+    def _chave_ideb(linha: dict[str, Any]) -> tuple[str, str]:
+        return (linha["etapa"], linha["rede"])
+
+    ideb_base = {
+        _chave_ideb(linha): linha
+        for linha in ideb_por_cidade
+        if linha["codigo_ibge"] == base_resumo["codigo_ibge"]
+    }
+    for linha in ideb_por_cidade:
+        if linha["codigo_ibge"] == base_resumo["codigo_ibge"]:
+            continue
+        rotulo = f"{linha['cidade']}/{linha['uf']}"
+        correspondente = ideb_base.get(_chave_ideb(linha))
+        registro = {
+            "cidade": linha["cidade"],
+            "uf": linha["uf"],
+            "codigo_ibge": linha["codigo_ibge"],
+            "base": rotulo_base,
+            "indicador": f"ideb_{linha['etapa']}_{linha['rede']}",
+            "ano_ideb": ano_ideb_ok,
+            "valor_base": correspondente["ideb"] if correspondente else None,
+            "valor": linha["ideb"],
+        }
+        if registro["valor_base"] is None or registro["valor"] is None:
+            registro["comparavel"] = False
+            registro["motivo_recusa"] = (
+                f"IDEB de {ano_ideb_ok} não divulgado para esta etapa/rede "
+                "em pelo menos uma das cidades; ausência não é zero"
+            )
+            motivos_recusa.append(
+                f"{registro['indicador']} de {rotulo} contra {rotulo_base}: "
+                + registro["motivo_recusa"]
+            )
+        else:
+            registro["comparavel"] = True
+            registro["diferenca_pontos"] = round(
+                registro["valor"] - registro["valor_base"], 2
+            )
+        diferencas.append(registro)
+
+    infra_base = {
+        linha["item"]: linha
+        for linha in infraestrutura_por_cidade
+        if linha["codigo_ibge"] == base_resumo["codigo_ibge"]
+    }
+    for linha in infraestrutura_por_cidade:
+        if linha["codigo_ibge"] == base_resumo["codigo_ibge"]:
+            continue
+        rotulo = f"{linha['cidade']}/{linha['uf']}"
+        correspondente = infra_base.get(linha["item"])
+        registro = {
+            "cidade": linha["cidade"],
+            "uf": linha["uf"],
+            "codigo_ibge": linha["codigo_ibge"],
+            "base": rotulo_base,
+            "indicador": f"infraestrutura_{linha['item']}_percentual",
+            "valor_base": correspondente["percentual"] if correspondente else None,
+            "valor": linha["percentual"],
+            "denominador_base": (
+                correspondente["denominador"] if correspondente else None
+            ),
+            "denominador": linha["denominador"],
+        }
+        if registro["valor_base"] is None or registro["valor"] is None:
+            registro["comparavel"] = False
+            registro["motivo_recusa"] = (
+                "percentual sem denominador em pelo menos uma das cidades "
+                "(campo sem informação em todas as escolas do recorte)"
+            )
+            motivos_recusa.append(
+                f"{registro['indicador']} de {rotulo} contra {rotulo_base}: "
+                + registro["motivo_recusa"]
+            )
+        else:
+            registro["comparavel"] = True
+            registro["diferenca_pontos_percentuais"] = round(
+                registro["valor"] - registro["valor_base"], 1
+            )
+        diferencas.append(registro)
+
+    resposta: dict[str, Any] = {
+        "municipios": [_bloco_municipio(municipio) for municipio in municipios],
+        "ano_censo": ano_censo_ok,
+        "ano_ideb": ano_ideb_ok,
+        "resumo_por_cidade": resumo_por_cidade,
+        "rede_por_cidade": rede_por_cidade,
+        "ideb_por_cidade": ideb_por_cidade,
+        "infraestrutura_por_cidade": infraestrutura_por_cidade,
+        "diferencas_vs_base": diferencas,
+        "comparabilidade": {
+            "mesmo_ano_censo": True,
+            "mesmo_ano_ideb": True,
+            "ordem": "ordem informada, sem ranking",
+            "motivos_recusa": motivos_recusa,
+        },
+        "alertas": alertas,
+        "cruzamento_sugerido": cruzamento_sugerido(municipios[0].codigo_ibge),
+        "cruzamentos_sugeridos": [
+            cruzamento_sugerido(municipio.codigo_ibge) for municipio in municipios
+        ],
+        "fonte": montar_fonte(
+            ano_censo=ano_censo_ok,
+            ano_ideb=ano_ideb_ok,
+            amostra=sum(
+                linha.get("total_escolas_em_atividade") or 0
+                for linha in resumo_por_cidade
+            ),
+            metodo=(
+                "Raio-x de cada cidade sobre a mesma base local, mesmo ano "
+                "de Censo e mesmo ano de IDEB para todas, na ordem "
+                "informada e sem ranking: escolas em atividade por rede e "
+                "etapa, matrículas, docentes e turmas com o porte "
+                "declarado, IDEB por etapa e rede com cobertura de escolas "
+                "e infraestrutura com denominador explícito. Diferença "
+                "contra a primeira cidade só quando os dois lados têm o "
+                "valor no mesmo recorte; faltante recusa a diferença, sem "
+                "campo de diferença, e nunca vira zero."
+            ),
+        ),
+    }
+    if falhas:
+        resposta["parcial"] = True
+        resposta["parcial_motivos"] = [
+            f"cidade {nome} indisponível: {erro}" for nome, erro in falhas.items()
+        ]
+    return resposta
+
+
 # ---------------------------------------------------------------- cobertura
 
 
@@ -1005,6 +1406,7 @@ def cobertura_e_metodologia(
             "ideb_da_cidade",
             "infraestrutura_escolar",
             "raio_x_educacao_cidade",
+            "comparar_educacao_cidades",
             "cobertura_e_metodologia",
         ],
         "base_local": base_local,
@@ -1038,7 +1440,7 @@ def cobertura_e_metodologia(
         ],
         "limitacoes": list(LIMITACOES),
         "proximo_passo": (
-            "Comparação entre cidades com porte declarado (ROADMAP)."
+            "Evolução da rede entre ciclos do IDEB (ROADMAP)."
         ),
         "fonte": montar_fonte(
             ano_censo=ano_censo if ano_censo is not None else 2025,

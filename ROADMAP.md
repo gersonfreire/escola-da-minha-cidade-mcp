@@ -7,13 +7,12 @@ projetos irmãos. A fila é renumerada conforme os itens concluem.
 
 | Prioridade | Item | Tipo | Valor | Complexidade |
 |---|---|---|---|---|
-| 1 | Comparar cidades (porte declarado, recusa quando anos/recortes não coincidirem) | Recurso | 4 | 3 |
-| 2 | Evolução da rede entre ciclos do IDEB | Recurso | 4 | 3 |
-| 3 | Imagem Docker no GHCR | Adoção | 3 | 2 |
-| 4 | Testar clientes MCP de verdade, com versão e data | Validação | 3 | 3 |
-| 5 | HTTP protegido | Fundação | 3 | 4 |
-| 6 | Doações pelo Patreon | Sustentação | 2 | 1 |
-| 7 | Recursos gratuitos e pagos com OAuth (modo local gratuito e completo) | Sustentação | 3 | 5 |
+| 1 | Evolução da rede entre ciclos do IDEB | Recurso | 4 | 3 |
+| 2 | Imagem Docker no GHCR | Adoção | 3 | 2 |
+| 3 | Testar clientes MCP de verdade, com versão e data | Validação | 3 | 3 |
+| 4 | HTTP protegido | Fundação | 3 | 4 |
+| 5 | Doações pelo Patreon | Sustentação | 2 | 1 |
+| 6 | Recursos gratuitos e pagos com OAuth (modo local gratuito e completo) | Sustentação | 3 | 5 |
 
 ## Fora do MVP, com motivo
 
@@ -48,6 +47,10 @@ projetos irmãos. A fila é renumerada conforme os itens concluem.
   `raio_x_educacao_cidade` (rede por rede/etapa, matrículas, docentes e
   turmas, IDEB por etapa×rede com cobertura, infraestrutura com
   denominador explícito), com falha parcial declarada por seção.
+- Comparar cidades: ferramenta `comparar_educacao_cidades` (2 a 5
+  cidades no mesmo ano de Censo e de IDEB, porte declarado, sem
+  ranking; diferença contra a primeira cidade recusada, sem campo de
+  diferença e com motivo, quando falta valor de um dos lados).
 - 0.1.0 (26/12/2026): primeira publicação no GitHub, no PyPI e no
   registro oficial de servidores MCP, com testes no GitHub Actions,
   publicação por trusted publishing com atestação de procedência e

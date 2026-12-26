@@ -33,6 +33,7 @@ TITULOS = {
     "ideb_da_cidade": "Escola da Minha Cidade — IDEB da cidade",
     "infraestrutura_escolar": "Escola da Minha Cidade — infraestrutura escolar",
     "raio_x_educacao_cidade": "Escola da Minha Cidade — raio-x da educação da cidade",
+    "comparar_educacao_cidades": "Escola da Minha Cidade — comparar a educação entre cidades",
 }
 
 # Campos que não viram seção genérica: a fonte vai no topo do conteúdo, o

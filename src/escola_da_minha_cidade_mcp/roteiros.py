@@ -60,12 +60,12 @@ def comparar_educacao_entre_cidades(
     onde_a = f"{cidade_a}, {uf}" if uf else cidade_a
     onde_b = f"{cidade_b}, {uf}" if uf else cidade_b
     return (
-        f"Compare {onde_a} e {onde_b} com escolas_da_cidade, ideb_da_cidade "
-        "e infraestrutura_escolar, usando o mesmo ano e o mesmo recorte dos "
-        "dois lados; se os anos ou recortes não coincidirem, diga isso em "
-        "vez de forçar a comparação. Declare o porte de cada cidade (número "
-        "de escolas e matrículas) ao lado dos indicadores: cidade maior não "
-        "é cidade melhor. "
+        f"Compare {onde_a} e {onde_b} com comparar_educacao_cidades, que já "
+        "usa o mesmo ano de Censo e de IDEB dos dois lados. Apresente as "
+        "cidades na ordem informada, sem ranking, com o porte de cada uma "
+        "(escolas e matrículas) ao lado dos indicadores: cidade maior não "
+        "é cidade melhor. Diferença que a resposta recusar "
+        "(comparavel=false) é dita com o motivo, nunca calculada por fora. "
         + _GUARDA
         + _RESSALVAS
     )

@@ -1,9 +1,9 @@
 """Servidor MCP das escolas e do IDEB da cidade (dados abertos do INEP).
 
-Seis ferramentas sobre a base local gerada pelo pipeline de
+Sete ferramentas sobre a base local gerada pelo pipeline de
 ingestão (`escola-da-minha-cidade-atualizar`): escolas da cidade, ficha
-da escola, IDEB da cidade, infraestrutura escolar, raio-x da educação da cidade e
-cobertura/metodologia. Nada aqui inventa dado: sem base gerada, a resposta diz
+da escola, IDEB da cidade, infraestrutura escolar, raio-x da educação da cidade,
+comparar a educação entre cidades e cobertura/metodologia. Nada aqui inventa dado: sem base gerada, a resposta diz
 isso e instrui como gerar.
 """
 
@@ -28,8 +28,8 @@ Consulta as escolas e o IDEB da cidade nos dados abertos do INEP (Censo
 Escolar e IDEB por escola, rede e município).
 
 Ferramentas: escolas_da_cidade, ficha_da_escola, ideb_da_cidade,
-infraestrutura_escolar, raio_x_educacao_cidade e
-cobertura_e_metodologia, sobre a base local
+infraestrutura_escolar, raio_x_educacao_cidade,
+comparar_educacao_cidades e cobertura_e_metodologia, sobre a base local
 gerada por escola-da-minha-cidade-atualizar. Se uma consulta responder
 que a base ainda não foi gerada, repasse a instrução da resposta e não
 invente escola, IDEB nem número nenhum. Cidade pode ser nome+UF ou
@@ -42,7 +42,9 @@ Limitações que valem desde já:
 - Dado anual (Censo) e bienal (IDEB); toda resposta declara o ano.
 - IDEB reflete contexto socioeconômico e participação, não só a escola:
   nunca ordene escolas por "qualidade" nem monte lista de "melhores".
-  Escola sem IDEB divulgado é dita assim, nunca como zero.
+  Escola sem IDEB divulgado é dita assim, nunca como zero. Na
+  comparação entre cidades, não calcule por fora a diferença que a
+  resposta recusou (comparavel=false) nem reordene as cidades.
 - Sem endereço, bairro ou CEP na fonte: não prometa proximidade.
 - Respostas com município trazem "cruzamento_sugerido" com o código IBGE
   para os projetos irmãos (mcp-portal-transparencia, preco-na-bomba-mcp e
@@ -293,6 +295,27 @@ def raio_x_educacao_cidade(
 ) -> dict[str, Any]:
     """Raio-x da educação da cidade, com bloco `fonte`."""
     return consultas.raio_x_educacao_cidade(cidade, uf, codigo_ibge, ano_censo)
+
+
+@mcp.tool(
+    title="Comparar a educação entre cidades",
+    description=(
+        "Compara 2 a 5 cidades (código IBGE ou Nome/UF) no mesmo ano de "
+        "Censo e de IDEB, na ordem informada e sem ranking: escolas por "
+        "rede e etapa, matrículas, docentes, IDEB por etapa e rede com "
+        "cobertura e infraestrutura com denominador. Diferença recusada "
+        "quando falta valor. Aceita formato='markdown' ou 'csv'."
+    ),
+    annotations=LEITURA,
+)
+@_com_formato("comparar_educacao_cidades")
+def comparar_educacao_cidades(
+    cidades: list[str],
+    ano_censo: int = 0,
+    ano_ideb: int = 0,
+) -> dict[str, Any]:
+    """Comparação da educação entre cidades, com bloco `fonte`."""
+    return consultas.comparar_educacao_cidades(cidades, ano_censo, ano_ideb)
 
 
 @mcp.tool(
