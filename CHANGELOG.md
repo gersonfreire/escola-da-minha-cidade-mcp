@@ -6,6 +6,20 @@ versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Não lançado]
 
+### Adicionado
+
+- Imagem Docker no GHCR: a cada release, o workflow `docker.yml`
+  constrói e publica `ghcr.io/gersonfreire/escola-da-minha-cidade-mcp`
+  (amd64 e arm64, tags da versão e `latest`, ações fixadas por SHA de
+  commit), no padrão dos projetos irmãos. A imagem é stdio (rode com
+  `-i`, sem porta publicada), roda como usuário sem privilégios
+  (uid 10001) e não embute a base de escolas: a base é gerada num
+  volume com `escola-da-minha-cidade-atualizar --destino
+  /dados/escolas.db` e o mesmo volume é montado ao subir o servidor,
+  com os ZIPs do INEP em cache no volume. A primeira imagem sai na
+  próxima release; até lá, `docker build` local com o mesmo
+  `Dockerfile`.
+
 ## [0.4.0] - 2026-12-26
 
 ### Adicionado

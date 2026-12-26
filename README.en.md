@@ -81,6 +81,40 @@ another database with `ESCOLA_DA_MINHA_CIDADE_BASE=/path/escolas.db`.
 Only aggregates by school/municipality enter the database; student
 microdata is never downloaded.
 
+## Using Docker
+
+Each release publishes an image to the GitHub Container Registry
+(`ghcr.io/gersonfreire/escola-da-minha-cidade-mcp`, for amd64 and
+arm64), so no Python install is needed. The first image comes with
+the next release; until then, build locally with
+`docker build -t escola-da-minha-cidade-mcp .` and use that name
+instead of the GHCR address in the commands below. The image defaults
+to stdio: the container runs with `-i`, with no published port.
+
+The image **does not embed the schools database** — the derived
+database is not redistributed while its license is unconfirmed. Build
+the database into a volume once, and mount the same volume when
+starting the server:
+
+```bash
+# 1. Build (and, in later editions, update) the database in the volume
+docker run --rm -v escola-da-minha-cidade-dados:/dados \
+  ghcr.io/gersonfreire/escola-da-minha-cidade-mcp:latest \
+  escola-da-minha-cidade-atualizar --destino /dados/escolas.db
+
+# 2. MCP server over stdio, reading the database from the volume
+docker run --rm -i -v escola-da-minha-cidade-dados:/dados \
+  ghcr.io/gersonfreire/escola-da-minha-cidade-mcp:latest
+```
+
+The image already sets
+`ESCOLA_DA_MINHA_CIDADE_BASE=/dados/escolas.db`, and the ZIPs
+downloaded from INEP stay cached in the volume (`/dados/cache-inep`),
+so the next update does not download everything again. If you mount a
+host folder instead of the named volume
+(`-v /path/to/data:/dados`), make sure the container user (uid 10001)
+can write to it.
+
 ## Limitations stated from day one
 
 - **ENEM is out of the MVP.** INEP has not computed or published ENEM

@@ -7,11 +7,10 @@ projetos irmãos. A fila é renumerada conforme os itens concluem.
 
 | Prioridade | Item | Tipo | Valor | Complexidade |
 |---|---|---|---|---|
-| 1 | Imagem Docker no GHCR | Adoção | 3 | 2 |
-| 2 | Testar clientes MCP de verdade, com versão e data | Validação | 3 | 3 |
-| 3 | HTTP protegido | Fundação | 3 | 4 |
-| 4 | Doações pelo Patreon | Sustentação | 2 | 1 |
-| 5 | Recursos gratuitos e pagos com OAuth (modo local gratuito e completo) | Sustentação | 3 | 5 |
+| 1 | Testar clientes MCP de verdade, com versão e data | Validação | 3 | 3 |
+| 2 | HTTP protegido | Fundação | 3 | 4 |
+| 3 | Doações pelo Patreon | Sustentação | 2 | 1 |
+| 4 | Recursos gratuitos e pagos com OAuth (modo local gratuito e completo) | Sustentação | 3 | 5 |
 
 ## Fora do MVP, com motivo
 
@@ -69,3 +68,10 @@ projetos irmãos. A fila é renumerada conforme os itens concluem.
 - 0.4.0 (26/12/2026): publicação no GitHub, no PyPI e no registro
   oficial de servidores MCP, com a ferramenta
   `evolucao_ideb_cidade`.
+- Imagem Docker no GHCR: workflow `docker.yml` espelhando os irmãos
+  (amd64 e arm64 a cada release, ações fixadas por SHA de commit),
+  imagem stdio sem base embutida, base gerada/montada em volume em
+  `/dados` com cache dos ZIPs do INEP no mesmo volume. Implementado
+  depois da 0.4.0, ainda não lançado: a primeira imagem sai na
+  próxima release, e a visibilidade pública do pacote no GHCR só pode
+  ser conferida depois dela.

@@ -85,6 +85,39 @@ Só agregados por escola/município entram na base: das tabelas do Censo,
 apenas cadastro, situação, matrículas, docentes, turmas e
 infraestrutura por escola. Microdados de aluno nunca são baixados.
 
+## Uso com Docker
+
+A cada release, uma imagem é publicada no GitHub Container Registry
+(`ghcr.io/gersonfreire/escola-da-minha-cidade-mcp`, para amd64 e
+arm64), então não é preciso instalar Python. A primeira imagem sai na
+próxima release; até lá, construa localmente com
+`docker build -t escola-da-minha-cidade-mcp .` e use esse nome no
+lugar do endereço do GHCR nos comandos abaixo. O padrão da imagem é
+stdio: o contêiner roda com `-i`, sem porta publicada.
+
+A imagem **não embute a base de escolas** — a base derivada não é
+redistribuída enquanto a licença não for confirmada. Gere a base num
+volume, uma vez, e monte o mesmo volume ao subir o servidor:
+
+```bash
+# 1. Gerar (e, nas edições seguintes, atualizar) a base no volume
+docker run --rm -v escola-da-minha-cidade-dados:/dados \
+  ghcr.io/gersonfreire/escola-da-minha-cidade-mcp:latest \
+  escola-da-minha-cidade-atualizar --destino /dados/escolas.db
+
+# 2. Servidor MCP via stdio, lendo a base do volume
+docker run --rm -i -v escola-da-minha-cidade-dados:/dados \
+  ghcr.io/gersonfreire/escola-da-minha-cidade-mcp:latest
+```
+
+A imagem já define
+`ESCOLA_DA_MINHA_CIDADE_BASE=/dados/escolas.db`, e os ZIPs baixados do
+INEP ficam em cache no volume (`/dados/cache-inep`), para a próxima
+atualização não baixar tudo de novo. Quem preferir montar uma pasta do
+hospedeiro no lugar do volume nomeado
+(`-v /caminho/para/dados:/dados`) precisa garantir escrita para o
+usuário do contêiner (uid 10001).
+
 ## Limitações declaradas desde o dia um
 
 - **ENEM fora do MVP.** O INEP não calcula nem divulga ENEM por escola
