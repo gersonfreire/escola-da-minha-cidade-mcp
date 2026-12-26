@@ -32,9 +32,11 @@ simplest signal that it is worth continuing.
 
 Planned MVP tools: `escolas_da_cidade`, `ficha_da_escola`,
 `ideb_da_cidade`, `infraestrutura_escolar` and `cobertura_e_metodologia`,
-plus ready-made prompts. Today the server exposes only
+plus 3 ready-made prompts. Today the server exposes only
 `cobertura_e_metodologia`, which states the project status and the source
-limitations. Tool names and answers are in Portuguese, like the sibling
+limitations — already with the siblings' generic package wired in:
+Markdown/CSV export (`formato`), a star request once per session, and
+`cruzamento_sugerido` on answers mentioning a municipality. Tool names and answers are in Portuguese, like the sibling
 projects.
 
 ## Limitations stated from day one
@@ -100,7 +102,7 @@ answerable:
   infrastructure keep up?"
 - "Does the city with the cheapest cooking gas also have good schools?"
 
-Answers mentioning a municipality will carry a `cruzamento_sugerido`
+Answers mentioning a municipality carry a `cruzamento_sugerido`
 block with the IBGE code and suggested queries in the sibling projects.
 
 ## Conventions
@@ -108,8 +110,11 @@ block with the IBGE code and suggested queries in the sibling projects.
 The same as the sibling projects: a `fonte` (source) block in every
 answer (errors included), data year and partiality declared, explicit
 denominators on every percentage, Markdown/CSV export with the source
-inside the content, tool descriptions under a tested cap, and a discreet
-star request once per session (can be disabled by environment variable).
+inside the content with partiality flagged in the envelope and in the
+content, tool descriptions under a tested cap, and a discreet star
+request on the fifth successful answer, once per session — exports and
+errors do not count, and `ESCOLA_DA_MINHA_CIDADE_PEDIDO_ESTRELA=0`
+disables it.
 
 ## License
 

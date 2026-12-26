@@ -1,0 +1,69 @@
+"""Roteiros prontos (prompts MCP), no padrão dos projetos irmãos.
+
+Cada roteiro orienta a consulta pelas ferramentas do MVP e fixa as
+ressalvas da fonte: ano do dado declarado, IDEB com contexto e sem
+ranking de escolas, escola sem IDEB divulgado dita assim (nunca zero) e
+nenhum número inventado enquanto a ferramenta pedida não existir.
+"""
+
+from __future__ import annotations
+
+_GUARDA = (
+    "Se a ferramenta indicada ainda não estiver disponível neste servidor, "
+    "chame cobertura_e_metodologia, diga o estado atual do projeto e não "
+    "invente escola, IDEB nem número nenhum. "
+)
+_RESSALVAS = (
+    "Declare o ano do Censo e do IDEB do bloco fonte. IDEB reflete contexto "
+    "socioeconômico e participação, não só a escola: nunca ordene escolas "
+    "por qualidade nem monte lista de melhores; escola sem IDEB divulgado "
+    "é dita assim, nunca como zero."
+)
+
+
+def escolas_da_minha_cidade(cidade: str, uf: str = "") -> str:
+    onde = f"{cidade}, {uf}" if uf else cidade
+    return (
+        f"Use a ferramenta escolas_da_cidade para {onde}. Resuma quantas "
+        "escolas em atividade há por rede (municipal, estadual, federal e "
+        "privada) e por etapa (creche, pré-escola, fundamental e médio), "
+        "com matrículas, turmas e docentes quando vierem. Declare o filtro "
+        "de situação de funcionamento e qualquer parcialidade. "
+        + _GUARDA
+        + _RESSALVAS
+    )
+
+
+def como_esta_a_educacao_da_minha_cidade(cidade: str, uf: str = "") -> str:
+    onde = f"{cidade}, {uf}" if uf else cidade
+    return (
+        f"Use ideb_da_cidade e infraestrutura_escolar para {onde}. Apresente "
+        "o IDEB da rede municipal e da estadual por etapa e a evolução entre "
+        "os ciclos, e quantas escolas têm biblioteca, laboratório, quadra, "
+        "internet e acessibilidade, sempre com percentual e denominador. "
+        "Se a pessoa pedir relatório ou documento, chame com "
+        "formato='markdown' e apresente o campo conteudo como veio, com "
+        "fonte, anos e aviso de parcialidade. Com o cruzamento_sugerido da "
+        "resposta, ofereça consultar o mesmo município nos conectores "
+        "irmãos (dinheiro federal, finanças da prefeitura e custo de vida), "
+        "se estiverem instalados. "
+        + _GUARDA
+        + _RESSALVAS
+    )
+
+
+def comparar_educacao_entre_cidades(
+    cidade_a: str, cidade_b: str, uf: str = ""
+) -> str:
+    onde_a = f"{cidade_a}, {uf}" if uf else cidade_a
+    onde_b = f"{cidade_b}, {uf}" if uf else cidade_b
+    return (
+        f"Compare {onde_a} e {onde_b} com escolas_da_cidade, ideb_da_cidade "
+        "e infraestrutura_escolar, usando o mesmo ano e o mesmo recorte dos "
+        "dois lados; se os anos ou recortes não coincidirem, diga isso em "
+        "vez de forçar a comparação. Declare o porte de cada cidade (número "
+        "de escolas e matrículas) ao lado dos indicadores: cidade maior não "
+        "é cidade melhor. "
+        + _GUARDA
+        + _RESSALVAS
+    )

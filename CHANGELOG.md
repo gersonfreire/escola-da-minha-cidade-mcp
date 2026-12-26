@@ -19,3 +19,10 @@ versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
 - Servidor mínimo com a ferramenta `cobertura_e_metodologia`, que declara
   o estado do projeto, a fonte e as limitações, com bloco `fonte` na
   resposta.
+- Pacote genérico dos projetos irmãos ligado: exportação Markdown/CSV
+  (`formato`) com a fonte dentro do conteúdo e parcialidade sinalizada,
+  pedido de estrela na quinta resposta com sucesso, uma vez por sessão
+  (`ESCOLA_DA_MINHA_CIDADE_PEDIDO_ESTRELA=0` desliga; exportação e erro
+  não contam), `cruzamento_sugerido` estruturado nas respostas com
+  município, pelo código IBGE, e 3 roteiros prontos com as ressalvas da
+  fonte.

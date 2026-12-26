@@ -30,10 +30,12 @@ simples de que vale continuar.
 
 Ferramentas planejadas do MVP: `escolas_da_cidade`, `ficha_da_escola`,
 `ideb_da_cidade`, `infraestrutura_escolar` e `cobertura_e_metodologia`,
-com roteiros prontos ("Escolas da minha cidade", "Como está a educação da
-minha cidade", "Comparar cidades"). Hoje o servidor expõe apenas
-`cobertura_e_metodologia`, que declara o estado do projeto e as
-limitações da fonte.
+com 3 roteiros prontos ("Escolas da minha cidade", "Como está a educação
+da minha cidade" e "Comparar a educação entre cidades"). Hoje o servidor
+expõe apenas `cobertura_e_metodologia`, que declara o estado do projeto
+e as limitações da fonte — já com o pacote genérico dos irmãos ligado:
+exportação Markdown/CSV (`formato`), pedido de estrela uma vez por
+sessão e `cruzamento_sugerido` nas respostas com município.
 
 ## Limitações declaradas desde o dia um
 
@@ -94,16 +96,18 @@ sozinho:
   acompanha?"
 - "A cidade onde o botijão é mais barato também tem boas escolas?"
 
-Respostas com município trarão o bloco `cruzamento_sugerido` com o código
+Respostas com município trazem o bloco `cruzamento_sugerido` com o código
 IBGE e as consultas sugeridas nos projetos irmãos.
 
 ## Convenções
 
 As mesmas dos projetos irmãos: bloco `fonte` em toda resposta (inclusive
 erro), ano do dado e parcialidade declarados, denominador explícito em
-todo percentual, exportação Markdown/CSV com a fonte dentro do conteúdo,
-descrições de ferramentas com teto testado e pedido de estrela discreto
-uma vez por sessão (desligável por variável de ambiente).
+todo percentual, exportação Markdown/CSV com a fonte dentro do conteúdo
+e parcialidade sinalizada no envelope e no conteúdo, descrições de
+ferramentas com teto testado e pedido de estrela discreto na quinta
+resposta com sucesso, uma vez por sessão — exportação e erro não contam,
+e `ESCOLA_DA_MINHA_CIDADE_PEDIDO_ESTRELA=0` desliga.
 
 ## Licença
 
