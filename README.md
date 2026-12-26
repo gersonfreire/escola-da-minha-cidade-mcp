@@ -17,9 +17,10 @@ oficial, sem vínculo com o INEP.
 > O spike de validação da fonte está concluído
 > ([docs/validacao-fonte-inep.md](docs/validacao-fonte-inep.md)) e o
 > pipeline de ingestão com as ferramentas do MVP, o raio-x da
-> educação da cidade e a comparação entre cidades funciona sobre a
-> base local. Instalação: `uvx escola-da-minha-cidade-mcp` (transporte
-> stdio), gerando a base antes com `escola-da-minha-cidade-atualizar`.
+> educação da cidade, a comparação entre cidades e a evolução do
+> IDEB entre ciclos funciona sobre a base local. Instalação:
+> `uvx escola-da-minha-cidade-mcp` (transporte stdio), gerando a base
+> antes com `escola-da-minha-cidade-atualizar`.
 > Veja o [ROADMAP.md](ROADMAP.md).
 
 Se este projeto for útil para você, **dê uma estrela no repositório**:
@@ -48,7 +49,10 @@ denominador explícito; falha numa seção sai parcial com o motivo, sem
 derrubar as outras), `comparar_educacao_cidades` (2 a 5 cidades no
 mesmo ano de Censo e de IDEB, na ordem informada e sem ranking;
 diferença contra a primeira cidade só quando os dois lados têm o
-valor — faltante recusa a diferença, com o motivo) e
+valor — faltante recusa a diferença, com o motivo),
+`evolucao_ideb_cidade` (série por etapa e rede entre ciclos, variação
+em pontos com a cobertura de escolas com IDEB divulgado ao lado;
+ciclo sem divulgação recusa a variação, nunca vira zero) e
 `cobertura_e_metodologia`,
 com 3 roteiros prontos ("Escolas da minha cidade", "Como está a educação
 da minha cidade" e "Comparar a educação entre cidades") e o pacote

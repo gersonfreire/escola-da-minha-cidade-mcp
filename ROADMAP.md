@@ -7,12 +7,11 @@ projetos irmãos. A fila é renumerada conforme os itens concluem.
 
 | Prioridade | Item | Tipo | Valor | Complexidade |
 |---|---|---|---|---|
-| 1 | Evolução da rede entre ciclos do IDEB | Recurso | 4 | 3 |
-| 2 | Imagem Docker no GHCR | Adoção | 3 | 2 |
-| 3 | Testar clientes MCP de verdade, com versão e data | Validação | 3 | 3 |
-| 4 | HTTP protegido | Fundação | 3 | 4 |
-| 5 | Doações pelo Patreon | Sustentação | 2 | 1 |
-| 6 | Recursos gratuitos e pagos com OAuth (modo local gratuito e completo) | Sustentação | 3 | 5 |
+| 1 | Imagem Docker no GHCR | Adoção | 3 | 2 |
+| 2 | Testar clientes MCP de verdade, com versão e data | Validação | 3 | 3 |
+| 3 | HTTP protegido | Fundação | 3 | 4 |
+| 4 | Doações pelo Patreon | Sustentação | 2 | 1 |
+| 5 | Recursos gratuitos e pagos com OAuth (modo local gratuito e completo) | Sustentação | 3 | 5 |
 
 ## Fora do MVP, com motivo
 
@@ -51,6 +50,11 @@ projetos irmãos. A fila é renumerada conforme os itens concluem.
   cidades no mesmo ano de Censo e de IDEB, porte declarado, sem
   ranking; diferença contra a primeira cidade recusada, sem campo de
   diferença e com motivo, quando falta valor de um dos lados).
+- Evolução entre ciclos do IDEB: ferramenta `evolucao_ideb_cidade`
+  (série por etapa×rede, variação em pontos entre ciclos consecutivos
+  e no período, cobertura de escolas com IDEB divulgado por ciclo com
+  denominador declarado; ciclo sem divulgação recusa a variação, sem
+  campo de variação e com motivo, nunca vira zero; sem ranking).
 - 0.1.0 (26/12/2026): primeira publicação no GitHub, no PyPI e no
   registro oficial de servidores MCP, com testes no GitHub Actions,
   publicação por trusted publishing com atestação de procedência e

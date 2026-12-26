@@ -40,8 +40,11 @@ def como_esta_a_educacao_da_minha_cidade(cidade: str, uf: str = "") -> str:
     return (
         f"Use raio_x_educacao_cidade para {onde}. Apresente a rede de "
         "escolas por rede e etapa, matrículas, docentes e turmas, "
-        "o IDEB da rede municipal e da estadual por etapa e a evolução entre "
-        "os ciclos, e quantas escolas têm biblioteca, laboratório, quadra, "
+        "o IDEB da rede municipal e da estadual por etapa e, com "
+        "evolucao_ideb_cidade, a evolução entre os ciclos com a cobertura "
+        "de escolas com IDEB divulgado ao lado (variação recusada é dita "
+        "com o motivo, nunca calculada por fora), e quantas escolas têm "
+        "biblioteca, laboratório, quadra, "
         "internet e acessibilidade, sempre com percentual e denominador. "
         "Se a pessoa pedir relatório ou documento, chame com "
         "formato='markdown' e apresente o campo conteudo como veio, com "

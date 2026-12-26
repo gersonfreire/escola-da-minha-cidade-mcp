@@ -162,6 +162,7 @@ def test_roteiros_com_ressalvas_e_guarda_contra_invencao():
         assert "não invente" in texto
         assert "nunca ordene escolas" in texto
         assert "nunca como zero" in texto
+    assert "evolucao_ideb_cidade" in textos[1]
     assert "formato='markdown'" in textos[1]
     assert "cruzamento_sugerido" in textos[1]
     assert "comparar_educacao_cidades" in textos[2]

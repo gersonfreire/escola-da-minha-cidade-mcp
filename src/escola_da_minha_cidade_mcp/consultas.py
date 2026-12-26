@@ -1,8 +1,9 @@
 """Consultas sobre a base local gerada pelo pipeline.
 
-Sete ferramentas: escolas da cidade, ficha da escola, IDEB da cidade,
-infraestrutura escolar, raio-x da educação da cidade (combinada),
-comparar a educação entre cidades e cobertura/metodologia. Convenções da casa:
+Oito ferramentas: escolas da cidade, ficha da escola, IDEB da cidade,
+evolução do IDEB entre ciclos, infraestrutura escolar, raio-x da
+educação da cidade (combinada), comparar a educação entre cidades e
+cobertura/metodologia. Convenções da casa:
 bloco `fonte` em toda resposta (inclusive erro), ano do dado declarado,
 denominador explícito em todo percentual, faltante dito como faltante
 (nunca zero), ordenação neutra por nome — nenhum ranking de qualidade —
@@ -714,6 +715,352 @@ def ideb_da_cidade(
     )
 
 
+# ---------------------------------------------------------------- evolução do IDEB
+
+
+def evolucao_ideb_cidade(
+    cidade: str = "",
+    uf: str = "",
+    codigo_ibge: str = "",
+    etapa: str = "",
+    rede: str = "",
+    ano_inicial: int = 0,
+    ano_final: int = 0,
+    caminho_base: Path | None = None,
+) -> dict[str, Any]:
+    """Evolução do IDEB do município entre ciclos, por etapa e rede.
+
+    Série completa de cada etapa×rede no período pedido, variação em
+    pontos entre ciclos consecutivos e no período inteiro, sempre com
+    a cobertura de escolas com IDEB divulgado ao lado (por etapa e ano,
+    todas as redes do arquivo de escolas). Ciclo sem divulgação recusa
+    a variação daquele passo — sem campo de variação e com o motivo —
+    e nunca vira zero; os valores absolutos dos demais ciclos
+    continuam na resposta. Sem ranking: a leitura é da própria cidade
+    ao longo do tempo, com contexto, não uma nota de qualidade.
+    """
+    try:
+        municipio = _resolver_municipio(cidade, uf, codigo_ibge)
+        rede_ok = _resolver_rede(rede)
+        etapa_ok = _resolver_etapa(etapa)
+        if etapa_ok and etapa_ok not in ("anos_iniciais", "anos_finais", "ensino_medio"):
+            raise _ErroConsulta(
+                "IDEB só existe para anos_iniciais, anos_finais e ensino_medio; "
+                "creche, pré-escola e EJA não têm IDEB."
+            )
+        ano_inicial = int(ano_inicial or 0)
+        ano_final = int(ano_final or 0)
+        if ano_inicial and ano_final and ano_inicial > ano_final:
+            raise _ErroConsulta(
+                f"Período invertido: ano_inicial {ano_inicial} é depois de "
+                f"ano_final {ano_final}."
+            )
+    except _ErroConsulta as erro:
+        return {"erro": erro.mensagem, **erro.extras, "fonte": montar_fonte()}
+
+    def consultar(base: _Base) -> dict[str, Any]:
+        condicoes = ["codigo_ibge = ?"]
+        parametros: list[Any] = [municipio.codigo_ibge]
+        if etapa_ok:
+            condicoes.append("etapa = ?")
+            parametros.append(etapa_ok)
+        if rede_ok:
+            condicoes.append("rede = ?")
+            parametros.append(rede_ok)
+        if ano_inicial:
+            condicoes.append("ano >= ?")
+            parametros.append(ano_inicial)
+        if ano_final:
+            condicoes.append("ano <= ?")
+            parametros.append(ano_final)
+        linhas = [
+            dict(linha)
+            for linha in base.conexao.execute(
+                "SELECT etapa, rede, ano, ideb, indicador_rendimento, "
+                f"nota_saeb_media FROM ideb_municipio WHERE {' AND '.join(condicoes)} "
+                "ORDER BY etapa, rede, ano",
+                parametros,
+            )
+        ]
+
+        # Cobertura por etapa e ano no arquivo de escolas: quantas
+        # escolas da cidade têm IDEB divulgado em cada ciclo. O arquivo
+        # de escolas não separa a cobertura por rede nesta base, então
+        # o escopo vai declarado em cada ponto.
+        cobertura: dict[tuple[str, int], dict[str, Any]] = {}
+        for linha in base.conexao.execute(
+            "SELECT etapa, ano, COUNT(DISTINCT codigo_inep), "
+            "COUNT(DISTINCT CASE WHEN ideb IS NOT NULL THEN codigo_inep END) "
+            "FROM ideb_escola WHERE codigo_ibge = ? GROUP BY etapa, ano",
+            (municipio.codigo_ibge,),
+        ):
+            total, com = linha[2], linha[3]
+            cobertura[(linha[0], linha[1])] = {
+                "escopo": "escolas da cidade na etapa, todas as redes do arquivo",
+                "escolas_no_arquivo": total,
+                "escolas_com_ideb_divulgado": com,
+                "escolas_sem_ideb_divulgado": total - com,
+                "percentual_com_ideb_divulgado": (
+                    round(100 * com / total, 1) if total else None
+                ),
+            }
+
+        def cobertura_do_ponto(etapa_serie: str, ano: int) -> dict[str, Any]:
+            return cobertura.get(
+                (etapa_serie, ano),
+                {
+                    "escopo": "escolas da cidade na etapa, todas as redes do arquivo",
+                    "escolas_no_arquivo": None,
+                    "escolas_com_ideb_divulgado": None,
+                    "escolas_sem_ideb_divulgado": None,
+                    "percentual_com_ideb_divulgado": None,
+                    "motivo": (
+                        "sem linhas de escola desta etapa neste ano na base; "
+                        "cobertura indisponível, não é zero"
+                    ),
+                },
+            )
+
+        series_brutas: dict[tuple[str, str], list[dict[str, Any]]] = {}
+        for linha in linhas:
+            series_brutas.setdefault((linha["etapa"], linha["rede"]), []).append(linha)
+
+        series: list[dict[str, Any]] = []
+        ciclos: list[dict[str, Any]] = []
+        motivos_recusa: list[str] = []
+        for (etapa_serie, rede_serie), pontos_brutos in sorted(series_brutas.items()):
+            pontos = [
+                {
+                    "ano": ponto["ano"],
+                    "ideb": ponto["ideb"],
+                    "indicador_rendimento": ponto["indicador_rendimento"],
+                    "nota_saeb_media": ponto["nota_saeb_media"],
+                    "cobertura_escolas": cobertura_do_ponto(
+                        etapa_serie, ponto["ano"]
+                    ),
+                }
+                for ponto in pontos_brutos
+            ]
+            variacoes: list[dict[str, Any]] = []
+            for anterior, atual in zip(pontos, pontos[1:]):
+                registro: dict[str, Any] = {
+                    "ano_anterior": anterior["ano"],
+                    "ano": atual["ano"],
+                    "anos_entre_ciclos": atual["ano"] - anterior["ano"],
+                    "ideb_anterior": anterior["ideb"],
+                    "ideb": atual["ideb"],
+                    "cobertura_percentual_anterior": anterior["cobertura_escolas"][
+                        "percentual_com_ideb_divulgado"
+                    ],
+                    "cobertura_percentual": atual["cobertura_escolas"][
+                        "percentual_com_ideb_divulgado"
+                    ],
+                }
+                if anterior["ideb"] is None or atual["ideb"] is None:
+                    registro["comparavel"] = False
+                    registro["motivo_recusa"] = (
+                        "IDEB não divulgado em pelo menos um dos dois ciclos "
+                        "para esta etapa/rede; ausência não é zero e a "
+                        "variação do passo não é calculada"
+                    )
+                    motivos_recusa.append(
+                        f"{etapa_serie}/{rede_serie} "
+                        f"{anterior['ano']}→{atual['ano']}: "
+                        + registro["motivo_recusa"]
+                    )
+                else:
+                    registro["comparavel"] = True
+                    registro["variacao_pontos"] = round(
+                        atual["ideb"] - anterior["ideb"], 2
+                    )
+                    if (
+                        registro["cobertura_percentual_anterior"] is not None
+                        and registro["cobertura_percentual"] is not None
+                    ):
+                        registro["cobertura_diferenca_pontos_percentuais"] = round(
+                            registro["cobertura_percentual"]
+                            - registro["cobertura_percentual_anterior"],
+                            1,
+                        )
+                variacoes.append(registro)
+                ciclos.append(
+                    {
+                        "etapa": etapa_serie,
+                        "rotulo": ETAPAS[etapa_serie][0],
+                        "rede": rede_serie,
+                        "ano": atual["ano"],
+                        "ideb": atual["ideb"],
+                        "indicador_rendimento": atual["indicador_rendimento"],
+                        "nota_saeb_media": atual["nota_saeb_media"],
+                        "escolas_no_arquivo": atual["cobertura_escolas"][
+                            "escolas_no_arquivo"
+                        ],
+                        "escolas_com_ideb_divulgado": atual["cobertura_escolas"][
+                            "escolas_com_ideb_divulgado"
+                        ],
+                        "escolas_sem_ideb_divulgado": atual["cobertura_escolas"][
+                            "escolas_sem_ideb_divulgado"
+                        ],
+                        "cobertura_percentual_com_ideb_divulgado": atual[
+                            "cobertura_escolas"
+                        ]["percentual_com_ideb_divulgado"],
+                        "ano_anterior": anterior["ano"],
+                        "ideb_anterior": anterior["ideb"],
+                        "comparavel_com_ciclo_anterior": registro["comparavel"],
+                        **(
+                            {"variacao_pontos": registro["variacao_pontos"]}
+                            if registro["comparavel"]
+                            else {"motivo_recusa": registro["motivo_recusa"]}
+                        ),
+                    }
+                )
+            if pontos:
+                primeiro = pontos[0]
+                ciclos.insert(
+                    len(ciclos) - len(variacoes),
+                    {
+                        "etapa": etapa_serie,
+                        "rotulo": ETAPAS[etapa_serie][0],
+                        "rede": rede_serie,
+                        "ano": primeiro["ano"],
+                        "ideb": primeiro["ideb"],
+                        "indicador_rendimento": primeiro["indicador_rendimento"],
+                        "nota_saeb_media": primeiro["nota_saeb_media"],
+                        "escolas_no_arquivo": primeiro["cobertura_escolas"][
+                            "escolas_no_arquivo"
+                        ],
+                        "escolas_com_ideb_divulgado": primeiro["cobertura_escolas"][
+                            "escolas_com_ideb_divulgado"
+                        ],
+                        "escolas_sem_ideb_divulgado": primeiro["cobertura_escolas"][
+                            "escolas_sem_ideb_divulgado"
+                        ],
+                        "cobertura_percentual_com_ideb_divulgado": primeiro[
+                            "cobertura_escolas"
+                        ]["percentual_com_ideb_divulgado"],
+                        "ano_anterior": None,
+                        "ideb_anterior": None,
+                        "comparavel_com_ciclo_anterior": None,
+                        "motivo_recusa": "primeiro ciclo do período pedido",
+                    },
+                )
+
+            com_ideb = [ponto for ponto in pontos if ponto["ideb"] is not None]
+            if len(com_ideb) >= 2:
+                variacao_periodo: dict[str, Any] = {
+                    "comparavel": True,
+                    "ano_inicial_com_ideb": com_ideb[0]["ano"],
+                    "ano_final_com_ideb": com_ideb[-1]["ano"],
+                    "ideb_inicial": com_ideb[0]["ideb"],
+                    "ideb_final": com_ideb[-1]["ideb"],
+                    "variacao_pontos": round(
+                        com_ideb[-1]["ideb"] - com_ideb[0]["ideb"], 2
+                    ),
+                    "ciclos_com_ideb": len(com_ideb),
+                    "ciclos_sem_ideb_divulgado": len(pontos) - len(com_ideb),
+                }
+                variacao_periodo["direcao"] = (
+                    "alta"
+                    if variacao_periodo["variacao_pontos"] > 0
+                    else "queda"
+                    if variacao_periodo["variacao_pontos"] < 0
+                    else "estavel"
+                )
+            else:
+                variacao_periodo = {
+                    "comparavel": False,
+                    "ciclos_com_ideb": len(com_ideb),
+                    "ciclos_sem_ideb_divulgado": len(pontos) - len(com_ideb),
+                    "motivo_recusa": (
+                        "menos de dois ciclos com IDEB divulgado no período; "
+                        "sem variação de período, e faltante nunca vira zero"
+                    ),
+                }
+                motivos_recusa.append(
+                    f"{etapa_serie}/{rede_serie} no período: "
+                    + variacao_periodo["motivo_recusa"]
+                )
+            series.append(
+                {
+                    "etapa": etapa_serie,
+                    "rotulo": ETAPAS[etapa_serie][0],
+                    "rede": rede_serie,
+                    "serie": pontos,
+                    "variacoes_entre_ciclos": variacoes,
+                    "variacao_periodo": variacao_periodo,
+                    "primeiro_ano_com_ideb": com_ideb[0]["ano"] if com_ideb else None,
+                    "ultimo_ano_com_ideb": com_ideb[-1]["ano"] if com_ideb else None,
+                    "ultimo_ideb": com_ideb[-1]["ideb"] if com_ideb else None,
+                }
+            )
+
+        anos = sorted({linha["ano"] for linha in linhas})
+        alertas = [
+            "IDEB reflete contexto socioeconômico, seletividade e "
+            "participação, não só a escola ou a rede; evolução entre "
+            "ciclos é leitura da própria cidade ao longo do tempo, sem "
+            "ranking de qualidade.",
+            "Variação acompanhada de mudança na cobertura de escolas com "
+            "IDEB divulgado não é só desempenho: leia os dois lado a lado.",
+        ]
+        if motivos_recusa:
+            alertas.append(
+                "Há passo(s) sem variação calculada por falta de divulgação "
+                "num dos ciclos; o motivo vai declarado e faltante nunca "
+                "vira zero."
+            )
+        if not series:
+            alertas.append(
+                "Nenhuma série de IDEB deste município nos arquivos da base "
+                "para o recorte e período pedidos; ausência não é zero."
+            )
+        return {
+            "municipio": _bloco_municipio(municipio),
+            "filtro": {
+                "etapa": etapa_ok,
+                "rede": rede_ok,
+                "ano_inicial": ano_inicial or None,
+                "ano_final": ano_final or None,
+            },
+            "periodo_coberto": {
+                "primeiro_ano": anos[0] if anos else None,
+                "ultimo_ano": anos[-1] if anos else None,
+                "ciclos": anos,
+            },
+            "series": series,
+            "ciclos": ciclos,
+            "comparabilidade": {
+                "mesma_etapa_e_rede_em_cada_serie": True,
+                "variacao": "pontos de IDEB entre ciclos consecutivos da série",
+                "motivos_recusa": motivos_recusa,
+            },
+            "alertas": alertas,
+            "cruzamento_sugerido": cruzamento_sugerido(municipio.codigo_ibge),
+            "fonte": montar_fonte(
+                ano_ideb=base.ano_ideb(),
+                amostra=len(linhas),
+                metodo=(
+                    "IDEB oficial por município e rede, série histórica do "
+                    "arquivo de divulgação, por etapa×rede no período "
+                    "pedido. Variação em pontos entre ciclos consecutivos "
+                    "e entre o primeiro e o último ciclo com divulgação; "
+                    "ciclo sem valor recusa a variação do passo, sem campo "
+                    "de variação, e nunca vira zero. Cobertura é das "
+                    "escolas da cidade na etapa e ano, todas as redes do "
+                    "arquivo de escolas, com denominador declarado; ano "
+                    "sem linhas de escola sai com cobertura indisponível. "
+                    "Componentes (rendimento e nota média do Saeb) só "
+                    "aparecem quando o arquivo os traz. Sem ranking."
+                ),
+            ),
+        }
+
+    return _com_base(
+        caminho_base if caminho_base is not None else _caminho_da_config(),
+        consultar,
+    )
+
+
 # ---------------------------------------------------------------- infraestrutura
 
 
@@ -1407,6 +1754,7 @@ def cobertura_e_metodologia(
             "infraestrutura_escolar",
             "raio_x_educacao_cidade",
             "comparar_educacao_cidades",
+            "evolucao_ideb_cidade",
             "cobertura_e_metodologia",
         ],
         "base_local": base_local,
@@ -1440,7 +1788,7 @@ def cobertura_e_metodologia(
         ],
         "limitacoes": list(LIMITACOES),
         "proximo_passo": (
-            "Evolução da rede entre ciclos do IDEB (ROADMAP)."
+            "Imagem Docker no GHCR (ROADMAP)."
         ),
         "fonte": montar_fonte(
             ano_censo=ano_censo if ano_censo is not None else 2025,

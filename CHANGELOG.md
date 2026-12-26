@@ -6,6 +6,21 @@ versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Não lançado]
 
+### Adicionado
+
+- Ferramenta `evolucao_ideb_cidade`: evolução do IDEB do município
+  entre ciclos, por etapa e rede — série completa no período pedido
+  (filtros de etapa, rede e anos), variação em pontos entre ciclos
+  consecutivos e entre o primeiro e o último ciclo com divulgação,
+  sempre com a cobertura de escolas com IDEB divulgado ao lado, por
+  etapa e ano e com denominador declarado. Ciclo sem divulgação
+  recusa a variação daquele passo, sem campo de variação e com o
+  motivo declarado, e nunca vira zero; os valores absolutos dos
+  demais ciclos continuam na resposta. Sem ranking. Exportação
+  Markdown/CSV, bloco `fonte` e `cruzamento_sugerido` no padrão das
+  demais; o roteiro "Como está a educação da minha cidade" passa a
+  usá-la para a evolução entre ciclos.
+
 ## [0.3.0] - 2026-12-26
 
 ### Adicionado

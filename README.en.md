@@ -18,8 +18,8 @@ INEP.
 > The source validation spike is done
 > ([docs/validacao-fonte-inep.md](docs/validacao-fonte-inep.md), in
 > Portuguese) and the ingestion pipeline with the MVP tools, the city
-> education x-ray and the city comparison works over the local
-> database. Install with
+> education x-ray, the city comparison and the IDEB evolution across
+> cycles works over the local database. Install with
 > `uvx escola-da-minha-cidade-mcp` (stdio transport), building the
 > database first with `escola-da-minha-cidade-atualizar`. See
 > [ROADMAP.md](ROADMAP.md).
@@ -52,7 +52,10 @@ without taking the others down), `comparar_educacao_cidades` (2 to 5
 cities in the same Census and IDEB year, in the order given and with
 no ranking; differences against the first city only when both sides
 have the value — missing data refuses the difference, with its
-reason) and `cobertura_e_metodologia`, plus 3
+reason), `evolucao_ideb_cidade` (series by stage and network across
+cycles, variation in points with the coverage of schools with a
+published IDEB alongside; a cycle without disclosure refuses the
+variation, never becomes zero) and `cobertura_e_metodologia`, plus 3
 ready-made prompts and the siblings' generic package wired in:
 Markdown/CSV export (`formato`), a star request once per session, and
 `cruzamento_sugerido` on answers mentioning a municipality. Tool names

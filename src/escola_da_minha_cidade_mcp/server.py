@@ -1,9 +1,10 @@
 """Servidor MCP das escolas e do IDEB da cidade (dados abertos do INEP).
 
-Sete ferramentas sobre a base local gerada pelo pipeline de
+Oito ferramentas sobre a base local gerada pelo pipeline de
 ingestão (`escola-da-minha-cidade-atualizar`): escolas da cidade, ficha
-da escola, IDEB da cidade, infraestrutura escolar, raio-x da educação da cidade,
-comparar a educação entre cidades e cobertura/metodologia. Nada aqui inventa dado: sem base gerada, a resposta diz
+da escola, IDEB da cidade, evolução do IDEB entre ciclos,
+infraestrutura escolar, raio-x da educação da cidade, comparar a
+educação entre cidades e cobertura/metodologia. Nada aqui inventa dado: sem base gerada, a resposta diz
 isso e instrui como gerar.
 """
 
@@ -28,7 +29,7 @@ Consulta as escolas e o IDEB da cidade nos dados abertos do INEP (Censo
 Escolar e IDEB por escola, rede e município).
 
 Ferramentas: escolas_da_cidade, ficha_da_escola, ideb_da_cidade,
-infraestrutura_escolar, raio_x_educacao_cidade,
+evolucao_ideb_cidade, infraestrutura_escolar, raio_x_educacao_cidade,
 comparar_educacao_cidades e cobertura_e_metodologia, sobre a base local
 gerada por escola-da-minha-cidade-atualizar. Se uma consulta responder
 que a base ainda não foi gerada, repasse a instrução da resposta e não
@@ -44,7 +45,9 @@ Limitações que valem desde já:
   nunca ordene escolas por "qualidade" nem monte lista de "melhores".
   Escola sem IDEB divulgado é dita assim, nunca como zero. Na
   comparação entre cidades, não calcule por fora a diferença que a
-  resposta recusou (comparavel=false) nem reordene as cidades.
+  resposta recusou (comparavel=false) nem reordene as cidades. Na
+  evolução entre ciclos, idem para a variação recusada, e apresente a
+  cobertura de escolas com IDEB divulgado ao lado da variação.
 - Sem endereço, bairro ou CEP na fonte: não prometa proximidade.
 - Respostas com município trazem "cruzamento_sugerido" com o código IBGE
   para os projetos irmãos (mcp-portal-transparencia, preco-na-bomba-mcp e
@@ -319,6 +322,33 @@ def comparar_educacao_cidades(
 
 
 @mcp.tool(
+    title="Evolução do IDEB entre ciclos",
+    description=(
+        "Evolução do IDEB do município entre ciclos, por etapa e rede: "
+        "série completa, variação em pontos entre ciclos consecutivos e "
+        "no período, com a cobertura de escolas com IDEB divulgado ao "
+        "lado. Ciclo sem divulgação recusa a variação, nunca vira zero; "
+        "sem ranking. Aceita formato='markdown' ou 'csv'."
+    ),
+    annotations=LEITURA,
+)
+@_com_formato("evolucao_ideb_cidade")
+def evolucao_ideb_cidade(
+    cidade: str = "",
+    uf: str = "",
+    codigo_ibge: str = "",
+    etapa: str = "",
+    rede: str = "",
+    ano_inicial: int = 0,
+    ano_final: int = 0,
+) -> dict[str, Any]:
+    """Evolução do IDEB da cidade entre ciclos, com bloco `fonte`."""
+    return consultas.evolucao_ideb_cidade(
+        cidade, uf, codigo_ibge, etapa, rede, ano_inicial, ano_final
+    )
+
+
+@mcp.tool(
     title="Cobertura e metodologia",
     description=(
         "Estado do projeto, cobertura da base local (anos do Censo e do "
@@ -380,7 +410,7 @@ def main(argv: list[str] | None = None) -> None:
     transporte = args.transporte or config.transporte
     if transporte == "http":
         print(
-            "O modo HTTP protegido ainda não entrou (ROADMAP, item 5); "
+            "O modo HTTP protegido ainda não entrou (ROADMAP, item 3); "
             "por enquanto use o transporte stdio.",
             file=sys.stderr,
         )
