@@ -6,6 +6,18 @@ versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Não lançado]
 
+### Adicionado
+
+- Seção "Instalação e clientes" nos READMEs, com tabela de
+  compatibilidade: Codex testado de verdade em 26/12/2026
+  (codex-cli 0.164.0-alpha.9, configuração reconhecida e servidor
+  habilitado) e consulta pelo protocolo MCP com o mesmo comando da
+  configuração (versão 0.5.0 via `uvx`, 8 ferramentas, 3 roteiros e
+  `cobertura_e_metodologia` respondendo sem base local, com instrução
+  de geração e bloco `fonte`). Cursor e VS Code ganham configuração
+  pronta, declarada como ainda não testada; conversa completa com o
+  modelo e consulta sobre a base real seguem como limitação registrada.
+
 ## [0.5.0] - 2026-12-26
 
 ### Adicionado

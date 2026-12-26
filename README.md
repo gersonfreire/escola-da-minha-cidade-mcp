@@ -86,6 +86,77 @@ Só agregados por escola/município entram na base: das tabelas do Censo,
 apenas cadastro, situação, matrículas, docentes, turmas e
 infraestrutura por escola. Microdados de aluno nunca são baixados.
 
+## Instalação e clientes
+
+Primeiro gere a base local (seção acima). Nas configurações abaixo, troque
+`/caminho/para/escolas.db` pelo caminho da base gerada e garanta o `uvx` no
+PATH que o cliente enxerga. Na primeira execução o `uvx` baixa o pacote do
+PyPI; depois usa o cache local.
+
+### Compatibilidade
+
+Clientes efetivamente testados pelo projeto:
+
+| Cliente | Transporte | Versão e data do teste | O que foi provado | Limitações conhecidas |
+|---|---|---|---|---|
+| Codex | stdio | codex-cli 0.164.0-alpha.9, 26/12/2026 | Reconheceu a configuração `config.toml` abaixo (`codex mcp list`/`get`, servidor habilitado) | Sem sessão autenticada do modelo: a conversa completa não foi verificada (ver abaixo) |
+
+A consulta foi conferida em 26/12/2026 pelo protocolo MCP, com o mesmo
+comando, argumentos e variável das configurações abaixo: o servidor
+(versão 0.5.0, via `uvx`) listou as 8 ferramentas e os 3 roteiros e
+respondeu `cobertura_e_metodologia` sem base local gerada, com a instrução
+de geração e o bloco `fonte`, sem inventar número. Isso prova o servidor e
+a configuração; não prova a conversa dentro de um cliente, que depende de
+sessão autenticada de cada um, nem uma consulta sobre a base real, que
+exige o download dos arquivos do INEP.
+
+Cursor e VS Code têm configuração pronta abaixo, seguindo o padrão dos
+projetos irmãos, mas ainda **não foram testados** neste projeto e por isso
+não entram na tabela. Se você usar um cliente fora da tabela, conte o
+resultado nas issues: é assim que um cliente entra nela, com versão e data
+reais.
+
+**Codex (stdio, testado).** Em `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.escola-da-minha-cidade]
+command = "uvx"
+args = ["escola-da-minha-cidade-mcp"]
+env = { ESCOLA_DA_MINHA_CIDADE_BASE = "/caminho/para/escolas.db" }
+```
+
+**Cursor (stdio, não testado).** Em `~/.cursor/mcp.json` (todos os projetos)
+ou `.cursor/mcp.json` (um projeto):
+
+```json
+{
+  "mcpServers": {
+    "escola-da-minha-cidade": {
+      "command": "uvx",
+      "args": ["escola-da-minha-cidade-mcp"],
+      "env": { "ESCOLA_DA_MINHA_CIDADE_BASE": "/caminho/para/escolas.db" }
+    }
+  }
+}
+```
+
+**VS Code (stdio, não testado).** O VS Code atual lê o formato portátil
+`mcpServers` de `~/.copilot/mcp-config.json` (todos os espaços de trabalho)
+ou de `.mcp.json` na raiz do projeto (compartilhável com a equipe):
+
+```json
+{
+  "mcpServers": {
+    "escola-da-minha-cidade": {
+      "type": "stdio",
+      "command": "uvx",
+      "args": ["escola-da-minha-cidade-mcp"],
+      "env": { "ESCOLA_DA_MINHA_CIDADE_BASE": "/caminho/para/escolas.db" }
+    }
+  }
+}
+```
+
 ## Uso com Docker
 
 A cada release, uma imagem é publicada no GitHub Container Registry

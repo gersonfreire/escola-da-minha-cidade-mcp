@@ -7,10 +7,9 @@ projetos irmãos. A fila é renumerada conforme os itens concluem.
 
 | Prioridade | Item | Tipo | Valor | Complexidade |
 |---|---|---|---|---|
-| 1 | Testar clientes MCP de verdade, com versão e data | Validação | 3 | 3 |
-| 2 | HTTP protegido | Fundação | 3 | 4 |
-| 3 | Doações pelo Patreon | Sustentação | 2 | 1 |
-| 4 | Recursos gratuitos e pagos com OAuth (modo local gratuito e completo) | Sustentação | 3 | 5 |
+| 1 | HTTP protegido | Fundação | 3 | 4 |
+| 2 | Doações pelo Patreon | Sustentação | 2 | 1 |
+| 3 | Recursos gratuitos e pagos com OAuth (modo local gratuito e completo) | Sustentação | 3 | 5 |
 
 ## Fora do MVP, com motivo
 
@@ -74,3 +73,12 @@ projetos irmãos. A fila é renumerada conforme os itens concluem.
   `/dados` com cache dos ZIPs do INEP no mesmo volume.
 - 0.5.0 (26/12/2026): publicação no GitHub, no PyPI e no registro
   oficial de servidores MCP, com a primeira imagem Docker no GHCR.
+- Clientes MCP testados de verdade (26/12/2026, depois da 0.5.0, ainda
+  não lançado): Codex (codex-cli 0.164.0-alpha.9) reconheceu a
+  configuração publicada, e a consulta pelo protocolo MCP com o mesmo
+  comando listou as 8 ferramentas e os 3 roteiros e respondeu
+  `cobertura_e_metodologia` sem base local, com instrução de geração e
+  bloco `fonte`. Limitação registrada: conversa completa com o modelo
+  não verificada em nenhum cliente, consulta sobre a base real não
+  executada nesta etapa, e Cursor e VS Code com configuração pronta,
+  ainda não testados.

@@ -82,6 +82,77 @@ another database with `ESCOLA_DA_MINHA_CIDADE_BASE=/path/escolas.db`.
 Only aggregates by school/municipality enter the database; student
 microdata is never downloaded.
 
+## Installation and clients
+
+Build the local database first (section above). In the configurations
+below, replace `/path/to/escolas.db` with the path of the generated
+database and make sure `uvx` is on the PATH the client sees. On first run
+`uvx` downloads the package from PyPI; afterwards it uses the local cache.
+
+### Compatibility
+
+Clients actually tested by the project:
+
+| Client | Transport | Version and test date | What was proven | Known limitations |
+|---|---|---|---|---|
+| Codex | stdio | codex-cli 0.164.0-alpha.9, 2026-12-26 | Recognized the `config.toml` configuration below (`codex mcp list`/`get`, server enabled) | No authenticated model session: a full conversation was not verified (see below) |
+
+The query was checked on 2026-12-26 over the MCP protocol, with the same
+command, arguments and variable as the configurations below: the server
+(version 0.5.0, via `uvx`) listed the 8 tools and 3 prompts and answered
+`cobertura_e_metodologia` with no local database generated, with the build
+instruction and the `fonte` block, without inventing numbers. That proves
+the server and the configuration; it does not prove a conversation inside
+a client, which depends on each client's authenticated session, nor a
+query over the real database, which requires downloading the INEP files.
+
+Cursor and VS Code have ready-made configurations below, following the
+sibling projects, but have **not been tested** in this project yet and so
+are not in the table. If you use a client outside the table, report the
+result in the issues: that is how a client gets into it, with a real
+version and date.
+
+**Codex (stdio, tested).** In `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.escola-da-minha-cidade]
+command = "uvx"
+args = ["escola-da-minha-cidade-mcp"]
+env = { ESCOLA_DA_MINHA_CIDADE_BASE = "/path/to/escolas.db" }
+```
+
+**Cursor (stdio, not tested).** In `~/.cursor/mcp.json` (all projects) or
+`.cursor/mcp.json` (one project):
+
+```json
+{
+  "mcpServers": {
+    "escola-da-minha-cidade": {
+      "command": "uvx",
+      "args": ["escola-da-minha-cidade-mcp"],
+      "env": { "ESCOLA_DA_MINHA_CIDADE_BASE": "/path/to/escolas.db" }
+    }
+  }
+}
+```
+
+**VS Code (stdio, not tested).** Current VS Code reads the portable
+`mcpServers` format from `~/.copilot/mcp-config.json` (all workspaces) or
+`.mcp.json` at the project root (shareable with the team):
+
+```json
+{
+  "mcpServers": {
+    "escola-da-minha-cidade": {
+      "type": "stdio",
+      "command": "uvx",
+      "args": ["escola-da-minha-cidade-mcp"],
+      "env": { "ESCOLA_DA_MINHA_CIDADE_BASE": "/path/to/escolas.db" }
+    }
+  }
+}
+```
+
 ## Using Docker
 
 Each release publishes an image to the GitHub Container Registry
