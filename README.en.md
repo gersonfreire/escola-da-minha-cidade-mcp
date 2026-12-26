@@ -12,13 +12,14 @@ School Census (Censo Escolar) and IDEB results by school, school network
 and municipality. An independent, unofficial project, not affiliated with
 INEP.
 
-> **Version 0.2.0 (2026-12-26)** — release on GitHub, PyPI
+> **Version 0.3.0 (2026-12-26)** — release on GitHub, PyPI
 > (`escola-da-minha-cidade-mcp`) and the official MCP server registry,
-> with the combined `raio_x_educacao_cidade` tool.
+> with the `comparar_educacao_cidades` tool.
 > The source validation spike is done
 > ([docs/validacao-fonte-inep.md](docs/validacao-fonte-inep.md), in
-> Portuguese) and the ingestion pipeline with the MVP tools and the city
-> education x-ray works over the local database. Install with
+> Portuguese) and the ingestion pipeline with the MVP tools, the city
+> education x-ray and the city comparison works over the local
+> database. Install with
 > `uvx escola-da-minha-cidade-mcp` (stdio transport), building the
 > database first with `escola-da-minha-cidade-atualizar`. See
 > [ROADMAP.md](ROADMAP.md).

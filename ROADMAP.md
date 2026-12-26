@@ -59,3 +59,6 @@ projetos irmãos. A fila é renumerada conforme os itens concluem.
 - 0.2.0 (26/12/2026): publicação no GitHub, no PyPI e no registro
   oficial de servidores MCP, com a ferramenta combinada
   `raio_x_educacao_cidade`.
+- 0.3.0 (26/12/2026): publicação no GitHub, no PyPI e no registro
+  oficial de servidores MCP, com a ferramenta
+  `comparar_educacao_cidades`.

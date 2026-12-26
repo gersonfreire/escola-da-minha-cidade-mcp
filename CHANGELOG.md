@@ -6,6 +6,8 @@ versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Não lançado]
 
+## [0.3.0] - 2026-12-26
+
 ### Adicionado
 
 - Ferramenta `comparar_educacao_cidades`: compara de 2 a 5 cidades
@@ -82,6 +84,7 @@ versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
   Dependabot semanal e OpenSSF Scorecard. Primeira publicação no
   GitHub, no PyPI e no registro oficial de servidores MCP.
 
-[Não lançado]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/compare/v0.2.0...HEAD
+[Não lançado]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/releases/tag/v0.3.0
 [0.2.0]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/releases/tag/v0.2.0
 [0.1.0]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/releases/tag/v0.1.0
