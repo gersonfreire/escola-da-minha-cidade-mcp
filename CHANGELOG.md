@@ -6,6 +6,8 @@ versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Não lançado]
 
+## [0.1.0] - 2026-12-26
+
 ### Adicionado
 
 - Estrutura inicial do repositório, espelhando os projetos irmãos
@@ -42,3 +44,12 @@ versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
   `cobertura_e_metodologia` passa a declarar a cobertura da base
   gerada. Faltante é dito como faltante, nunca zero; nenhum ranking de
   qualidade.
+- Publicação preparada no padrão dos projetos irmãos: testes no GitHub
+  Actions (Python 3.10 e 3.12, mais conferência do pacote), publicação
+  no PyPI por trusted publishing com atestação de procedência (PEP 740)
+  e SBOM SPDX anexado à release, ações fixadas por SHA de commit,
+  Dependabot semanal e OpenSSF Scorecard. Primeira publicação no
+  GitHub, no PyPI e no registro oficial de servidores MCP.
+
+[Não lançado]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/releases/tag/v0.1.0

@@ -2,6 +2,8 @@
 
 # Escola da Minha Cidade — schools and IDEB (INEP open data)
 
+[![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/gersonfreire/escola-da-minha-cidade-mcp/badge)](https://securityscorecards.dev/viewer/?uri=github.com/gersonfreire/escola-da-minha-cidade-mcp)
+
 Ask your assistant how the schools in your city are doing — with source,
 data year and context, and no unfair rankings.
 
@@ -10,11 +12,15 @@ School Census (Censo Escolar) and IDEB results by school, school network
 and municipality. An independent, unofficial project, not affiliated with
 INEP.
 
-> **Current state: MVP implemented, not yet published.** The source
-> validation spike is done ([docs/validacao-fonte-inep.md](docs/validacao-fonte-inep.md),
-> in Portuguese) and the ingestion pipeline with the five MVP tools
-> already works over the local database. The first release (GitHub,
-> PyPI and the MCP registry) is still pending. See [ROADMAP.md](ROADMAP.md).
+> **Version 0.1.0 (2026-12-26)** — first release on GitHub, PyPI
+> (`escola-da-minha-cidade-mcp`) and the official MCP server registry.
+> The source validation spike is done
+> ([docs/validacao-fonte-inep.md](docs/validacao-fonte-inep.md), in
+> Portuguese) and the ingestion pipeline with the five MVP tools works
+> over the local database. Install with
+> `uvx escola-da-minha-cidade-mcp` (stdio transport), building the
+> database first with `escola-da-minha-cidade-atualizar`. See
+> [ROADMAP.md](ROADMAP.md).
 
 If this project is useful to you, **please star the repository**:
 https://github.com/gersonfreire/escola-da-minha-cidade-mcp — it is the

@@ -45,3 +45,8 @@ projetos irmãos. A fila é renumerada conforme os itens concluem.
   `cobertura_e_metodologia`) com os 3 roteiros, filtro de situação de
   funcionamento declarado, denominador explícito e faltante nunca
   virando zero.
+- 0.1.0 (26/12/2026): primeira publicação no GitHub, no PyPI e no
+  registro oficial de servidores MCP, com testes no GitHub Actions,
+  publicação por trusted publishing com atestação de procedência e
+  SBOM, ações fixadas por SHA de commit, Dependabot semanal e OpenSSF
+  Scorecard.
