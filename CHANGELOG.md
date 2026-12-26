@@ -6,6 +6,8 @@ versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Não lançado]
 
+## [0.5.0] - 2026-12-26
+
 ### Adicionado
 
 - Imagem Docker no GHCR: a cada release, o workflow `docker.yml`
@@ -16,9 +18,8 @@ versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
   (uid 10001) e não embute a base de escolas: a base é gerada num
   volume com `escola-da-minha-cidade-atualizar --destino
   /dados/escolas.db` e o mesmo volume é montado ao subir o servidor,
-  com os ZIPs do INEP em cache no volume. A primeira imagem sai na
-  próxima release; até lá, `docker build` local com o mesmo
-  `Dockerfile`.
+  com os ZIPs do INEP em cache no volume. A primeira imagem sai
+  nesta release.
 
 ## [0.4.0] - 2026-12-26
 
@@ -115,7 +116,8 @@ versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
   Dependabot semanal e OpenSSF Scorecard. Primeira publicação no
   GitHub, no PyPI e no registro oficial de servidores MCP.
 
-[Não lançado]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/compare/v0.4.0...HEAD
+[Não lançado]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/releases/tag/v0.5.0
 [0.4.0]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/releases/tag/v0.4.0
 [0.3.0]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/releases/tag/v0.3.0
 [0.2.0]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/releases/tag/v0.2.0

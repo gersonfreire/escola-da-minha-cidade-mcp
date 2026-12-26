@@ -12,9 +12,10 @@ School Census (Censo Escolar) and IDEB results by school, school network
 and municipality. An independent, unofficial project, not affiliated with
 INEP.
 
-> **Version 0.4.0 (2026-12-26)** — release on GitHub, PyPI
+> **Version 0.5.0 (2026-12-26)** — release on GitHub, PyPI
 > (`escola-da-minha-cidade-mcp`) and the official MCP server registry,
-> with the `evolucao_ideb_cidade` tool.
+> with the Docker image on GHCR
+> (`ghcr.io/gersonfreire/escola-da-minha-cidade-mcp`).
 > The source validation spike is done
 > ([docs/validacao-fonte-inep.md](docs/validacao-fonte-inep.md), in
 > Portuguese) and the ingestion pipeline with the MVP tools, the city
@@ -85,10 +86,7 @@ microdata is never downloaded.
 
 Each release publishes an image to the GitHub Container Registry
 (`ghcr.io/gersonfreire/escola-da-minha-cidade-mcp`, for amd64 and
-arm64), so no Python install is needed. The first image comes with
-the next release; until then, build locally with
-`docker build -t escola-da-minha-cidade-mcp .` and use that name
-instead of the GHCR address in the commands below. The image defaults
+arm64), so no Python install is needed. The image defaults
 to stdio: the container runs with `-i`, with no published port.
 
 The image **does not embed the schools database** — the derived

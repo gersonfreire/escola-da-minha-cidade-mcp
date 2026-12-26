@@ -11,9 +11,10 @@ Servidor MCP (Model Context Protocol) sobre os dados abertos do INEP: Censo
 Escolar e IDEB por escola, rede e município. Projeto independente e não
 oficial, sem vínculo com o INEP.
 
-> **Versão 0.4.0 (26/12/2026)** — publicação no GitHub, no
+> **Versão 0.5.0 (26/12/2026)** — publicação no GitHub, no
 > PyPI (`escola-da-minha-cidade-mcp`) e no registro oficial de
-> servidores MCP, com a ferramenta `evolucao_ideb_cidade`.
+> servidores MCP, com a imagem Docker no GHCR
+> (`ghcr.io/gersonfreire/escola-da-minha-cidade-mcp`).
 > O spike de validação da fonte está concluído
 > ([docs/validacao-fonte-inep.md](docs/validacao-fonte-inep.md)) e o
 > pipeline de ingestão com as ferramentas do MVP, o raio-x da
@@ -89,10 +90,7 @@ infraestrutura por escola. Microdados de aluno nunca são baixados.
 
 A cada release, uma imagem é publicada no GitHub Container Registry
 (`ghcr.io/gersonfreire/escola-da-minha-cidade-mcp`, para amd64 e
-arm64), então não é preciso instalar Python. A primeira imagem sai na
-próxima release; até lá, construa localmente com
-`docker build -t escola-da-minha-cidade-mcp .` e use esse nome no
-lugar do endereço do GHCR nos comandos abaixo. O padrão da imagem é
+arm64), então não é preciso instalar Python. O padrão da imagem é
 stdio: o contêiner roda com `-i`, sem porta publicada.
 
 A imagem **não embute a base de escolas** — a base derivada não é

@@ -71,7 +71,6 @@ projetos irmãos. A fila é renumerada conforme os itens concluem.
 - Imagem Docker no GHCR: workflow `docker.yml` espelhando os irmãos
   (amd64 e arm64 a cada release, ações fixadas por SHA de commit),
   imagem stdio sem base embutida, base gerada/montada em volume em
-  `/dados` com cache dos ZIPs do INEP no mesmo volume. Implementado
-  depois da 0.4.0, ainda não lançado: a primeira imagem sai na
-  próxima release, e a visibilidade pública do pacote no GHCR só pode
-  ser conferida depois dela.
+  `/dados` com cache dos ZIPs do INEP no mesmo volume.
+- 0.5.0 (26/12/2026): publicação no GitHub, no PyPI e no registro
+  oficial de servidores MCP, com a primeira imagem Docker no GHCR.
