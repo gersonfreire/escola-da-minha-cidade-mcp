@@ -91,10 +91,11 @@ projetos irmãos. A fila é renumerada conforme os itens concluem.
 - 0.6.0 (26/12/2026): publicação no GitHub, no PyPI e no registro
   oficial de servidores MCP, com o modo HTTP protegido opcional e a
   seção de instalação e clientes testados.
-- Apoio pelo Patreon ativado, implementado depois da 0.6.0 e ainda
-  não lançado: botão Sponsor do GitHub via `.github/FUNDING.yml`
-  (`patreon: gersonamorim`) e link nos READMEs para
-  <https://www.patreon.com/gersonamorim>, com o registro de que o
+- Apoio pelo Patreon ativado: botão Sponsor do GitHub via
+  `.github/FUNDING.yml` (`patreon: gersonamorim`) e link nos READMEs
+  para <https://www.patreon.com/gersonamorim>, com o registro de que o
   apoio é voluntário e nenhuma funcionalidade depende dele.
   Conferência pendente depois do commit na `main`: o botão Sponsor
   aparecer no repositório e levar à página.
+- 0.6.1 (27/12/2026): publicação no GitHub, no PyPI e no registro
+  oficial de servidores MCP, com o apoio pelo Patreon ativado.
