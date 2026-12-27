@@ -6,6 +6,14 @@ versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Não lançado]
 
+### Adicionado
+
+- Apoio pelo Patreon ativado: botão Sponsor do GitHub via
+  `.github/FUNDING.yml` (`patreon: gersonamorim`) e link nos READMEs
+  para <https://www.patreon.com/gersonamorim>. O apoio é voluntário e
+  nenhuma funcionalidade depende dele; o servidor continua gratuito e
+  completo para quem não apoiar.
+
 ## [0.6.0] - 2026-12-26
 
 ### Adicionado

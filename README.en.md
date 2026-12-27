@@ -30,6 +30,14 @@ If this project is useful to you, **please star the repository**:
 https://github.com/gersonfreire/escola-da-minha-cidade-mcp — it is the
 simplest signal that it is worth continuing.
 
+## Support the maintenance on Patreon
+
+Anyone who wants to support the maintenance with a monthly amount can do
+so on Patreon: <https://www.patreon.com/gersonamorim>. Support is
+voluntary and no feature depends on it: the server stays free and
+complete for everyone, and the star above remains the immediate way to
+help.
+
 ## What it answers
 
 1. Which schools are in my city, by network and stage (daycare,

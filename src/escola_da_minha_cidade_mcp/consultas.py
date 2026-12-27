@@ -1788,7 +1788,8 @@ def cobertura_e_metodologia(
         ],
         "limitacoes": list(LIMITACOES),
         "proximo_passo": (
-            "Doações pelo Patreon (ROADMAP)."
+            "Recursos gratuitos e pagos com OAuth, com o modo local "
+            "gratuito e completo (ROADMAP)."
         ),
         "fonte": montar_fonte(
             ano_censo=ano_censo if ano_censo is not None else 2025,

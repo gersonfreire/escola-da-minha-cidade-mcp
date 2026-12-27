@@ -29,6 +29,14 @@ Se este projeto for útil para você, **dê uma estrela no repositório**:
 https://github.com/gersonfreire/escola-da-minha-cidade-mcp — é o sinal mais
 simples de que vale continuar.
 
+## Apoie a manutenção pelo Patreon
+
+Quem quiser apoiar a manutenção com um valor mensal pode fazê-lo pelo
+Patreon: <https://www.patreon.com/gersonamorim>. O apoio é voluntário e
+nenhuma funcionalidade depende dele: o servidor continua gratuito e
+completo para quem não apoiar, e a estrela acima segue sendo a forma
+imediata de ajudar.
+
 ## O que ele responde
 
 1. Quais são as escolas da minha cidade, por rede e etapa (creche,
