@@ -19,5 +19,10 @@ USER appuser
 # (veja o README) e monte o mesmo volume ao subir o servidor. Os ZIPs
 # baixados do INEP ficam em cache no volume (/dados/cache-inep), para a
 # próxima atualização não baixar tudo de novo.
+# HTTP protegido é opt-in na mesma imagem: -p 8000:8000
+# -e MCP_TRANSPORT=http -e MCP_HOST=0.0.0.0 e a proteção
+# (MCP_TOKENS_POR_USUARIO, MCP_TOKEN e/ou MCP_SEGREDO_URL); sem proteção
+# o servidor se recusa a iniciar fora da máquina local. Veja o README.
 ENV ESCOLA_DA_MINHA_CIDADE_BASE=/dados/escolas.db
+EXPOSE 8000
 CMD ["escola-da-minha-cidade-mcp"]

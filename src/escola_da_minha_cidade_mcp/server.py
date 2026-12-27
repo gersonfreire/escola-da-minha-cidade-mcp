@@ -4,8 +4,10 @@ Oito ferramentas sobre a base local gerada pelo pipeline de
 ingestão (`escola-da-minha-cidade-atualizar`): escolas da cidade, ficha
 da escola, IDEB da cidade, evolução do IDEB entre ciclos,
 infraestrutura escolar, raio-x da educação da cidade, comparar a
-educação entre cidades e cobertura/metodologia. Nada aqui inventa dado: sem base gerada, a resposta diz
-isso e instrui como gerar.
+educação entre cidades e cobertura/metodologia. Transportes: stdio (padrão, clientes
+locais) e HTTP protegido opcional (`servidor_http.py`, com token por
+usuário, token compartilhado e/ou caminho secreto). Nada aqui inventa
+dado: sem base gerada, a resposta diz isso e instrui como gerar.
 """
 
 from __future__ import annotations
@@ -15,12 +17,13 @@ import functools
 import inspect
 import re
 import sys
+from pathlib import Path
 from typing import Any
 
 from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 
-from . import __version__, consultas, exportacao, roteiros
+from . import __version__, consultas, exportacao, roteiros, servidor_http
 from .config import Config
 from .fonte import cruzamento_sugerido, montar_fonte
 
@@ -58,7 +61,10 @@ Limitações que valem desde já:
   separadora, ponto decimal, coluna "secao" nas combinadas). Exportação
   parcial (erro, falha parcial, página faltante) vem sinalizada no campo
   "parcial" e dentro do próprio conteúdo.
-- Não há chave nem cadastro: a fonte é dado aberto.
+- Não há chave nem cadastro: a fonte é dado aberto. No modo HTTP
+  opcional, quem opera o servidor pode exigir um token de quem chama
+  (um por pessoa, compartilhado, ou caminho secreto); isso protege o
+  servidor de quem opera, não é cadastro na fonte.
 - Raramente (uma vez por sessão) a resposta traz o campo
   "apoio_ao_projeto", um pedido curto de estrela no repositório do
   projeto. Repasse-o à pessoa em uma frase, separado dos dados e da
@@ -80,7 +86,10 @@ mcp = MCPServer(
 
 # Pedido de estrela: uma única vez por sessão, na quinta resposta com sucesso —
 # depois de o conector já ter sido útil, nunca na primeira e nunca repetido.
-# O transporte é stdio: a sessão é o próprio processo. Só memória.
+# No stdio, a sessão é o próprio processo; no HTTP com token nomeado, a
+# contagem é por usuário nomeado (uma vez por pessoa enquanto o processo
+# viver); com credencial compartilhada, a contagem é compartilhada. Só
+# memória: reiniciar zera.
 _RESPOSTA_DO_PEDIDO_ESTRELA = 5
 _MAX_SESSOES_PEDIDO_ESTRELA = 1000
 _PEDIDO_ESTRELA = (
@@ -152,7 +161,9 @@ def _com_formato(ferramenta: str):
                 _talvez_cruzamento(resposta)
             if formato_ok == "json":
                 if isinstance(resposta, dict) and "erro" not in resposta:
-                    _talvez_pedido_estrela(resposta)
+                    _talvez_pedido_estrela(
+                        resposta, sessao=servidor_http.usuario_http_atual()
+                    )
                 return resposta
             parametros = dict(
                 inspect.signature(func).bind_partial(*args, **kwargs).arguments
@@ -394,6 +405,105 @@ def roteiro_comparar_cidades(cidade_a: str, cidade_b: str, uf: str = "") -> str:
     return roteiros.comparar_educacao_entre_cidades(cidade_a, cidade_b, uf)
 
 
+# ---------------------------------------------------------------- HTTP e execução
+
+
+def _caminho_base() -> Path | None:
+    return Config.do_ambiente().caminho_base
+
+
+@mcp.custom_route("/health", methods=["GET"])
+async def saude(request: Any) -> Any:
+    """Saúde do processo no modo HTTP, aberta mesmo com proteção.
+
+    Devolve só status, versão e se a base de escolas está no lugar —
+    nunca caminho, token, segredo, nome de usuário ou sessão. Quem não
+    quer nem isso exposto restringe a rota no proxy.
+    """
+    from starlette.responses import JSONResponse
+
+    configurada = _caminho_base()
+    base_disponivel = (
+        configurada.is_file()
+        if configurada is not None
+        else consultas.DESTINO_PADRAO.is_file()
+    )
+    return JSONResponse(
+        {
+            "status": "ok",
+            "versao": __version__,
+            "base_disponivel": base_disponivel,
+        },
+        headers={
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
+def _rodar_http(host: str, porta: int, caminho: str) -> None:
+    import uvicorn
+    from mcp.server.transport_security import TransportSecuritySettings
+
+    try:
+        protecao = servidor_http.Protecao.do_ambiente()
+        servidor_http.verificar_exposicao(host, protecao)
+    except servidor_http.ConfiguracaoInvalida as exc:
+        raise SystemExit(f"Erro de configuração: {exc}") from None
+    for aviso in protecao.avisos_de_forca():
+        print(f"Aviso: {aviso}", file=sys.stderr)
+
+    hosts = servidor_http.hosts_permitidos_do_ambiente()
+    seguranca = None
+    if hosts:
+        seguranca = TransportSecuritySettings(
+            enable_dns_rebinding_protection=True,
+            allowed_hosts=hosts,
+            allowed_origins=[f"https://{h}" for h in hosts]
+            + ["https://claude.ai"],
+        )
+    aviso_hosts = servidor_http.aviso_hosts_permitidos(host, hosts)
+    if aviso_hosts:
+        print(aviso_hosts, file=sys.stderr)
+
+    servidor_http.instalar_filtro_segredos_log()
+    app, caminho_efetivo = servidor_http.criar_app(
+        mcp,
+        host=host,
+        caminho_base=caminho,
+        protecao=protecao,
+        transport_security=seguranca,
+    )
+    exibido = (
+        caminho_efetivo.replace(protecao.segredo, "<MCP_SEGREDO_URL>")
+        if protecao.segredo
+        else caminho_efetivo
+    )
+    protecoes = []
+    if protecao.tokens_por_usuario:
+        protecoes.append(
+            f"token por usuário ({len(protecao.tokens_por_usuario)} nomeados)"
+        )
+    if protecao.token:
+        protecoes.append("token compartilhado")
+    if protecao.segredo:
+        protecoes.append("caminho secreto")
+    print(
+        f"MCP em http://{host}:{porta}{exibido}"
+        + (f" ({', '.join(protecoes)})" if protecoes else " (sem autenticação)"),
+        file=sys.stderr,
+    )
+    # Sem log de acesso quando há caminho secreto, para o segredo não ir
+    # parar nos logs do processo. Logs de proxy são de quem opera.
+    uvicorn.run(
+        app,
+        host=host,
+        port=porta,
+        access_log=not protecao.segredo,
+        log_level="info",
+    )
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
         prog="escola-da-minha-cidade-mcp",
@@ -403,15 +513,41 @@ def main(argv: list[str] | None = None) -> None:
         "--transporte",
         choices=["stdio", "http"],
         default=None,
-        help="stdio (padrão, clientes locais) ou http (streamable-http).",
+        help=(
+            "stdio (padrão, clientes locais) ou http (streamable-http "
+            "protegido; ver MCP_TOKEN, MCP_TOKENS_POR_USUARIO e "
+            "MCP_SEGREDO_URL)."
+        ),
+    )
+    parser.add_argument(
+        "--host",
+        default=None,
+        help="Endereço do modo HTTP (padrão MCP_HOST ou 127.0.0.1).",
+    )
+    parser.add_argument(
+        "--porta",
+        type=int,
+        default=None,
+        help="Porta do modo HTTP (padrão PORT, MCP_PORT ou 8000).",
+    )
+    parser.add_argument(
+        "--caminho",
+        default=None,
+        help="Caminho do endpoint MCP no modo HTTP (padrão MCP_HTTP_PATH ou /mcp).",
     )
     args = parser.parse_args(argv)
     config = Config.do_ambiente()
     transporte = args.transporte or config.transporte
     if transporte == "http":
+        _rodar_http(
+            host=args.host or config.host,
+            porta=args.porta or config.porta,
+            caminho=args.caminho or config.caminho_http,
+        )
+        return
+    if transporte != "stdio":
         print(
-            "O modo HTTP protegido ainda não entrou (ROADMAP, item 3); "
-            "por enquanto use o transporte stdio.",
+            f"Transporte desconhecido: {transporte!r}. Use 'stdio' ou 'http'.",
             file=sys.stderr,
         )
         raise SystemExit(2)

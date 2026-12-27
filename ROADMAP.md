@@ -7,9 +7,8 @@ projetos irmãos. A fila é renumerada conforme os itens concluem.
 
 | Prioridade | Item | Tipo | Valor | Complexidade |
 |---|---|---|---|---|
-| 1 | HTTP protegido | Fundação | 3 | 4 |
-| 2 | Doações pelo Patreon | Sustentação | 2 | 1 |
-| 3 | Recursos gratuitos e pagos com OAuth (modo local gratuito e completo) | Sustentação | 3 | 5 |
+| 1 | Doações pelo Patreon | Sustentação | 2 | 1 |
+| 2 | Recursos gratuitos e pagos com OAuth (modo local gratuito e completo) | Sustentação | 3 | 5 |
 
 ## Fora do MVP, com motivo
 
@@ -82,3 +81,12 @@ projetos irmãos. A fila é renumerada conforme os itens concluem.
   não verificada em nenhum cliente, consulta sobre a base real não
   executada nesta etapa, e Cursor e VS Code com configuração pronta,
   ainda não testados.
+- HTTP protegido (depois da 0.5.0, ainda não lançado): transporte
+  `streamable-http` opcional espelhando o Preço na Bomba — token por
+  usuário, token compartilhado e/ou caminho secreto cumulativos, recusa
+  de exposição sem proteção fora da máquina local, validação de
+  Host/Origin, `/health` aberta sem segredos, máscara de credenciais nos
+  logs e limites declarados (sessões, ociosidade, corpo, tokens; sem
+  limite de taxa nem OAuth próprio). Ferramentas só de leitura sobre a
+  base local; stdio segue o padrão. Limite registrado: sem teste numa
+  conversa completa dentro de um cliente HTTP de verdade.

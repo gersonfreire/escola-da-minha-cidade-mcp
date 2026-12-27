@@ -8,6 +8,27 @@ versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
 
 ### Adicionado
 
+- Modo HTTP protegido opcional (`MCP_TRANSPORT=http` ou
+  `--transporte http`), espelhando o projeto irmão Preço na Bomba:
+  transporte `streamable-http` stateless com resposta JSON, token por
+  usuário (`MCP_TOKENS_POR_USUARIO`, um por pessoa, revogação
+  individual, pedido de estrela contando por pessoa), token
+  compartilhado (`MCP_TOKEN`) e/ou caminho secreto
+  (`MCP_SEGREDO_URL`), cumulativos quando combinados. Fora da máquina
+  local, o servidor se recusa a iniciar sem proteção, salvo dispensa
+  explícita (`MCP_PERMITIR_SEM_AUTENTICACAO=1`). Validação de
+  Host/Origin por `MCP_ALLOWED_HOSTS`, rota aberta `GET /health` só com
+  status, versão e se a base está no lugar, máscara de credenciais e
+  sessão nos logs e limites declarados (1.000 sessões, 30 minutos de
+  ociosidade, corpo de até 4 MiB, 100 tokens nomeados; sem limite de
+  taxa nem OAuth próprio, com o proxy declarado como o lugar disso).
+  As oito ferramentas são só de leitura sobre a base local de quem
+  opera. O stdio continua o padrão e responde igual. Documento em
+  [docs/seguranca-http.md](docs/seguranca-http.md), com o plano de
+  resposta a incidentes. Limite honesto: não testado numa conversa
+  completa dentro de um cliente HTTP de verdade; verificação por testes
+  sem internet sobre o app ASGI.
+
 - Seção "Instalação e clientes" nos READMEs, com tabela de
   compatibilidade: Codex testado de verdade em 26/12/2026
   (codex-cli 0.164.0-alpha.9, configuração reconhecida e servidor

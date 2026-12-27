@@ -20,8 +20,11 @@ versão e o relato é creditado a quem o enviou, se essa pessoa quiser.
 ## Credenciais
 
 Este servidor não pede chave nem cadastro: a fonte são os arquivos públicos
-do INEP. Nunca inclua credenciais de outros serviços em código, issues, pull
-requests ou logs deste repositório.
+do INEP. No modo HTTP opcional, quem opera pode exigir token de quem chama
+(`MCP_TOKENS_POR_USUARIO`, `MCP_TOKEN` e/ou `MCP_SEGREDO_URL`); isso protege
+o servidor de quem opera, não é credencial da fonte — veja
+[docs/seguranca-http.md](docs/seguranca-http.md). Nunca inclua credenciais em
+código, issues, pull requests ou logs deste repositório.
 
 ## Escopo
 

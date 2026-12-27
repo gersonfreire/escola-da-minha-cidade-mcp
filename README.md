@@ -162,7 +162,8 @@ ou de `.mcp.json` na raiz do projeto (compartilhável com a equipe):
 A cada release, uma imagem é publicada no GitHub Container Registry
 (`ghcr.io/gersonfreire/escola-da-minha-cidade-mcp`, para amd64 e
 arm64), então não é preciso instalar Python. O padrão da imagem é
-stdio: o contêiner roda com `-i`, sem porta publicada.
+stdio: o contêiner roda com `-i`, sem porta publicada; o HTTP
+protegido é opt-in (seção abaixo).
 
 A imagem **não embute a base de escolas** — a base derivada não é
 redistribuída enquanto a licença não for confirmada. Gere a base num
@@ -186,6 +187,82 @@ atualização não baixar tudo de novo. Quem preferir montar uma pasta do
 hospedeiro no lugar do volume nomeado
 (`-v /caminho/para/dados:/dados`) precisa garantir escrita para o
 usuário do contêiner (uid 10001).
+
+## Modo HTTP protegido (opcional)
+
+Implementado depois da 0.5.0, ainda não lançado: entra na próxima
+release. O padrão continua stdio, para clientes locais. Para expor o
+conector a outras pessoas — por exemplo, um conector personalizado que
+fala `streamable-http` —, suba o mesmo servidor em HTTP:
+
+```bash
+MCP_TRANSPORT=http escola-da-minha-cidade-mcp
+# equivalente: escola-da-minha-cidade-mcp --transporte http
+```
+
+Por padrão ele escuta só em `127.0.0.1:8000`, com o endpoint MCP em
+`/mcp` e a rota aberta `GET /health` (status, versão e se a base está no
+lugar — nunca caminho nem credencial). As oito ferramentas respondem
+igual ao stdio, sobre a base local de quem opera, e são só de leitura:
+quem chama não escreve nada.
+
+**Proteção.** Fora da máquina local (`MCP_HOST` diferente de `127.0.0.1`),
+o servidor **se recusa a iniciar** sem uma destas proteções, salvo
+dispensa explícita (`MCP_PERMITIR_SEM_AUTENTICACAO=1`, para quem já
+protege de outro jeito, como OAuth num proxy ou rede privada):
+
+- `MCP_TOKENS_POR_USUARIO`: um token por pessoa, no formato
+  `nome=token,outra=token`, exigido como `Authorization: Bearer <token>`.
+  Cada nome identifica quem chamou dentro do processo (o pedido de
+  estrela conta por pessoa) e revogar alguém é tirar a entrada dela e
+  reiniciar, sem trocar o token das outras. No máximo 100 tokens
+  nomeados.
+- `MCP_TOKEN`: um token compartilhado, também como
+  `Authorization: Bearer <token>`, para clientes que permitem configurar
+  cabeçalhos. Sem identidade por pessoa.
+- `MCP_SEGREDO_URL`: caminho secreto; o endpoint passa a ser
+  `/mcp/<segredo>`, para clientes que não enviam cabeçalho de
+  autenticação próprio. Trate a URL completa como uma senha. Também sem
+  identidade por pessoa.
+
+Token e caminho secreto podem ser usados juntos; nesse caso, os dois são
+exigidos. Cada valor precisa ter pelo menos 16 caracteres, mas para uso
+público gere pelo menos 32 bytes aleatórios —
+`python -c "import secrets; print(secrets.token_urlsafe(32))"` —; valores
+mais curtos geram aviso na inicialização. Com caminho secreto, o log de
+acesso do processo fica desligado para o segredo não ir parar nos logs.
+A fonte (INEP) continua sem chave nem cadastro: o token protege o
+servidor de quem opera, não é credencial da fonte.
+
+**Limites declarados:** no máximo 1.000 sessões HTTP, 30 minutos de
+ociosidade por sessão, corpo de requisição MCP de até 4 MiB e 100 tokens
+nomeados. Não há limite de taxa nem cota por pessoa, nem OAuth próprio:
+quem expõe o servidor publicamente termina HTTPS num proxy confiável,
+aplica limite de taxa e alertas nele e define `MCP_ALLOWED_HOSTS` com o
+domínio público (validação de Host/Origin contra DNS rebinding). O
+detalhe, com o plano de resposta a incidentes, está em
+[docs/seguranca-http.md](docs/seguranca-http.md). Ainda não foi testado
+numa conversa completa dentro de um cliente HTTP de verdade; a
+verificação é por testes sem internet sobre o app ASGI
+(`tests/test_http.py`).
+
+Com Docker, o HTTP é opt-in na mesma imagem (o padrão da imagem segue
+stdio): publique a porta, escute em `0.0.0.0` dentro do contêiner e
+defina a proteção:
+
+```bash
+docker run -d -p 8000:8000 -v escola-da-minha-cidade-dados:/dados \
+  -e MCP_TRANSPORT=http -e MCP_HOST=0.0.0.0 \
+  -e MCP_TOKENS_POR_USUARIO="ana=<token-longo-e-aleatorio>" \
+  ghcr.io/gersonfreire/escola-da-minha-cidade-mcp:latest
+curl http://127.0.0.1:8000/health
+```
+
+Variáveis do modo HTTP: `MCP_TRANSPORT` (`stdio`, padrão, ou `http`),
+`MCP_HOST` (padrão `127.0.0.1`), `PORT` ou `MCP_PORT` (padrão 8000),
+`MCP_HTTP_PATH` (padrão `/mcp`), `MCP_TOKENS_POR_USUARIO`, `MCP_TOKEN`,
+`MCP_SEGREDO_URL`, `MCP_ALLOWED_HOSTS` e
+`MCP_PERMITIR_SEM_AUTENTICACAO`.
 
 ## Limitações declaradas desde o dia um
 

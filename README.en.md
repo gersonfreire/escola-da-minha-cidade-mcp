@@ -158,7 +158,8 @@ env = { ESCOLA_DA_MINHA_CIDADE_BASE = "/path/to/escolas.db" }
 Each release publishes an image to the GitHub Container Registry
 (`ghcr.io/gersonfreire/escola-da-minha-cidade-mcp`, for amd64 and
 arm64), so no Python install is needed. The image defaults
-to stdio: the container runs with `-i`, with no published port.
+to stdio: the container runs with `-i`, with no published port;
+protected HTTP is opt-in (section below).
 
 The image **does not embed the schools database** — the derived
 database is not redistributed while its license is unconfirmed. Build
@@ -183,6 +184,79 @@ so the next update does not download everything again. If you mount a
 host folder instead of the named volume
 (`-v /path/to/data:/dados`), make sure the container user (uid 10001)
 can write to it.
+
+## Protected HTTP mode (optional)
+
+Implemented after 0.5.0, not yet released: it ships in the next release.
+The default remains stdio, for local clients. To expose the connector to
+other people — for example, a custom connector speaking
+`streamable-http` — run the same server over HTTP:
+
+```bash
+MCP_TRANSPORT=http escola-da-minha-cidade-mcp
+# equivalent: escola-da-minha-cidade-mcp --transporte http
+```
+
+By default it listens only on `127.0.0.1:8000`, with the MCP endpoint at
+`/mcp` and an open `GET /health` route (status, version and whether the
+database is in place — never a path or a credential). All eight tools
+answer exactly as over stdio, on the operator's local database, and they
+are read-only: callers write nothing.
+
+**Protection.** Outside the local machine (`MCP_HOST` other than
+`127.0.0.1`), the server **refuses to start** without one of these
+protections, unless explicitly waived
+(`MCP_PERMITIR_SEM_AUTENTICACAO=1`, for operators who already protect it
+another way, such as OAuth in a proxy or a private network):
+
+- `MCP_TOKENS_POR_USUARIO`: one token per person, as
+  `name=token,other=token`, required as `Authorization: Bearer <token>`.
+  Each name identifies the caller inside the process (the star request
+  counts per person) and revoking someone means removing their entry and
+  restarting, without changing anyone else's token. At most 100 named
+  tokens.
+- `MCP_TOKEN`: one shared token, also as `Authorization: Bearer <token>`,
+  for clients that allow custom headers. No per-person identity.
+- `MCP_SEGREDO_URL`: secret path; the endpoint becomes `/mcp/<secret>`,
+  for clients that cannot send their own authentication header. Treat
+  the full URL as a password. Also no per-person identity.
+
+Token and secret path can be combined; then both are required. Each value
+must be at least 16 characters, but for public use generate at least 32
+random bytes — `python -c "import secrets; print(secrets.token_urlsafe(32))"`
+— shorter values warn at startup. With a secret path, the process access
+log is turned off so the secret does not land in logs. The source (INEP)
+still needs no key or registration: the token protects the operator's
+server, it is not a source credential.
+
+**Declared limits:** at most 1,000 HTTP sessions, 30 minutes of session
+idle time, MCP request bodies up to 4 MiB and 100 named tokens. There is
+no rate limit, no per-person quota and no built-in OAuth: whoever exposes
+the server publicly terminates HTTPS in a trusted proxy, applies rate
+limiting and alerts there, and sets `MCP_ALLOWED_HOSTS` to the public
+domain (Host/Origin validation against DNS rebinding). Details and the
+incident-response plan are in
+[docs/seguranca-http.md](docs/seguranca-http.md) (in Portuguese). It has
+not yet been tested in a full conversation inside a real HTTP client;
+verification is by offline tests over the ASGI app (`tests/test_http.py`).
+
+With Docker, HTTP is opt-in on the same image (the image default remains
+stdio): publish the port, listen on `0.0.0.0` inside the container and set
+the protection:
+
+```bash
+docker run -d -p 8000:8000 -v escola-da-minha-cidade-dados:/dados \
+  -e MCP_TRANSPORT=http -e MCP_HOST=0.0.0.0 \
+  -e MCP_TOKENS_POR_USUARIO="ana=<long-random-token>" \
+  ghcr.io/gersonfreire/escola-da-minha-cidade-mcp:latest
+curl http://127.0.0.1:8000/health
+```
+
+Environment variables for HTTP mode: `MCP_TRANSPORT` (`stdio` default, or
+`http`), `MCP_HOST` (default `127.0.0.1`), `PORT` or `MCP_PORT` (default
+8000), `MCP_HTTP_PATH` (default `/mcp`), `MCP_TOKENS_POR_USUARIO`,
+`MCP_TOKEN`, `MCP_SEGREDO_URL`, `MCP_ALLOWED_HOSTS` and
+`MCP_PERMITIR_SEM_AUTENTICACAO`.
 
 ## Limitations stated from day one
 
