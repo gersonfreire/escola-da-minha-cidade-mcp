@@ -72,8 +72,7 @@ projetos irmãos. A fila é renumerada conforme os itens concluem.
   `/dados` com cache dos ZIPs do INEP no mesmo volume.
 - 0.5.0 (26/12/2026): publicação no GitHub, no PyPI e no registro
   oficial de servidores MCP, com a primeira imagem Docker no GHCR.
-- Clientes MCP testados de verdade (26/12/2026, depois da 0.5.0, ainda
-  não lançado): Codex (codex-cli 0.164.0-alpha.9) reconheceu a
+- Clientes MCP testados de verdade (26/12/2026): Codex (codex-cli 0.164.0-alpha.9) reconheceu a
   configuração publicada, e a consulta pelo protocolo MCP com o mesmo
   comando listou as 8 ferramentas e os 3 roteiros e respondeu
   `cobertura_e_metodologia` sem base local, com instrução de geração e
@@ -81,7 +80,7 @@ projetos irmãos. A fila é renumerada conforme os itens concluem.
   não verificada em nenhum cliente, consulta sobre a base real não
   executada nesta etapa, e Cursor e VS Code com configuração pronta,
   ainda não testados.
-- HTTP protegido (depois da 0.5.0, ainda não lançado): transporte
+- HTTP protegido: transporte
   `streamable-http` opcional espelhando o Preço na Bomba — token por
   usuário, token compartilhado e/ou caminho secreto cumulativos, recusa
   de exposição sem proteção fora da máquina local, validação de
@@ -90,3 +89,6 @@ projetos irmãos. A fila é renumerada conforme os itens concluem.
   limite de taxa nem OAuth próprio). Ferramentas só de leitura sobre a
   base local; stdio segue o padrão. Limite registrado: sem teste numa
   conversa completa dentro de um cliente HTTP de verdade.
+- 0.6.0 (26/12/2026): publicação no GitHub, no PyPI e no registro
+  oficial de servidores MCP, com o modo HTTP protegido opcional e a
+  seção de instalação e clientes testados.

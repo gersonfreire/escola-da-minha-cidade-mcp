@@ -12,9 +12,10 @@ School Census (Censo Escolar) and IDEB results by school, school network
 and municipality. An independent, unofficial project, not affiliated with
 INEP.
 
-> **Version 0.5.0 (2026-12-26)** — release on GitHub, PyPI
+> **Version 0.6.0 (2026-12-26)** — release on GitHub, PyPI
 > (`escola-da-minha-cidade-mcp`) and the official MCP server registry,
-> with the Docker image on GHCR
+> with the optional protected HTTP mode, the installation and tested
+> clients section and the Docker image on GHCR
 > (`ghcr.io/gersonfreire/escola-da-minha-cidade-mcp`).
 > The source validation spike is done
 > ([docs/validacao-fonte-inep.md](docs/validacao-fonte-inep.md), in
@@ -187,7 +188,6 @@ can write to it.
 
 ## Protected HTTP mode (optional)
 
-Implemented after 0.5.0, not yet released: it ships in the next release.
 The default remains stdio, for local clients. To expose the connector to
 other people — for example, a custom connector speaking
 `streamable-http` — run the same server over HTTP:

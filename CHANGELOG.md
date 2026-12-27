@@ -6,6 +6,8 @@ versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Não lançado]
 
+## [0.6.0] - 2026-12-26
+
 ### Adicionado
 
 - Modo HTTP protegido opcional (`MCP_TRANSPORT=http` ou
@@ -149,7 +151,8 @@ versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
   Dependabot semanal e OpenSSF Scorecard. Primeira publicação no
   GitHub, no PyPI e no registro oficial de servidores MCP.
 
-[Não lançado]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/compare/v0.5.0...HEAD
+[Não lançado]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/releases/tag/v0.6.0
 [0.5.0]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/releases/tag/v0.5.0
 [0.4.0]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/releases/tag/v0.4.0
 [0.3.0]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/releases/tag/v0.3.0

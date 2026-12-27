@@ -19,7 +19,7 @@ MAX_TOTAL_DESCRICOES = 6_000
 
 
 def test_versao_coerente():
-    assert __version__ == "0.5.0"
+    assert __version__ == "0.6.0"
     server_json = json.loads((RAIZ / "server.json").read_text(encoding="utf-8"))
     assert server_json["version"] == __version__
     assert server_json["packages"][0]["version"] == __version__

@@ -1,9 +1,8 @@
 # Segurança do modo HTTP
 
-Documento do modo HTTP protegido (prioridade 1 do
-[ROADMAP](../ROADMAP.md)), implementado depois da 0.5.0 e ainda não
-lançado. Descreve as proteções existentes, os limites conhecidos
-do desenho e o plano de resposta a incidentes para quem opera o servidor.
+Documento do modo HTTP protegido, publicado na 0.6.0. Descreve as
+proteções existentes, os limites conhecidos do desenho e o plano de
+resposta a incidentes para quem opera o servidor.
 É uma revisão do próprio projeto, **não uma auditoria de segurança
 independente**, no mesmo padrão do projeto irmão
 [mcp-portal-transparencia](https://github.com/gersonfreire/mcp-portal-transparencia).

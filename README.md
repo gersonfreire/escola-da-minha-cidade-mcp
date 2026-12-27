@@ -11,9 +11,10 @@ Servidor MCP (Model Context Protocol) sobre os dados abertos do INEP: Censo
 Escolar e IDEB por escola, rede e município. Projeto independente e não
 oficial, sem vínculo com o INEP.
 
-> **Versão 0.5.0 (26/12/2026)** — publicação no GitHub, no
+> **Versão 0.6.0 (26/12/2026)** — publicação no GitHub, no
 > PyPI (`escola-da-minha-cidade-mcp`) e no registro oficial de
-> servidores MCP, com a imagem Docker no GHCR
+> servidores MCP, com o modo HTTP protegido opcional, a seção de
+> instalação e clientes testados e a imagem Docker no GHCR
 > (`ghcr.io/gersonfreire/escola-da-minha-cidade-mcp`).
 > O spike de validação da fonte está concluído
 > ([docs/validacao-fonte-inep.md](docs/validacao-fonte-inep.md)) e o
@@ -190,8 +191,7 @@ usuário do contêiner (uid 10001).
 
 ## Modo HTTP protegido (opcional)
 
-Implementado depois da 0.5.0, ainda não lançado: entra na próxima
-release. O padrão continua stdio, para clientes locais. Para expor o
+O padrão continua stdio, para clientes locais. Para expor o
 conector a outras pessoas — por exemplo, um conector personalizado que
 fala `streamable-http` —, suba o mesmo servidor em HTTP:
 
