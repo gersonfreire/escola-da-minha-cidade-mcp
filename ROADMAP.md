@@ -8,6 +8,7 @@ projetos irmãos. A fila é renumerada conforme os itens concluem.
 | Prioridade | Item | Tipo | Valor | Complexidade |
 |---|---|---|---|---|
 | 1 | Recursos gratuitos e pagos com OAuth (modo local gratuito e completo) | Sustentação | 3 | 5 |
+| 2 | Taxas de rendimento escolar do INEP (aprovação, reprovação e abandono) por cidade, rede e etapa — ferramenta `rendimento_escolar_cidade` e seção no raio-x ([#2](https://github.com/gersonfreire/escola-da-minha-cidade-mcp/issues/2)) | Nova ferramenta / nova fonte | 5 | 3 |
 
 ## Fora do MVP, com motivo
 
