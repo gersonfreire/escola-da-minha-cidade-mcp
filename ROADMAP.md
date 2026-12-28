@@ -7,7 +7,10 @@ projetos irmãos. A fila é renumerada conforme os itens concluem.
 
 | Prioridade | Item | Tipo | Valor | Complexidade |
 |---|---|---|---|---|
-| 1 | Recursos gratuitos e pagos com OAuth (modo local gratuito e completo) | Sustentação | 3 | 5 |
+
+Fila vazia no momento: o item de OAuth (#4) foi concluído sem cobrança
+(ver "Já feito"); novos itens entram aqui priorizados por valor ×
+complexidade.
 
 ## Fora do MVP, com motivo
 
@@ -20,6 +23,20 @@ projetos irmãos. A fila é renumerada conforme os itens concluem.
   2025 não traz endereço, bairro nem CEP.
 
 ## Já feito
+
+- OAuth 2.1 como resource server no modo HTTP (#4), sem cobrança:
+  validação de access token JWT de um servidor de autorização externo
+  (`MCP_OAUTH_ISSUER` + `MCP_OAUTH_RESOURCE`, JWKS descoberto ou
+  configurado, `iss`/`aud`/`exp`/`sub` e escopos opcionais conferidos,
+  só algoritmos assimétricos), metadados do recurso protegido
+  (RFC 9728) e desafio `WWW-Authenticate` apontando para eles,
+  convivendo com os tokens estáticos. Nenhuma ferramenta depende de
+  plano ou pagamento e o modo local/stdio segue gratuito e completo.
+  Limites honestos: sem servidor de autorização nem contas neste
+  projeto, token opaco não aceito (sem introspecção) e sem teste contra
+  provedor de identidade real ou cliente MCP com fluxo OAuth completo —
+  verificação por testes sem internet. Detalhe em
+  [docs/seguranca-http.md](docs/seguranca-http.md).
 
 - Taxas de rendimento escolar do INEP (#2): ferramenta
   `rendimento_escolar_cidade` (aprovação, reprovação e abandono em

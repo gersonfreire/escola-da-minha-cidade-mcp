@@ -238,7 +238,7 @@ are read-only: callers write nothing.
 `127.0.0.1`), the server **refuses to start** without one of these
 protections, unless explicitly waived
 (`MCP_PERMITIR_SEM_AUTENTICACAO=1`, for operators who already protect it
-another way, such as OAuth in a proxy or a private network):
+another way, such as a private network):
 
 - `MCP_TOKENS_POR_USUARIO`: one token per person, as
   `name=token,other=token`, required as `Authorization: Bearer <token>`.
@@ -251,8 +251,23 @@ another way, such as OAuth in a proxy or a private network):
 - `MCP_SEGREDO_URL`: secret path; the endpoint becomes `/mcp/<secret>`,
   for clients that cannot send their own authentication header. Treat
   the full URL as a password. Also no per-person identity.
+- **OAuth 2.1** (`MCP_OAUTH_ISSUER` + `MCP_OAUTH_RESOURCE`): if you
+  already run an authorization server (identity provider), this server
+  acts as a *resource server*: it validates the JWT access token sent
+  as `Authorization: Bearer <token>` against the issuer's JWKS
+  (discovered from its metadata, or set with `MCP_OAUTH_JWKS_URL`) and
+  publishes protected-resource metadata (RFC 9728) at
+  `/.well-known/oauth-protected-resource`, so clients can discover
+  where to authenticate. `MCP_OAUTH_RESOURCE` is the endpoint's
+  canonical public URL and the audience required in the token;
+  `MCP_OAUTH_SCOPES` can require scopes on every token. There is no
+  authorization server, no accounts and no charging here: OAuth is
+  authentication only, whoever gets in calls the same nine tools, and
+  local/stdio mode stays free and complete, with no OAuth at all.
 
-Token and secret path can be combined; then both are required. Each value
+Token and secret path can be combined; then both are required. OAuth
+coexists with the static tokens: any valid credential gets in, so you
+can migrate without cutting off token users. Each value
 must be at least 16 characters, but for public use generate at least 32
 random bytes — `python -c "import secrets; print(secrets.token_urlsafe(32))"`
 — shorter values warn at startup. With a secret path, the process access
@@ -262,8 +277,10 @@ server, it is not a source credential.
 
 **Declared limits:** at most 1,000 HTTP sessions, 30 minutes of session
 idle time, MCP request bodies up to 4 MiB and 100 named tokens. There is
-no rate limit, no per-person quota and no built-in OAuth: whoever exposes
-the server publicly terminates HTTPS in a trusted proxy, applies rate
+no rate limit, no per-person quota and no built-in authorization server
+(OAuth validates tokens from an external issuer; opaque tokens, with no
+verifiable signature, are not accepted): whoever exposes the server
+publicly terminates HTTPS in a trusted proxy, applies rate
 limiting and alerts there, and sets `MCP_ALLOWED_HOSTS` to the public
 domain (Host/Origin validation against DNS rebinding). Details and the
 incident-response plan are in
@@ -286,7 +303,9 @@ curl http://127.0.0.1:8000/health
 Environment variables for HTTP mode: `MCP_TRANSPORT` (`stdio` default, or
 `http`), `MCP_HOST` (default `127.0.0.1`), `PORT` or `MCP_PORT` (default
 8000), `MCP_HTTP_PATH` (default `/mcp`), `MCP_TOKENS_POR_USUARIO`,
-`MCP_TOKEN`, `MCP_SEGREDO_URL`, `MCP_ALLOWED_HOSTS` and
+`MCP_TOKEN`, `MCP_SEGREDO_URL`, `MCP_OAUTH_ISSUER`,
+`MCP_OAUTH_RESOURCE`, `MCP_OAUTH_JWKS_URL`, `MCP_OAUTH_SCOPES`,
+`MCP_OAUTH_ALGORITHMS`, `MCP_ALLOWED_HOSTS` and
 `MCP_PERMITIR_SEM_AUTENTICACAO`.
 
 ## Limitations stated from day one

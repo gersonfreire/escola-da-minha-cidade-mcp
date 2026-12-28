@@ -1,6 +1,7 @@
 # Segurança do modo HTTP
 
-Documento do modo HTTP protegido, publicado na 0.6.0. Descreve as
+Documento do modo HTTP protegido, publicado na 0.6.0 e atualizado com o
+OAuth 2.1 como resource server (ainda não lançado). Descreve as
 proteções existentes, os limites conhecidos do desenho e o plano de
 resposta a incidentes para quem opera o servidor.
 É uma revisão do próprio projeto, **não uma auditoria de segurança
@@ -10,23 +11,27 @@ independente**, no mesmo padrão do projeto irmão
 O transporte padrão continua stdio, para clientes locais na mesma máquina.
 O HTTP é opcional (`MCP_TRANSPORT=http` ou `--transporte http`) e serve
 para expor o conector a outras pessoas sobre a base local de quem opera.
-A fonte (INEP) continua sem chave nem cadastro: o token protege o servidor
-de quem opera, não é credencial da fonte. As oito ferramentas são só de
+A fonte (INEP) continua sem chave nem cadastro: a credencial protege o servidor
+de quem opera, não é credencial da fonte. As nove ferramentas são só de
 leitura sobre a base local de quem opera: quem chama não escreve nada.
 
-O servidor não implementa OAuth próprio nem contas. No modo HTTP, o acesso
-é protegido por token por usuário, por token compartilhado, por caminho
-secreto, ou por combinação de token com caminho secreto. Quem conhece um
-desses valores é tratado como autorizado. Para um grupo maior, coloque
-autenticação por usuário — por exemplo, OAuth — num proxy na frente e
-mantenha o servidor acessível somente por esse proxy.
+O servidor não implementa servidor de autorização, contas nem cobrança.
+No modo HTTP, o acesso é protegido por token por usuário, por token
+compartilhado, por caminho secreto, por combinação de token com caminho
+secreto ou por OAuth 2.1 com um servidor de autorização externo: este
+servidor atua como *resource server* e valida o access token JWT de quem
+chama. OAuth aqui é só autenticação — quem entra, por qualquer meio,
+chama as mesmas nove ferramentas, sem plano pago nem ferramenta
+reservada, e o modo local/stdio continua gratuito e completo, sem OAuth
+nenhum.
 
 ## Superfícies revisadas
 
-### Token por usuário, token compartilhado e caminho secreto
+### Token por usuário, token compartilhado, caminho secreto e OAuth
 
 - Fora da máquina local, o servidor se recusa a iniciar sem
-  `MCP_TOKENS_POR_USUARIO`, `MCP_TOKEN` ou `MCP_SEGREDO_URL`, salvo se
+  `MCP_TOKENS_POR_USUARIO`, `MCP_TOKEN`, `MCP_SEGREDO_URL` ou OAuth
+  (`MCP_OAUTH_ISSUER` + `MCP_OAUTH_RESOURCE`), salvo se
   quem opera definir explicitamente `MCP_PERMITIR_SEM_AUTENTICACAO=1`
   por já ter outra proteção na frente. Nesse caso, quem souber a URL
   consulta a base local de quem opera.
@@ -45,6 +50,43 @@ mantenha o servidor acessível somente por esse proxy.
   cabeçalho de autenticação próprio. O caminho comum responde 404. Também
   não há identidade por pessoa. Token e caminho secreto podem ser usados
   juntos; nesse caso, os dois são exigidos.
+- **OAuth 2.1 (resource server).** Com `MCP_OAUTH_ISSUER` (emissor do
+  servidor de autorização) e `MCP_OAUTH_RESOURCE` (URL pública canônica
+  deste endpoint) definidos juntos — um sem o outro é erro de
+  configuração —, o servidor aceita access token JWT como
+  `Authorization: Bearer <token>` e publica os metadados do recurso
+  protegido (RFC 9728) em `/.well-known/oauth-protected-resource` (e na
+  variante com o caminho do recurso), abertos, com o emissor e os
+  escopos exigidos. A resposta 401 aponta esses metadados no cabeçalho
+  `WWW-Authenticate`, como pede a especificação de autorização do MCP.
+  A validação confere: assinatura contra o JWKS do emissor (descoberto
+  nos metadados dele — RFC 8414 e depois OpenID Connect Discovery — ou
+  em `MCP_OAUTH_JWKS_URL`; cache de 5 minutos, nova busca diante de
+  `kid` desconhecido para acompanhar rotação de chave, com intervalo
+  mínimo entre buscas forçadas), `iss` igual ao emissor configurado,
+  `aud` contendo o recurso configurado (token emitido para outro
+  recurso é recusado), `exp` obrigatório, `nbf`/`iat` quando presentes
+  (tolerância de relógio de 60 segundos), `sub` obrigatório e os
+  escopos de `MCP_OAUTH_SCOPES`, quando definidos (claims `scope` ou
+  `scp`; token válido sem os escopos recebe 403
+  `insufficient_scope`). Só algoritmos assimétricos são aceitos
+  (`RS256` e `ES256` por padrão, ajustável em `MCP_OAUTH_ALGORITHMS`
+  dentro de uma lista permitida; `none` e HMAC são sempre recusados) e
+  o token tem teto de 16 KiB. Emissor, recurso e JWKS precisam ser
+  https fora da máquina local, e a busca ao emissor tem timeout de 5
+  segundos, teto de 1 MiB e redirecionamento só para https. A
+  identidade interna é um resumo (sha256) de emissor+`sub`, para a
+  contagem do pedido de estrela por pessoa sem guardar o `sub`. OAuth
+  convive com os tokens estáticos: qualquer credencial válida entra.
+  Revogar uma pessoa é no servidor de autorização (desativar a conta ou
+  encurtar a validade do token); aqui, trocar o emissor ou o recurso e
+  reiniciar invalida os tokens anteriores. Limites declarados: token
+  opaco não é aceito (sem introspecção, RFC 7662), não há registro
+  dinâmico de clientes nem fluxo de autorização neste servidor — isso é
+  do servidor de autorização — e ainda não foi testado contra um
+  provedor de identidade real nem numa conversa completa de cliente MCP
+  com OAuth; a verificação é por testes sem internet com chaves geradas
+  no próprio teste (`tests/test_oauth.py`).
 - A comparação de token usa `hmac.compare_digest`, contra todos os
   tokens configurados, sem parar no primeiro acerto. A resposta 401 não
   mostra token nenhum, não guarda cache e não detalha se o problema foi
@@ -55,7 +97,9 @@ mantenha o servidor acessível somente por esse proxy.
   `python -c "import secrets; print(secrets.token_urlsafe(32))"`, e não
   use palavra, nome do projeto ou valor reaproveitado de outro serviço.
 - Não há papéis nem permissões por ferramenta: quem entra pode chamar as
-  oito ferramentas, todas de leitura sobre a base local de quem opera.
+  nove ferramentas, todas de leitura sobre a base local de quem opera.
+  Escopo OAuth, quando exigido, vale para o servidor inteiro, não por
+  ferramenta, e não é plano pago.
   Não há período de sobreposição na rotação: trocar um valor e reiniciar
   invalida o antigo na hora.
 - O aplicativo não limita tentativas de autenticação nem de adivinhação
@@ -70,7 +114,12 @@ mantenha o servidor acessível somente por esse proxy.
 Verificação: `tests/test_http.py` cobre token ausente e errado, token por
 usuário com contagem do pedido de estrela separada, caminho secreto, uso
 cumulativo dos dois, recusa de exposição sem proteção, valores curtos ou
-inválidos e avisos de configuração.
+inválidos e avisos de configuração. `tests/test_oauth.py` cobre token
+JWT válido (RSA e EC), expirado, emissor/audiência errados, assinatura
+de outra chave, `kid` desconhecido, algoritmos simétricos e `none`
+recusados, escopo faltante (403), rotação de chave, falha de busca com
+cache, descoberta pelos metadados do emissor, configuração inválida,
+metadados do recurso protegido e convivência com token estático.
 
 ### Host, Origin e DNS rebinding
 
@@ -131,7 +180,11 @@ ligadas e a ausência dos segredos na resposta.
 
 ## O que não existe
 
-- OAuth próprio, contas, papéis ou permissões por ferramenta.
+- Servidor de autorização próprio, contas, cobrança, papéis ou
+  permissões por ferramenta. O OAuth valida tokens de um emissor
+  externo; emissão, cadastro e revogação de pessoas são dele.
+- Introspecção de token opaco (RFC 7662) e teste contra um provedor de
+  identidade real ou cliente MCP com fluxo OAuth completo.
 - Auditoria de segurança independente.
 - Garantia de disponibilidade, de limite de abuso por pessoa ou de
   identificação do autor de uma chamada além do nome do token nomeado,
@@ -157,8 +210,11 @@ captura de tela ou registro do incidente.
 2. **Preserve o mínimo de evidência.** Guarde horário, sinais
    observados, versão, contagens e trechos de log já mascarados. Não
    copie token, segredo ou identificador de sessão para o registro.
-3. **Rotacione o acesso.** Com token por usuário, tire a entrada da
-   pessoa suspeita (ou troque só o token dela) e reinicie; as outras não
+3. **Rotacione o acesso.** Com OAuth, revogue no servidor de
+   autorização (conta ou sessões da pessoa); tokens já emitidos valem
+   até expirar, então encurte a validade ou, em incidente grave, troque
+   `MCP_OAUTH_ISSUER`/`MCP_OAUTH_RESOURCE` e reinicie. Com token por
+   usuário, tire a entrada da pessoa suspeita (ou troque só o token dela) e reinicie; as outras não
    são afetadas. Com token compartilhado ou caminho secreto, gere
    valores novos, atualize o ambiente e reinicie: o valor antigo deixa
    de valer imediatamente, sem período de sobreposição. Atualize os

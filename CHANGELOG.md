@@ -8,6 +8,24 @@ versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
 
 ### Adicionado
 
+- OAuth 2.1 no modo HTTP, como *resource server* de um servidor de
+  autorização externo (#4): `MCP_OAUTH_ISSUER` + `MCP_OAUTH_RESOURCE`
+  ligam a validação de access token JWT (assinatura contra o JWKS do
+  emissor, descoberto nos metadados dele ou em `MCP_OAUTH_JWKS_URL`,
+  com cache e rotação de chave; `iss`, `aud`, `exp` e `sub` conferidos;
+  só algoritmos assimétricos), os metadados do recurso protegido
+  (RFC 9728) em `/.well-known/oauth-protected-resource`, o desafio
+  `WWW-Authenticate` apontando para eles e escopos exigidos opcionais
+  (`MCP_OAUTH_SCOPES`, 403 `insufficient_scope` quando faltam). Sem
+  servidor de autorização, contas nem cobrança: OAuth é só
+  autenticação, quem entra chama as mesmas nove ferramentas, convive
+  com os tokens estáticos e o modo local/stdio continua gratuito e
+  completo. Limites declarados: token opaco não é aceito (sem
+  introspecção) e ainda não foi testado contra um provedor de
+  identidade real nem em cliente MCP com fluxo OAuth completo;
+  verificação por testes sem internet (`tests/test_oauth.py`). Detalhe
+  em [docs/seguranca-http.md](docs/seguranca-http.md).
+
 - Download automático das taxas de rendimento no
   `escola-da-minha-cidade-atualizar`, conferido contra o arquivo real
   da edição de 2025 (`tx_rend_municipios_2025.zip`, 32.853.597 bytes,
