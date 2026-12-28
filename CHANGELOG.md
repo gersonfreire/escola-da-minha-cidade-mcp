@@ -6,6 +6,8 @@ versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Não lançado]
 
+## [0.7.0] - 2026-12-27
+
 ### Adicionado
 
 - Ferramenta `rendimento_escolar_cidade`: taxas oficiais de aprovação,
@@ -33,7 +35,9 @@ versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
   o download automático das taxas ainda não foi conferido contra o
   arquivo real, então a carga é pela planilha baixada da página do
   INEP; a fonte atual do pipeline (Censo + IDEB) não traz as taxas
-  separadas, só o indicador de rendimento agregado do IDEB.
+  separadas, só o indicador de rendimento agregado do IDEB. A issue
+  #2 segue aberta até o download automático ser ligado e conferido
+  contra o arquivo real.
 
 ## [0.6.1] - 2026-12-27
 
@@ -190,7 +194,8 @@ versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
   Dependabot semanal e OpenSSF Scorecard. Primeira publicação no
   GitHub, no PyPI e no registro oficial de servidores MCP.
 
-[Não lançado]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/compare/v0.6.1...HEAD
+[Não lançado]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/releases/tag/v0.7.0
 [0.6.1]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/releases/tag/v0.6.1
 [0.6.0]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/releases/tag/v0.6.0
 [0.5.0]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/releases/tag/v0.5.0

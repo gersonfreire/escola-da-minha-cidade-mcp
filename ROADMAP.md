@@ -114,3 +114,9 @@ projetos irmãos. A fila é renumerada conforme os itens concluem.
   aparecer no repositório e levar à página.
 - 0.6.1 (27/12/2026): publicação no GitHub, no PyPI e no registro
   oficial de servidores MCP, com o apoio pelo Patreon ativado.
+- 0.7.0 (27/12/2026): publicação no GitHub, no PyPI e no registro
+  oficial de servidores MCP, com a ferramenta
+  `rendimento_escolar_cidade` (9 ferramentas). Limite honesto: o
+  download automático das taxas ainda não está ligado — a carga é
+  pela planilha oficial (`--rendimento-arquivo`) e a issue #2 segue
+  aberta.

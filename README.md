@@ -11,12 +11,17 @@ Servidor MCP (Model Context Protocol) sobre os dados abertos do INEP: Censo
 Escolar e IDEB por escola, rede e município. Projeto independente e não
 oficial, sem vínculo com o INEP.
 
-> **Versão 0.6.1 (27/12/2026)** — publicação no GitHub, no
+> **Versão 0.7.0 (27/12/2026)** — publicação no GitHub, no
 > PyPI (`escola-da-minha-cidade-mcp`) e no registro oficial de
-> servidores MCP, com o apoio pelo Patreon ativado, o modo HTTP
-> protegido opcional, a seção de instalação e clientes testados e a
-> imagem Docker no GHCR
-> (`ghcr.io/gersonfreire/escola-da-minha-cidade-mcp`).
+> servidores MCP, com a ferramenta `rendimento_escolar_cidade`
+> (aprovação, reprovação e abandono por rede e etapa, com seção no
+> raio-x), o apoio pelo Patreon ativado, o modo HTTP protegido
+> opcional, a seção de instalação e clientes testados e a imagem
+> Docker no GHCR
+> (`ghcr.io/gersonfreire/escola-da-minha-cidade-mcp`). Limite
+> honesto: o download automático das taxas de rendimento ainda não
+> está ligado — a carga é pela planilha oficial baixada da página
+> do INEP (`--rendimento-arquivo`), e a issue #2 segue aberta.
 > O spike de validação da fonte está concluído
 > ([docs/validacao-fonte-inep.md](docs/validacao-fonte-inep.md)) e o
 > pipeline de ingestão com as ferramentas do MVP, o raio-x da

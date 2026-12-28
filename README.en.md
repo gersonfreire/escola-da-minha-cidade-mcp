@@ -12,11 +12,16 @@ School Census (Censo Escolar) and IDEB results by school, school network
 and municipality. An independent, unofficial project, not affiliated with
 INEP.
 
-> **Version 0.6.1 (2026-12-27)** — release on GitHub, PyPI
+> **Version 0.7.0 (2026-12-27)** — release on GitHub, PyPI
 > (`escola-da-minha-cidade-mcp`) and the official MCP server registry,
-> with Patreon support enabled, the optional protected HTTP mode, the
-> installation and tested clients section and the Docker image on GHCR
-> (`ghcr.io/gersonfreire/escola-da-minha-cidade-mcp`).
+> with the `rendimento_escolar_cidade` tool (approval, failure and
+> dropout rates by network and stage, with a section in the city
+> x-ray), Patreon support enabled, the optional protected HTTP mode,
+> the installation and tested clients section and the Docker image on
+> GHCR (`ghcr.io/gersonfreire/escola-da-minha-cidade-mcp`). Honest
+> limit: automatic download of the performance rates is not wired up
+> yet — loading is from the official spreadsheet downloaded from the
+> INEP page (`--rendimento-arquivo`), and issue #2 remains open.
 > The source validation spike is done
 > ([docs/validacao-fonte-inep.md](docs/validacao-fonte-inep.md), in
 > Portuguese) and the ingestion pipeline with the MVP tools, the city
