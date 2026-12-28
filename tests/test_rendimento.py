@@ -9,6 +9,7 @@ from fixtures_base import (
     gerar_base,
     gerar_censo_zip,
     gerar_ideb_dir,
+    gerar_rendimento_tecnico_zip,
     gerar_rendimento_xlsx,
 )
 
@@ -82,6 +83,83 @@ def test_ler_rendimento_sem_nao_resposta_declara_ausencia(tmp_path):
     assert all(r["taxa_nao_resposta"] is None for r in registros)
 
 
+def test_ler_rendimento_formato_tecnico_do_arquivo_real(tmp_path):
+    caminho = gerar_rendimento_tecnico_zip(
+        tmp_path / "tx_rend_municipios_2025.zip"
+    )
+    registros, relatorio = ler_rendimento(caminho)
+    assert relatorio["formato"] == "tecnico_inep"
+    assert relatorio["anos"] == [2025]
+    # O arquivo real não traz a taxa de não resposta: ausência declarada.
+    assert relatorio["taxa_nao_resposta_na_fonte"] is False
+    assert relatorio["municipios"] == 2
+    # Urbana fora, rodapé de fonte fora; só localização Total entra.
+    assert relatorio["descartes_por_motivo"] == {
+        "linha_sem_municipio_valido": 1,
+        "localizacao_nao_total": 1,
+    }
+    municipal = next(
+        r for r in registros
+        if r["codigo_ibge"] == "3205309" and r["rede"] == "municipal"
+        and r["etapa"] == "anos_iniciais"
+    )
+    assert municipal["taxa_aprovacao"] == 99.2
+    assert municipal["taxa_reprovacao"] == 0.6
+    assert municipal["taxa_abandono"] == 0.2
+    assert municipal["taxa_nao_resposta"] is None
+    # `--` é faltante explícito, nunca zero.
+    sem_medio = next(
+        r for r in registros
+        if r["codigo_ibge"] == "3205309" and r["rede"] == "municipal"
+        and r["etapa"] == "ensino_medio"
+    )
+    assert sem_medio["taxa_aprovacao"] is None
+    assert sem_medio["taxa_abandono"] is None
+
+
+def test_ler_rendimento_tecnico_sem_coluna_aborta(tmp_path):
+    caminho = gerar_rendimento_tecnico_zip(
+        tmp_path / "tx_rend_municipios_2025.zip",
+        omitir_colunas={"3_CAT_MED"},
+    )
+    with pytest.raises(IngestaoError, match="3_CAT_MED"):
+        ler_rendimento(caminho)
+
+
+def test_download_automatico_das_taxas_com_volta_de_ano(tmp_path):
+    # Sem --rendimento-arquivo, o comando baixa o ZIP oficial; edição
+    # do ano corrente ausente volta ano a ano até achar a publicada.
+    fixture = gerar_rendimento_tecnico_zip(
+        tmp_path / "fixture_2025.zip", ano=2025
+    )
+    urls = []
+
+    def baixar_fake(url, destino):
+        urls.append(url)
+        if "_2025.zip" not in url:
+            raise IngestaoError(f"Arquivo não encontrado (HTTP 404): {url}")
+        destino.parent.mkdir(parents=True, exist_ok=True)
+        destino.write_bytes(fixture.read_bytes())
+        return destino
+
+    destino = tmp_path / "dados" / "escolas.db"
+    relatorio = executar_ingestao(
+        destino, sem_censo=True, sem_ideb=True, baixar=baixar_fake
+    )
+    assert urls[-1].endswith(
+        "/indicadores_educacionais/2025/tx_rend_municipios_2025.zip"
+    )
+    assert relatorio["arquivos"]["rendimento"]["ano"] == 2025
+    assert relatorio["arquivos"]["rendimento"]["url"] == urls[-1]
+    assert ler_metadados(destino)["anos_rendimento"] == [2025]
+    resposta = consultas.rendimento_escolar_cidade(
+        "Vitória", "ES", rede="municipal", etapa="anos_iniciais",
+        caminho_base=destino,
+    )
+    assert resposta["ano_rendimento"] == 2025
+    assert resposta["taxas"][0]["taxa_aprovacao"] == 99.2
+
+
 def test_pipeline_preserva_anos_de_rendimento(tmp_path):
     destino = gerar_base(tmp_path)
     assert ler_metadados(destino)["anos_rendimento"] == [2024]
@@ -95,9 +173,10 @@ def test_pipeline_preserva_anos_de_rendimento(tmp_path):
     metadados = ler_metadados(destino)
     assert metadados["anos_rendimento"] == [2023, 2024]
     assert metadados["anos_censo"] == [2025]
-    # Rodada sem arquivo preserva o acumulado e declara que não carregou.
-    relatorio = executar_ingestao(destino, sem_censo=True, sem_ideb=True)
-    assert relatorio["arquivos"]["rendimento"]["carregado_nesta_rodada"] is False
+    # Rodada com --sem-rendimento preserva o acumulado sem baixar nada.
+    executar_ingestao(
+        destino, sem_censo=True, sem_ideb=True, sem_rendimento=True
+    )
     assert ler_metadados(destino)["anos_rendimento"] == [2023, 2024]
 
 
@@ -173,7 +252,7 @@ def test_rendimento_base_antiga_sem_tabela_recusa_com_instrucao(tmp_path):
         "Vitória", "ES", caminho_base=destino
     )
     assert "ainda não tem as taxas" in resposta["erro"]
-    assert "--rendimento-arquivo" in resposta["instrucao"]
+    assert "escola-da-minha-cidade-atualizar" in resposta["instrucao"]
     assert "taxas" not in resposta
 
     # No raio-x, a seção falha parcial sem derrubar as outras.

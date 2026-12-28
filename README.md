@@ -20,10 +20,10 @@ oficial, sem vínculo com o INEP.
 > raio-x), o apoio pelo Patreon ativado, o modo HTTP protegido
 > opcional, a seção de instalação e clientes testados e a imagem
 > Docker no GHCR
-> (`ghcr.io/gersonfreire/escola-da-minha-cidade-mcp`). Limite
-> honesto: o download automático das taxas de rendimento ainda não
-> está ligado — a carga é pela planilha oficial baixada da página
-> do INEP (`--rendimento-arquivo`), e a issue #2 segue aberta.
+> (`ghcr.io/gersonfreire/escola-da-minha-cidade-mcp`). Depois da
+> 0.7.0, o download automático das taxas de rendimento foi ligado e
+> conferido contra o arquivo real da edição de 2025 (ainda não
+> lançado; ver CHANGELOG).
 > O spike de validação da fonte está concluído
 > ([docs/validacao-fonte-inep.md](docs/validacao-fonte-inep.md)) e o
 > pipeline de ingestão com as ferramentas do MVP, o raio-x da
@@ -94,25 +94,20 @@ anuais oficiais do INEP, baixados uma vez para a sua máquina.
 escola-da-minha-cidade-atualizar
 ```
 
-O comando baixa o Censo Escolar e os seis arquivos do IDEB da edição
-mais recente (cerca de 800 MB somados na edição de 2025, com retomada
-se a conexão cair), valida o schema de cada arquivo — divergência
-aborta a carga inteira, nunca carrega pela metade —, conta descartes
-por motivo e publica a base SQLite em `dados/escolas.db` de forma
-atômica, preservando os anos já acumulados. Os ZIPs ficam em
-`dados/cache-inep/` para a próxima rodada. Opções: `--ano-censo`,
-`--ano-ideb`, `--destino`, `--censo-zip`/`--ideb-dir` para arquivos já
-baixados, `--sem-censo`/`--sem-ideb`/`--sem-rendimento` e `--recriar`.
-As taxas de rendimento entram pela planilha oficial por município,
-baixada da [página do INEP](https://www.gov.br/inep/pt-br/acesso-a-informacao/dados-abertos/indicadores-educacionais/taxas-de-rendimento-escolar)
-e carregada com
-`escola-da-minha-cidade-atualizar --rendimento-arquivo <planilha.xlsx>`
-(`--ano-rendimento` quando o ano não estiver na planilha nem no nome
-do arquivo): a detecção de colunas é defensiva e divergência aborta a
-carga, anos acumulados são preservados e rodada sem arquivo mantém as
-taxas já carregadas. Limite honesto: o download automático das taxas
-ainda não foi conferido contra o arquivo real
-([docs/validacao-taxas-rendimento.md](docs/validacao-taxas-rendimento.md)).
+O comando baixa o Censo Escolar, os seis arquivos do IDEB e as taxas
+de rendimento por município da edição mais recente (cerca de 840 MB
+somados na edição de 2025, com retomada se a conexão cair), valida o
+schema de cada arquivo — divergência aborta a carga inteira, nunca
+carrega pela metade —, conta descartes por motivo e publica a base
+SQLite em `dados/escolas.db` de forma atômica, preservando os anos já
+acumulados. Os ZIPs ficam em `dados/cache-inep/` para a próxima
+rodada. Opções: `--ano-censo`, `--ano-ideb`, `--ano-rendimento`,
+`--destino`, `--censo-zip`/`--ideb-dir`/`--rendimento-arquivo` para
+arquivos já baixados, `--sem-censo`/`--sem-ideb`/`--sem-rendimento` e
+`--recriar`. O download das taxas foi conferido contra o arquivo real
+da edição de 2025 (32,9 MB, 5.571 municípios, 76.605 registros; o
+arquivo não traz a taxa de não resposta, e a ausência é declarada):
+[docs/validacao-taxas-rendimento.md](docs/validacao-taxas-rendimento.md).
 Sem a base gerada,
 as ferramentas explicam como gerar em vez de inventar número. Para
 apontar outra base: `ESCOLA_DA_MINHA_CIDADE_BASE=/caminho/escolas.db`.
@@ -200,8 +195,11 @@ arm64), então não é preciso instalar Python. O padrão da imagem é
 stdio: o contêiner roda com `-i`, sem porta publicada; o HTTP
 protegido é opt-in (seção abaixo).
 
-A imagem **não embute a base de escolas** — a base derivada não é
-redistribuída enquanto a licença não for confirmada. Gere a base num
+A imagem **não embute a base de escolas**: a base é gerada na sua
+máquina a partir dos dados abertos do INEP (licença CC BY 4.0 pela
+Portaria INEP nº 496/2021, com citação da fonte; ver
+[docs/validacao-real-inep.md](docs/validacao-real-inep.md)). Gere a
+base num
 volume, uma vez, e monte o mesmo volume ao subir o servidor:
 
 ```bash
@@ -323,9 +321,10 @@ Variáveis do modo HTTP: `MCP_TRANSPORT` (`stdio`, padrão, ou `http`),
 - **Sem endereço, bairro ou CEP** na tabela de escola do Censo 2025:
   filtro por bairro e "perto de mim" são inviáveis com esta fonte.
 - **Só agregados por escola/município.** Nenhum dado de aluno é ingerido
-  ou redistribuído. A base bruta fica fora do repositório; a licença de
-  redistribuição da base derivada ainda será confirmada antes de qualquer
-  publicação de dataset.
+  ou redistribuído. A base bruta fica fora do repositório e nenhuma base
+  derivada é publicada pelo projeto; os dados abertos do INEP estão sob
+  CC BY 4.0 (Portaria INEP nº 496/2021), com citação da fonte nas
+  respostas ([docs/validacao-real-inep.md](docs/validacao-real-inep.md)).
 - **Escola paralisada/extinta não é escola aberta.** As consultas filtram
   pela situação de funcionamento e declaram o filtro.
 

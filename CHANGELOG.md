@@ -6,6 +6,37 @@ versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Não lançado]
 
+### Adicionado
+
+- Download automático das taxas de rendimento no
+  `escola-da-minha-cidade-atualizar`, conferido contra o arquivo real
+  da edição de 2025 (`tx_rend_municipios_2025.zip`, 32.853.597 bytes,
+  5.571 municípios, 76.605 registros): leitura em fluxo do formato
+  técnico (aba única, colunas `1/2/3_CAT_FUN_AI`, `_FUN_AF` e `_MED`),
+  MD5 do arquivo que acompanha o ZIP conferido, volta ano a ano até a
+  edição publicada, `--ano-rendimento` e `--rendimento-arquivo` para
+  arquivo já baixado. O arquivo real não traz a taxa de não resposta;
+  a ausência é declarada no relatório da carga e nas respostas, nunca
+  inventada. A planilha reproduzida com uma aba por taxa continua
+  aceita. Medição em
+  [docs/validacao-taxas-rendimento.md](docs/validacao-taxas-rendimento.md).
+- Validação real registrada em
+  [docs/validacao-real-inep.md](docs/validacao-real-inep.md): Censo
+  Escolar 2025 (214.192 escolas, zero descartes) e os seis arquivos do
+  IDEB lidos dos downloads reais de 2025 (componentes
+  `VL_INDICADOR_REND_<ano>` e
+  `VL_NOTA_MEDIA_<ano>` confirmados), imagem pública no GHCR conferida
+  sem autenticação (`latest` e `0.7.0`) e licença dos dados abertos
+  do INEP confirmada (CC BY 4.0 pela Portaria INEP nº 496/2021, com
+  citação da fonte). Testes contra a fonte real no marcador
+  `fonte_real` (`pytest -m fonte_real`), fora da rodada normal.
+
+### Corrigido
+
+- Base local parcial só com as taxas de rendimento (carga
+  `--sem-censo --sem-ideb` numa base nova) não é mais recusada como
+  vazia: a ferramenta de rendimento responde sobre ela.
+
 ## [0.7.0] - 2026-12-27
 
 ### Adicionado

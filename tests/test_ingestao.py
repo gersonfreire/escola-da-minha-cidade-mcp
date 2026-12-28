@@ -207,14 +207,15 @@ def test_preserva_anos_acumulados_e_parte_nao_carregada(tmp_path):
     destino = gerar_base(tmp_path)
     censo_2024 = gerar_censo_zip(tmp_path / "microdados_censo_escolar_2024_.zip")
     executar_ingestao(
-        destino, ano_censo=2024, censo_zip=censo_2024, sem_ideb=True
+        destino, ano_censo=2024, censo_zip=censo_2024, sem_ideb=True,
+        sem_rendimento=True,
     )
     metadados = ler_metadados(destino)
     assert metadados["anos_censo"] == [2024, 2025]
     assert metadados["anos_ideb"] == [2019, 2021, 2023, 2025]
     executar_ingestao(
         destino, ano_censo=2024, censo_zip=censo_2024, sem_ideb=True,
-        recriar=True,
+        sem_rendimento=True, recriar=True,
     )
     metadados = ler_metadados(destino)
     assert metadados["anos_censo"] == [2024]
@@ -229,6 +230,7 @@ def test_main_com_arquivos_locais(tmp_path, capsys):
         "--destino", str(destino),
         "--ano-censo", "2025", "--censo-zip", str(censo),
         "--ano-ideb", "2025", "--ideb-dir", str(ideb),
+        "--sem-rendimento",
     ])
     assert codigo == 0
     assert destino.is_file()

@@ -26,15 +26,22 @@ projetos irmãos. A fila é renumerada conforme os itens concluem.
   percentual por rede e etapa, ano e denominador declarados, taxa de
   não resposta quando a fonte a traz, faltante sem o campo e nunca
   zero, sem ranking) e seção no `raio_x_educacao_cidade` com falha
-  parcial declarada. Ingestão da planilha oficial por município com
-  detecção defensiva de abas/colunas, divergência abortando a carga e
-  anos acumulados preservados; `cobertura_e_metodologia` atualizada.
-  Spike e limite honesto em
-  [docs/validacao-taxas-rendimento.md](docs/validacao-taxas-rendimento.md):
-  a fonte atual (Censo + IDEB) não traz as taxas separadas e o
-  download automático ainda não foi conferido contra o arquivo real,
-  então a carga é pela planilha baixada da página do INEP
-  (`--rendimento-arquivo`).
+  parcial declarada. Download automático ligado no comando de
+  atualização e conferido contra o arquivo real da edição de 2025
+  (32,9 MB, 5.571 municípios, 76.605 registros, sem coluna de taxa de
+  não resposta — ausência declarada), com leitura do formato técnico,
+  MD5 conferido, divergência abortando a carga e anos acumulados
+  preservados; `cobertura_e_metodologia` atualizada. Medição em
+  [docs/validacao-taxas-rendimento.md](docs/validacao-taxas-rendimento.md).
+- Validação real (#3): ingestão conferida contra os downloads reais do
+  INEP (Censo Escolar 2025 com 214.192 escolas e zero descartes, os
+  seis arquivos do IDEB e as taxas de rendimento; componentes do IDEB
+  confirmados no arquivo real:
+  `VL_INDICADOR_REND_<ano>` e `VL_NOTA_MEDIA_<ano>`), imagem pública
+  no GHCR conferida sem autenticação e licença dos dados abertos do
+  INEP confirmada (CC BY 4.0, Portaria nº 496/2021, com citação da
+  fonte). Registro e limites em
+  [docs/validacao-real-inep.md](docs/validacao-real-inep.md).
 
 - Spike de validação da fonte INEP (arquivos reais do Censo Escolar 2025
   e do IDEB 2025), com o corte do ENEM registrado:

@@ -3,10 +3,11 @@
 Censo: ZIP com tabelas CSV agregadas por escola (latin-1, `;`), como a
 edição de 2025. IDEB: ZIP com planilha .xlsx de formato largo, título
 nas primeiras linhas, cabeçalho técnico na linha 10, `-` como faltante
-e rodapé depois dos dados — como medido no spike. Rendimento: planilha
-.xlsx com uma aba por taxa, cabeçalho agrupado mesclado, localização e
-dependência administrativa e `--` como faltante, no layout da planilha
-oficial por município.
+e rodapé depois dos dados — como medido no spike. Rendimento: ZIP no
+formato técnico do arquivo real (aba única, cabeçalho NU_ANO_CENSO/
+1_CAT_*, `--` como faltante, MD5 em .txt) e, para o formato
+reproduzido, planilha .xlsx com uma aba por taxa e cabeçalho agrupado
+mesclado.
 """
 
 from __future__ import annotations
@@ -410,6 +411,71 @@ def gerar_rendimento_xlsx(
         linhas.append(["Fonte - INEP"])
         abas.append((nome_aba, linhas, ["H5:K5", "L5:N5"]))
     destino.write_bytes(_xlsx_abas(abas))
+    return destino
+
+
+def gerar_rendimento_tecnico_zip(
+    destino: Path, *, ano: int = 2025, omitir_colunas: set[str] | None = None
+) -> Path:
+    """ZIP das taxas no formato técnico do arquivo real do INEP.
+
+    Aba única com título, cabeçalho de apresentação agrupado e
+    cabeçalho técnico (NU_ANO_CENSO ... 1/2/3_CAT_*), localização
+    Total/Urbana, `--` como faltante, rodapé de fonte e o MD5 da
+    planilha em `md5_tx_rend_municipios_<ano>.txt`, como na edição de
+    2025 medida em docs/validacao-taxas-rendimento.md.
+    """
+    import hashlib
+
+    omitir = omitir_colunas or set()
+    cabecalho = [
+        "NU_ANO_CENSO", "NO_REGIAO", "SG_UF", "CO_MUNICIPIO",
+        "NO_MUNICIPIO", "NO_CATEGORIA", "NO_DEPENDENCIA",
+        "1_CAT_FUN", "1_CAT_FUN_AI", "1_CAT_FUN_AF", "1_CAT_MED",
+        "2_CAT_FUN", "2_CAT_FUN_AI", "2_CAT_FUN_AF", "2_CAT_MED",
+        "3_CAT_FUN", "3_CAT_FUN_AI", "3_CAT_FUN_AF", "3_CAT_MED",
+    ]
+    # (ibge, município, localização, dependência, aprovação AI/AF/MED,
+    # reprovação, abandono)
+    dados = [
+        (3205309, "Vitória", "Total", "Total",
+         (99.4, 97.8, 98.2), (0.5, 1.8, 1.5), (0.1, 0.4, 0.3)),
+        (3205309, "Vitória", "Urbana", "Total",
+         (99.4, 97.8, 98.2), (0.5, 1.8, 1.5), (0.1, 0.4, 0.3)),
+        (3205309, "Vitória", "Total", "Municipal",
+         (99.2, 97.1, "--"), (0.6, 2.2, "--"), (0.2, 0.7, "--")),
+        (3205002, "Serra", "Total", "Municipal",
+         (98.0, 95.0, "--"), (1.5, 4.0, "--"), (0.5, 1.0, "--")),
+    ]
+    linhas = [
+        [f"Taxas de Rendimento Escolar por município - {ano}"],
+        ["Taxa de Aprovação"],
+        cabecalho,
+    ]
+    for ibge, municipio, localizacao, rede, aprov, reprov, aband in dados:
+        linhas.append(
+            [ano, "Sudeste", "ES", ibge, municipio, localizacao, rede,
+             "--", *aprov, "--", *reprov, "--", *aband]
+        )
+    linhas.append(["Fonte: INEP/Censo Escolar da Educação Básica."])
+    if omitir:
+        posicoes = [i for i, nome in enumerate(cabecalho) if nome in omitir]
+        linhas = [
+            [valor for i, valor in enumerate(linha) if i not in posicoes]
+            if len(linha) == len(cabecalho) else linha
+            for linha in linhas
+        ]
+    planilha = _xlsx(linhas)
+    nome_planilha = f"tx_rend_municipios_{ano}.xlsx"
+    md5 = hashlib.md5(planilha).hexdigest().upper()
+    with zipfile.ZipFile(destino, "w") as zf:
+        base = f"tx_rend_municipios_{ano}"
+        zf.writestr(f"{base}/{nome_planilha}", planilha)
+        zf.writestr(f"{base}/tx_rend_municipios_{ano}.ods", b"nao lido")
+        zf.writestr(
+            f"{base}/md5_tx_rend_municipios_{ano}.txt",
+            f"{md5} *{nome_planilha}\n",
+        )
     return destino
 
 

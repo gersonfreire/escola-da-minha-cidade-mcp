@@ -20,10 +20,10 @@ INEP.
 > dropout rates by network and stage, with a section in the city
 > x-ray), Patreon support enabled, the optional protected HTTP mode,
 > the installation and tested clients section and the Docker image on
-> GHCR (`ghcr.io/gersonfreire/escola-da-minha-cidade-mcp`). Honest
-> limit: automatic download of the performance rates is not wired up
-> yet — loading is from the official spreadsheet downloaded from the
-> INEP page (`--rendimento-arquivo`), and issue #2 remains open.
+> GHCR (`ghcr.io/gersonfreire/escola-da-minha-cidade-mcp`). After
+> 0.7.0, automatic download of the performance rates was wired up and
+> checked against the real 2025 edition file (not released yet; see
+> CHANGELOG).
 > The source validation spike is done
 > ([docs/validacao-fonte-inep.md](docs/validacao-fonte-inep.md), in
 > Portuguese) and the ingestion pipeline with the MVP tools, the city
@@ -94,22 +94,19 @@ official annual files, downloaded once to your machine.
 escola-da-minha-cidade-atualizar
 ```
 
-It downloads the School Census and the six IDEB files of the latest
-edition (about 800 MB combined in the 2025 edition, resumable if the
-connection drops), validates each file's schema — a mismatch aborts
-the whole load, never loads halfway — counts discards by reason and
-publishes the SQLite database at `dados/escolas.db` atomically,
-preserving accumulated years. The school performance rates come from
-the official spreadsheet by municipality, downloaded from
-[INEP's page](https://www.gov.br/inep/pt-br/acesso-a-informacao/dados-abertos/indicadores-educacionais/taxas-de-rendimento-escolar)
-and loaded with
-`escola-da-minha-cidade-atualizar --rendimento-arquivo <spreadsheet.xlsx>`:
-column detection is defensive and a mismatch aborts the load,
-accumulated years are preserved, and a run without the file keeps the
-rates already loaded. Honest limit: automatic download of the rates
-has not been checked against the real file yet
-([docs/validacao-taxas-rendimento.md](docs/validacao-taxas-rendimento.md),
-in Portuguese). Without a generated database, tools
+It downloads the School Census, the six IDEB files and the school
+performance rates by municipality of the latest edition (about 840 MB
+combined in the 2025 edition, resumable if the connection drops),
+validates each file's schema — a mismatch aborts the whole load, never
+loads halfway — counts discards by reason and publishes the SQLite
+database at `dados/escolas.db` atomically, preserving accumulated
+years. Options include `--ano-rendimento` and
+`--rendimento-arquivo` for an already downloaded rates file. The
+rates download was checked against the real 2025 edition file
+(32.9 MB, 5,571 municipalities, 76,605 records; the file carries no
+non-response rate, and that absence is declared):
+[docs/validacao-taxas-rendimento.md](docs/validacao-taxas-rendimento.md)
+(in Portuguese). Without a generated database, tools
 explain how to build one instead of inventing numbers. Point to
 another database with `ESCOLA_DA_MINHA_CIDADE_BASE=/path/escolas.db`.
 Only aggregates by school/municipality enter the database; student
@@ -194,10 +191,12 @@ arm64), so no Python install is needed. The image defaults
 to stdio: the container runs with `-i`, with no published port;
 protected HTTP is opt-in (section below).
 
-The image **does not embed the schools database** — the derived
-database is not redistributed while its license is unconfirmed. Build
-the database into a volume once, and mount the same volume when
-starting the server:
+The image **does not embed the schools database**: the database is
+built on your machine from INEP open data (CC BY 4.0 under INEP
+Ordinance no. 496/2021, with source attribution; see
+[docs/validacao-real-inep.md](docs/validacao-real-inep.md), in
+Portuguese). Build the database into a volume once, and mount the
+same volume when starting the server:
 
 ```bash
 # 1. Build (and, in later editions, update) the database in the volume
@@ -318,9 +317,12 @@ Environment variables for HTTP mode: `MCP_TRANSPORT` (`stdio` default, or
   table: neighborhood filters and "near me" are not feasible with this
   source.
 - **Aggregates by school/municipality only.** No student-level data is
-  ingested or redistributed. Raw data stays out of the repository; the
-  redistribution license for the derived database will be confirmed
-  before any dataset publication.
+  ingested or redistributed. Raw data stays out of the repository and
+  the project publishes no derived database; INEP open data is under
+  CC BY 4.0 (INEP Ordinance no. 496/2021), with source attribution in
+  every answer
+  ([docs/validacao-real-inep.md](docs/validacao-real-inep.md), in
+  Portuguese).
 - **A suspended/closed school is not an open school.** Queries filter by
   operating status and declare the filter.
 

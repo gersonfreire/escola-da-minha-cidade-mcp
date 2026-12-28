@@ -107,12 +107,25 @@ class _Base:
             total_ideb = self.conexao.execute(
                 "SELECT COUNT(*) FROM ideb_municipio"
             ).fetchone()[0]
+            # Base parcial só com as taxas (carga --sem-censo --sem-ideb)
+            # é consultável; base antiga sem a tabela conta zero aqui.
+            tem_rendimento = self.conexao.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' "
+                "AND name = 'rendimento_municipio'"
+            ).fetchone()
+            total_rendimento = (
+                self.conexao.execute(
+                    "SELECT COUNT(*) FROM rendimento_municipio"
+                ).fetchone()[0]
+                if tem_rendimento
+                else 0
+            )
         except sqlite3.Error as erro:
             raise _ErroConsulta(
                 f"A base de escolas em {caminho} não pôde ser lida ({erro}).",
                 instrucao=_instrucao_atualizar(),
             ) from erro
-        if not total and not total_ideb:
+        if not total and not total_ideb and not total_rendimento:
             self.conexao.close()
             raise _ErroConsulta(
                 f"A base de escolas em {caminho} está vazia.",
@@ -1092,13 +1105,12 @@ _DENOMINADOR_RENDIMENTO = (
 
 def _instrucao_rendimento() -> str:
     return (
-        "Baixe a planilha oficial das Taxas de Rendimento Escolar por "
-        "município na página do INEP "
-        "(https://www.gov.br/inep/pt-br/acesso-a-informacao/dados-abertos/"
-        "indicadores-educacionais/taxas-de-rendimento-escolar) e rode "
-        "`escola-da-minha-cidade-atualizar --rendimento-arquivo "
-        "<planilha.xlsx>` para carregar as taxas na base local, "
-        "preservando Censo, IDEB e anos já acumulados."
+        "Rode `escola-da-minha-cidade-atualizar` para baixar as Taxas "
+        "de Rendimento Escolar por município do INEP e carregá-las na "
+        "base local, preservando Censo, IDEB e anos já acumulados "
+        "(`--sem-censo --sem-ideb` carrega só as taxas; "
+        "`--rendimento-arquivo <arquivo>` usa um ZIP/planilha já "
+        "baixado em vez de baixar)."
     )
 
 
@@ -2039,9 +2051,10 @@ def cobertura_e_metodologia(
             "denominador de matrículas com situação informada (aprovado + "
             "reprovado + abandono = 100%), EJA e classe especial fora do "
             "cálculo da fonte, taxa de não resposta como limite de "
-            "leitura quando a planilha a traz. A planilha oficial é "
-            "carregada com --rendimento-arquivo; o download automático "
-            "das taxas ainda não foi conferido contra o arquivo real "
+            "leitura quando a planilha a traz — o arquivo oficial por "
+            "município não a traz. As taxas são baixadas pelo comando "
+            "de atualização no mesmo padrão do Censo/IDEB, conferidas "
+            "contra o arquivo real da edição de 2025 "
             "(docs/validacao-taxas-rendimento.md).",
             "Ordenação neutra por nome; nenhum ranking de qualidade.",
         ],

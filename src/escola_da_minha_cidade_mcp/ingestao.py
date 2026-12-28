@@ -1,9 +1,10 @@
 """Pipeline de ingestão: arquivos oficiais do INEP → base local SQLite.
 
-Baixa o Censo Escolar (ZIP anual com tabelas agregadas por escola) e os
+Baixa o Censo Escolar (ZIP anual com tabelas agregadas por escola), os
 resultados do IDEB (seis ZIPs, escolas e municípios nas três etapas) e
-carrega a planilha oficial das Taxas de Rendimento Escolar por município
-quando informada (`--rendimento-arquivo`),
+as Taxas de Rendimento Escolar por município (ZIP anual com a planilha
+oficial; `--rendimento-arquivo` carrega um arquivo já baixado em vez de
+baixar),
 com retomada de download (`Range`), nova tentativa com espera e
 conferência de tamanho; valida o schema de cada arquivo — divergência
 aborta a carga inteira, nunca carrega pela metade —, conta descartes
@@ -48,6 +49,14 @@ URL_CENSO_ALTERNATIVA = (
     "https://download.inep.gov.br/dados_abertos/microdados_censo_escolar_{ano}.zip"
 )
 URL_IDEB = "https://download.inep.gov.br/ideb/resultados/divulgacao_{etapa}_{nivel}_{ano}.zip"
+# Conferida contra o arquivo real da edição de 2025 (e a existência das
+# edições de 2023/2024 no mesmo padrão): ZIP com a planilha .xlsx, a
+# mesma em .ods e um .txt com os MD5. Ver
+# docs/validacao-taxas-rendimento.md.
+URL_RENDIMENTO = (
+    "https://download.inep.gov.br/informacoes_estatisticas/"
+    "indicadores_educacionais/{ano}/tx_rend_municipios_{ano}.zip"
+)
 
 ETAPAS_IDEB = ("anos_iniciais", "anos_finais", "ensino_medio")
 # Nome do trecho da etapa no arquivo oficial; o do ensino médio tem uma
@@ -662,11 +671,17 @@ def _linhas_planilha(conteudo_xlsx: bytes) -> Iterable[list[Any]]:
 
 
 def _xlsx_do_zip(caminho_zip: Path) -> bytes:
-    """O .xlsx dentro do ZIP do IDEB, conferindo o MD5 quando ele vem junto."""
+    """O .xlsx dentro do ZIP oficial, conferindo o MD5 quando ele vem junto.
+
+    O IDEB traz um arquivo `.md5`; as taxas de rendimento trazem um
+    `md5_*.txt` com uma linha `<md5> *<arquivo>` por planilha (.xlsx e
+    .ods). Nos dois casos, divergência aborta: download corrompido não
+    entra na base.
+    """
     try:
         zf = zipfile.ZipFile(caminho_zip)
     except (OSError, zipfile.BadZipFile) as erro:
-        raise IngestaoError(f"ZIP do IDEB ilegível ({caminho_zip}): {erro}") from erro
+        raise IngestaoError(f"ZIP ilegível ({caminho_zip}): {erro}") from erro
     with zf:
         planilhas = [
             nome for nome in zf.namelist() if nome.lower().endswith(".xlsx")
@@ -677,14 +692,29 @@ def _xlsx_do_zip(caminho_zip: Path) -> bytes:
                 f"encontrei {len(planilhas)}."
             )
         conteudo = zf.read(planilhas[0])
+        md5_real = hashlib.md5(conteudo).hexdigest()
+        nome_planilha = planilhas[0].rsplit("/", 1)[-1]
         for nome in zf.namelist():
-            if nome.lower().endswith(".md5"):
+            minusculo = nome.lower()
+            if minusculo.endswith(".md5"):
                 esperado = _texto(zf.read(nome).decode("latin-1")).split()
-                if esperado and hashlib.md5(conteudo).hexdigest() != esperado[0].lower():
+                if esperado and md5_real != esperado[0].lower():
                     raise IngestaoError(
                         f"MD5 da planilha não confere em {caminho_zip}; "
                         "download corrompido, carga abortada."
                     )
+            elif minusculo.rsplit("/", 1)[-1].startswith("md5") and (
+                minusculo.endswith(".txt")
+            ):
+                for linha in zf.read(nome).decode("latin-1").splitlines():
+                    partes = linha.split()
+                    if len(partes) >= 2 and partes[-1].lstrip("*") == nome_planilha:
+                        if md5_real != partes[0].lower():
+                            raise IngestaoError(
+                                f"MD5 da planilha não confere em "
+                                f"{caminho_zip}; download corrompido, "
+                                "carga abortada."
+                            )
     return conteudo
 
 
@@ -843,14 +873,18 @@ def ler_ideb(
 # Taxas de Rendimento Escolar do INEP (aprovação, reprovação e abandono,
 # mais a taxa de não resposta quando a planilha a traz), por município,
 # localização e dependência administrativa, nos ensinos fundamental e
-# médio. Layout observado na planilha oficial por município: uma aba por
-# taxa, título nas primeiras linhas, cabeçalho agrupado (Ensino
-# Fundamental: Total, Anos Iniciais, Anos Finais, 1º a 9º ano; Ensino
-# Médio: Total, 1ª a 4ª série, Não Seriado), faltante como `--` e
-# localização/rede com linhas Total, Urbana/Rural e Total/Federal/
-# Estadual/Municipal/Privada/Pública. A detecção abaixo é defensiva:
-# coluna ou aba não identificada de forma única aborta a carga, nunca
-# vira chute. Ver docs/validacao-taxas-rendimento.md.
+# médio. Layout do arquivo real (edição de 2025, medido em
+# docs/validacao-taxas-rendimento.md): aba única, título nas primeiras
+# linhas, cabeçalho de apresentação agrupado e, logo abaixo, o
+# cabeçalho técnico (NU_ANO_CENSO, SG_UF, CO_MUNICIPIO, NO_MUNICIPIO,
+# NO_CATEGORIA, NO_DEPENDENCIA e 1/2/3_CAT_FUN_AI, _FUN_AF e _MED para
+# aprovação/reprovação/abandono), faltante como `--`, localização
+# Total/Urbana/Rural, dependência Total/Federal/Estadual/Municipal/
+# Privada/Pública e rodapé de fonte depois dos dados. Sem coluna de
+# taxa de não resposta nesse arquivo. A planilha reproduzida com uma
+# aba por taxa (cabeçalho agrupado, sem cabeçalho técnico) continua
+# aceita pela detecção defensiva abaixo: coluna ou aba não identificada
+# de forma única aborta a carga, nunca vira chute.
 ETAPAS_RENDIMENTO = ("anos_iniciais", "anos_finais", "ensino_medio")
 REDES_RENDIMENTO = ("total", "federal", "estadual", "municipal", "privada", "publica")
 _TAXAS_RENDIMENTO = {
@@ -946,16 +980,154 @@ def _colunas_rendimento(
     return None
 
 
+# Colunas técnicas do arquivo real: 1 = aprovação, 2 = reprovação,
+# 3 = abandono, por etapa. As colunas por série (1_CAT_FUN_01 etc.)
+# existem no arquivo e ficam fora: a ferramenta é por etapa.
+_COLUNAS_TECNICAS_RENDIMENTO = {
+    "anos_iniciais": ("1_CAT_FUN_AI", "2_CAT_FUN_AI", "3_CAT_FUN_AI"),
+    "anos_finais": ("1_CAT_FUN_AF", "2_CAT_FUN_AF", "3_CAT_FUN_AF"),
+    "ensino_medio": ("1_CAT_MED", "2_CAT_MED", "3_CAT_MED"),
+}
+_IDENTIFICACAO_TECNICA_RENDIMENTO = (
+    "NU_ANO_CENSO", "SG_UF", "CO_MUNICIPIO", "NO_MUNICIPIO",
+    "NO_CATEGORIA", "NO_DEPENDENCIA",
+)
+
+
+def _ler_rendimento_tecnico(
+    conteudo: bytes, caminho: Path, ano: int | None
+) -> tuple[list[dict[str, Any]], dict[str, Any]] | None:
+    """Lê o formato técnico do arquivo real, em fluxo.
+
+    Devolve None quando a primeira aba não tem o cabeçalho técnico —
+    aí quem chama tenta o formato de uma aba por taxa. Cabeçalho
+    técnico parcial (identificação presente, coluna de taxa ausente)
+    aborta: layout novo exige revisão, não chute.
+    """
+    linhas = _linhas_planilha(conteudo)
+    cabecalho: list[str] | None = None
+    for _ in range(25):
+        try:
+            linha = next(linhas)
+        except StopIteration:
+            break
+        textos = [_texto(celula).upper() for celula in linha]
+        if "NU_ANO_CENSO" in textos and "CO_MUNICIPIO" in textos:
+            cabecalho = textos
+            break
+    if cabecalho is None:
+        return None
+    posicao = {nome: indice for indice, nome in enumerate(cabecalho) if nome}
+    esperadas = list(_IDENTIFICACAO_TECNICA_RENDIMENTO) + [
+        coluna
+        for colunas in _COLUNAS_TECNICAS_RENDIMENTO.values()
+        for coluna in colunas
+    ]
+    faltantes = [coluna for coluna in esperadas if coluna not in posicao]
+    if faltantes:
+        raise IngestaoError(
+            f"Colunas técnicas das taxas ausentes em {caminho}: "
+            f"{sorted(faltantes)}. Layout novo exige revisão do "
+            "pipeline, a carga foi abortada."
+        )
+
+    def celula(linha: list[Any], nome: str) -> Any:
+        indice = posicao[nome]
+        return linha[indice] if indice < len(linha) else None
+
+    descartes: Counter = Counter()
+    registros: dict[tuple[int, str, str, str], dict[str, Any]] = {}
+    linhas_lidas = 0
+    for linha in linhas:
+        linhas_lidas += 1
+        codigo_ibge = re.sub(r"\D", "", _texto(celula(linha, "CO_MUNICIPIO")))
+        if len(codigo_ibge) != 7:
+            descartes["linha_sem_municipio_valido"] += 1
+            continue
+        if _rotulo(celula(linha, "NO_CATEGORIA")) != "total":
+            descartes["localizacao_nao_total"] += 1
+            continue
+        rede = _rotulo(celula(linha, "NO_DEPENDENCIA")).replace(" ", "_")
+        if rede not in REDES_RENDIMENTO:
+            descartes["rede_desconhecida"] += 1
+            continue
+        ano_linha = _decimal(celula(linha, "NU_ANO_CENSO"))
+        ano_registro = int(ano_linha) if ano_linha else ano
+        if ano_registro is None:
+            raise IngestaoError(
+                f"Ano das taxas não detectado em {caminho}; "
+                "informe --ano-rendimento."
+            )
+        if ano is not None and ano_registro != ano:
+            descartes["ano_divergente"] += 1
+            continue
+        for etapa, colunas in _COLUNAS_TECNICAS_RENDIMENTO.items():
+            chave = (ano_registro, codigo_ibge, rede, etapa)
+            if chave in registros:
+                descartes["chave_duplicada"] += 1
+                continue
+            registro: dict[str, Any] = {
+                "ano": ano_registro,
+                "codigo_ibge": codigo_ibge,
+                "municipio": _texto(celula(linha, "NO_MUNICIPIO")) or None,
+                "uf": _texto(celula(linha, "SG_UF")).upper() or None,
+                "rede": rede,
+                "etapa": etapa,
+                "taxa_aprovacao": None,
+                "taxa_reprovacao": None,
+                "taxa_abandono": None,
+                "taxa_nao_resposta": None,
+            }
+            for campo, coluna in zip(
+                ("taxa_aprovacao", "taxa_reprovacao", "taxa_abandono"),
+                colunas,
+            ):
+                valor = _decimal(celula(linha, coluna))
+                if valor is not None and not 0 <= valor <= 100:
+                    descartes[f"percentual_fora_da_faixa:{campo}"] += 1
+                    valor = None
+                registro[campo] = valor
+            registros[chave] = registro
+    if not registros:
+        raise IngestaoError(
+            f"Nenhuma linha válida na planilha das taxas {caminho}."
+        )
+    relatorio = {
+        "formato": "tecnico_inep",
+        "anos": sorted({chave[0] for chave in registros}),
+        "colunas_por_etapa": {
+            etapa: list(colunas)
+            for etapa, colunas in _COLUNAS_TECNICAS_RENDIMENTO.items()
+        },
+        "taxa_nao_resposta_na_fonte": False,
+        "municipios": len({chave[1] for chave in registros}),
+        "linhas_lidas": linhas_lidas,
+        "registros_gravados": len(registros),
+        "faltantes_por_taxa": {
+            taxa: sum(
+                1 for registro in registros.values()
+                if registro[f"taxa_{taxa}"] is None
+            )
+            for taxa in ("aprovacao", "reprovacao", "abandono", "nao_resposta")
+        },
+        "descartes_por_motivo": dict(sorted(descartes.items())),
+    }
+    return [registros[chave] for chave in sorted(registros)], relatorio
+
+
 def ler_rendimento(
     caminho: Path, ano: int | None = None
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Lê a planilha oficial das taxas por município (.xlsx ou ZIP dela).
 
-    Só entram localização Total (ou aba sem coluna de localização) e as
-    redes declaradas; `--`, `-` e vazio são faltante (None), nunca zero,
-    e percentual fora de 0–100 é descartado e contado. As três taxas
-    precisam estar na planilha — aba faltante aborta a carga. A taxa de
-    não resposta entra quando a planilha a traz; sem ela, o relatório
+    Aceita o formato técnico do arquivo real do INEP (aba única com
+    cabeçalho NU_ANO_CENSO/1_CAT_*) e a planilha reproduzida com uma
+    aba por taxa. Só entram localização Total (ou aba sem coluna de
+    localização) e as redes declaradas; `--`, `-` e vazio são faltante
+    (None), nunca zero, e percentual fora de 0–100 é descartado e
+    contado. As três taxas precisam estar na planilha — coluna ou aba
+    faltante aborta a carga. A taxa de não resposta entra quando a
+    planilha a traz (o arquivo real não a traz); sem ela, o relatório
     declara a ausência em vez de inventar o valor.
     """
     caminho = Path(caminho)
@@ -969,6 +1141,9 @@ def ler_rendimento(
             "Esperava a planilha .xlsx oficial das taxas por município "
             "(ou um ZIP contendo só ela)."
         )
+    tecnico = _ler_rendimento_tecnico(conteudo, caminho, ano)
+    if tecnico is not None:
+        return tecnico
     descartes: Counter = Counter()
     registros: dict[tuple[int, str, str, str], dict[str, Any]] = {}
     abas_lidas: dict[str, str] = {}
@@ -1078,6 +1253,7 @@ def ler_rendimento(
         raise IngestaoError(f"Nenhuma linha válida na planilha das taxas {caminho}.")
     anos = sorted({chave[0] for chave in registros})
     relatorio = {
+        "formato": "abas_por_taxa",
         "anos": anos,
         "abas_por_taxa": abas_lidas,
         "taxa_nao_resposta_na_fonte": "nao_resposta" in abas_lidas,
@@ -1413,7 +1589,8 @@ def executar_ingestao(
 
     Sem ano informado, tenta a edição mais recente a partir do ano
     corrente e volta ano a ano até achar o arquivo oficial — o Censo
-    de um ano sai no ano seguinte e o IDEB é bienal. Os ZIPs baixados
+    e as taxas de um ano saem no ano seguinte e o IDEB é bienal. Os
+    ZIPs baixados
     ficam no diretório de cache para a próxima rodada não baixar tudo
     de novo; a base bruta nunca entra no repositório.
     """
@@ -1534,31 +1711,49 @@ def executar_ingestao(
         }
         metadados["ideb"] = relatorio["arquivos"]["ideb"]
 
-    if not sem_rendimento and rendimento_arquivo is not None:
-        caminho_rendimento = Path(rendimento_arquivo)
+    if not sem_rendimento:
+        url_rendimento = None
+        if rendimento_arquivo is not None:
+            caminho_rendimento = Path(rendimento_arquivo)
+        else:
+            # Download automático, no mesmo padrão do Censo/IDEB: sem
+            # ano informado, tenta a edição mais recente a partir do
+            # ano corrente e volta ano a ano — as taxas de um ano
+            # letivo saem no ano seguinte. O padrão de URL foi
+            # conferido contra o arquivo real de 2025 e a existência
+            # de 2023/2024 (docs/validacao-taxas-rendimento.md); ano
+            # explícito não volta: arquivo ausente é erro declarado.
+            ano_tentado = ano_rendimento or datetime.now().year
+            while True:
+                caminho_rendimento = (
+                    cache / f"tx_rend_municipios_{ano_tentado}.zip"
+                )
+                try:
+                    caminho_rendimento, url_rendimento = (
+                        _baixar_primeiro_que_existir(
+                            [URL_RENDIMENTO.format(ano=ano_tentado)],
+                            caminho_rendimento,
+                            baixar,
+                        )
+                    )
+                    ano_rendimento = ano_tentado
+                    break
+                except IngestaoError:
+                    if ano_rendimento is not None or ano_tentado <= 2023:
+                        raise
+                    ano_tentado -= 1
         rendimento, relatorio_rendimento = ler_rendimento(
             caminho_rendimento, ano=ano_rendimento
         )
         relatorio["arquivos"]["rendimento"] = {
+            "ano": ano_rendimento or relatorio_rendimento["anos"][-1],
+            "url": url_rendimento,
             "arquivo": str(caminho_rendimento),
             "bytes": caminho_rendimento.stat().st_size,
             "md5": _md5(caminho_rendimento),
             **relatorio_rendimento,
         }
         metadados["rendimento"] = relatorio["arquivos"]["rendimento"]
-    elif not sem_rendimento:
-        # Sem arquivo informado, as taxas já acumuladas são preservadas
-        # e nada é baixado: o download automático das taxas ainda não
-        # foi conferido contra o arquivo real (ver
-        # docs/validacao-taxas-rendimento.md), então a carga é a partir
-        # da planilha oficial baixada da página do INEP.
-        relatorio["arquivos"]["rendimento"] = {
-            "carregado_nesta_rodada": False,
-            "motivo": (
-                "nenhum arquivo informado (--rendimento-arquivo); taxas "
-                "já acumuladas na base são preservadas"
-            ),
-        }
 
     publicacao = publicar_base(
         destino,
@@ -1578,10 +1773,10 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="escola-da-minha-cidade-atualizar",
         description=(
-            "Baixa os arquivos oficiais do INEP (Censo Escolar e IDEB), "
-            "carrega a planilha oficial das taxas de rendimento por "
-            "município quando informada e gera a base local. O download é grande "
-            "(Censo ~540 MB, IDEB ~270 MB na edição de 2025) e retomável."
+            "Baixa os arquivos oficiais do INEP (Censo Escolar, IDEB e "
+            "taxas de rendimento por município) e gera a base local. "
+            "O download é grande (Censo ~540 MB, IDEB ~270 MB e taxas "
+            "~33 MB na edição de 2025) e retomável."
         ),
     )
     parser.add_argument(
@@ -1602,12 +1797,12 @@ def main(argv: list[str] | None = None) -> int:
                         help="Diretório com os seis ZIPs do IDEB já baixados.")
     parser.add_argument(
         "--rendimento-arquivo", default=None,
-        help="Planilha oficial (.xlsx ou ZIP) das taxas de rendimento "
-             "por município, baixada da página do INEP; sem ela, as "
-             "taxas já acumuladas são preservadas.",
+        help="ZIP ou planilha .xlsx oficial das taxas de rendimento "
+             "por município já baixado, em vez de baixar.",
     )
     parser.add_argument("--ano-rendimento", type=int, default=None,
-                        help="Ano das taxas de rendimento (padrão: o da planilha).")
+                        help="Ano das taxas de rendimento (padrão: edição "
+                             "mais recente).")
     parser.add_argument("--sem-censo", action="store_true",
                         help="Carrega só o IDEB, preservando as escolas da base.")
     parser.add_argument("--sem-ideb", action="store_true",
