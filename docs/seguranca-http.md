@@ -1,7 +1,7 @@
 # Segurança do modo HTTP
 
 Documento do modo HTTP protegido, publicado na 0.6.0 e atualizado com o
-OAuth 2.1 como resource server (ainda não lançado). Descreve as
+OAuth 2.1 como resource server na 0.8.0. Descreve as
 proteções existentes, os limites conhecidos do desenho e o plano de
 resposta a incidentes para quem opera o servidor.
 É uma revisão do próprio projeto, **não uma auditoria de segurança

@@ -6,6 +6,8 @@ versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Não lançado]
 
+## [0.8.0] - 2026-12-28
+
 ### Adicionado
 
 - OAuth 2.1 no modo HTTP, como *resource server* de um servidor de
@@ -48,6 +50,11 @@ versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
   do INEP confirmada (CC BY 4.0 pela Portaria INEP nº 496/2021, com
   citação da fonte). Testes contra a fonte real no marcador
   `fonte_real` (`pytest -m fonte_real`), fora da rodada normal.
+- Badges no topo dos READMEs (PyPI, downloads, estrelas, licença e
+  OpenSSF Scorecard) e seção "Onde o projeto aparece" / "Where this
+  project is listed", com o registro oficial de servidores MCP, o
+  Glama e o LightNow, e o aviso de que downloads e clones incluem
+  automação e não são contagem de usuários.
 
 ### Corrigido
 
@@ -243,7 +250,8 @@ versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
   Dependabot semanal e OpenSSF Scorecard. Primeira publicação no
   GitHub, no PyPI e no registro oficial de servidores MCP.
 
-[Não lançado]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/compare/v0.7.0...HEAD
+[Não lançado]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/releases/tag/v0.8.0
 [0.7.0]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/releases/tag/v0.7.0
 [0.6.1]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/releases/tag/v0.6.1
 [0.6.0]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/releases/tag/v0.6.0

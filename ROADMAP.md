@@ -144,3 +144,12 @@ complexidade.
   download automático das taxas ainda não está ligado — a carga é
   pela planilha oficial (`--rendimento-arquivo`) e a issue #2 segue
   aberta.
+- 0.8.0 (28/12/2026): publicação no GitHub, no PyPI e no registro
+  oficial de servidores MCP, com OAuth 2.1 como resource server no
+  modo HTTP sem cobrança (#4), o download automático das taxas de
+  rendimento conferido contra o arquivo real da edição de 2025 (#2)
+  e a validação real do Censo Escolar e do IDEB (#3) — issues #2, #3
+  e #4 fechadas, fila vazia. O modo local/stdio segue gratuito e
+  completo, com as nove ferramentas. Limite honesto: o OAuth ainda
+  não foi testado contra um provedor de identidade real nem em
+  cliente MCP com fluxo OAuth completo.
