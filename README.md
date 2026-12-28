@@ -1,5 +1,7 @@
 <!-- mcp-name: io.github.gersonfreire/escola-da-minha-cidade-mcp -->
 
+[![PyPI](https://img.shields.io/pypi/v/escola-da-minha-cidade-mcp)](https://pypi.org/project/escola-da-minha-cidade-mcp/) [![Downloads](https://img.shields.io/pypi/dm/escola-da-minha-cidade-mcp)](https://pypi.org/project/escola-da-minha-cidade-mcp/) [![Estrelas no GitHub](https://img.shields.io/github/stars/gersonfreire/escola-da-minha-cidade-mcp)](https://github.com/gersonfreire/escola-da-minha-cidade-mcp) [![Licença MIT](https://img.shields.io/github/license/gersonfreire/escola-da-minha-cidade-mcp)](LICENSE)
+
 # Escola da Minha Cidade — escolas e IDEB (dados abertos do INEP)
 
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/gersonfreire/escola-da-minha-cidade-mcp/badge)](https://securityscorecards.dev/viewer/?uri=github.com/gersonfreire/escola-da-minha-cidade-mcp)
@@ -339,6 +341,16 @@ inteira, nunca carrega pela metade. Medições do spike: Censo 2025 com
 214.192 escolas em 5.571 municípios; IDEB com série histórica no mesmo
 arquivo (anos iniciais/finais desde 2005, ensino médio desde 2017).
 Detalhes em [docs/validacao-fonte-inep.md](docs/validacao-fonte-inep.md).
+
+## Onde o projeto aparece
+
+- **Registro oficial de servidores MCP:** `io.github.gersonfreire/escola-da-minha-cidade-mcp` (versão atual publicada)
+- **Glama:** nota A na avaliação do diretório — https://glama.ai/mcp/servers/gersonfreire/escola-da-minha-cidade-mcp
+- **LightNow:** https://lightnow.ai/servers/io.github.gersonfreire/escola-da-minha-cidade-mcp
+
+Downloads e clones incluem automação de diretórios e instaladores;
+não são contagem de usuários.
+
 
 ## Projetos irmãos
 

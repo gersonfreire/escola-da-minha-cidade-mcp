@@ -1,5 +1,7 @@
 <!-- mcp-name: io.github.gersonfreire/escola-da-minha-cidade-mcp -->
 
+[![PyPI](https://img.shields.io/pypi/v/escola-da-minha-cidade-mcp)](https://pypi.org/project/escola-da-minha-cidade-mcp/) [![Downloads](https://img.shields.io/pypi/dm/escola-da-minha-cidade-mcp)](https://pypi.org/project/escola-da-minha-cidade-mcp/) [![GitHub stars](https://img.shields.io/github/stars/gersonfreire/escola-da-minha-cidade-mcp)](https://github.com/gersonfreire/escola-da-minha-cidade-mcp) [![MIT license](https://img.shields.io/github/license/gersonfreire/escola-da-minha-cidade-mcp)](LICENSE)
+
 # Escola da Minha Cidade — schools and IDEB (INEP open data)
 
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/gersonfreire/escola-da-minha-cidade-mcp/badge)](https://securityscorecards.dev/viewer/?uri=github.com/gersonfreire/escola-da-minha-cidade-mcp)
@@ -334,6 +336,16 @@ whole load, never loads halfway. Spike measurements: 2025 Census with
 historical series in a single file (elementary stages since 2005, high
 school since 2017). Details in
 [docs/validacao-fonte-inep.md](docs/validacao-fonte-inep.md).
+
+## Where this project is listed
+
+- **Official MCP server registry:** `io.github.gersonfreire/escola-da-minha-cidade-mcp` (current published version)
+- **Glama:** grade A in the directory's evaluation — https://glama.ai/mcp/servers/gersonfreire/escola-da-minha-cidade-mcp
+- **LightNow:** https://lightnow.ai/servers/io.github.gersonfreire/escola-da-minha-cidade-mcp
+
+Downloads and clones include automation from directories and installers;
+they are not a user count.
+
 
 ## Sibling projects
 
