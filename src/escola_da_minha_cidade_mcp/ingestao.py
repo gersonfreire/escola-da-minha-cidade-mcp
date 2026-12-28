@@ -1,7 +1,9 @@
 """Pipeline de ingestão: arquivos oficiais do INEP → base local SQLite.
 
 Baixa o Censo Escolar (ZIP anual com tabelas agregadas por escola) e os
-resultados do IDEB (seis ZIPs, escolas e municípios nas três etapas),
+resultados do IDEB (seis ZIPs, escolas e municípios nas três etapas) e
+carrega a planilha oficial das Taxas de Rendimento Escolar por município
+quando informada (`--rendimento-arquivo`),
 com retomada de download (`Range`), nova tentativa com espera e
 conferência de tamanho; valida o schema de cada arquivo — divergência
 aborta a carga inteira, nunca carrega pela metade —, conta descartes
@@ -261,7 +263,7 @@ def _decimal(valor: Any) -> float | None:
     if isinstance(valor, (int, float)):
         return float(valor)
     texto = _texto(valor)
-    if not texto or texto == "-":
+    if not texto or texto in ("-", "--"):
         return None
     try:
         return float(texto.replace(".", "").replace(",", ".")
@@ -489,9 +491,10 @@ def _textos_compartilhados(zf: zipfile.ZipFile) -> list[str]:
     return textos
 
 
-def _primeira_planilha(zf: zipfile.ZipFile) -> str:
-    """Caminho da primeira aba, pelo workbook; sheet1.xml como reserva."""
+def _planilhas(zf: zipfile.ZipFile) -> list[tuple[str, str]]:
+    """Abas da planilha como (nome, caminho), pelo workbook."""
     nomes = set(zf.namelist())
+    abas: list[tuple[str, str]] = []
     try:
         workbook = ElementTree.fromstring(zf.read("xl/workbook.xml"))
         relacoes = ElementTree.fromstring(zf.read("xl/_rels/workbook.xml.rels"))
@@ -504,12 +507,103 @@ def _primeira_planilha(zf: zipfile.ZipFile) -> str:
             if not caminho.startswith("xl/"):
                 caminho = f"xl/{caminho}"
             if caminho in nomes:
-                return caminho
+                abas.append((aba.get("name") or caminho, caminho))
     except (KeyError, ElementTree.ParseError):
         pass
+    if abas:
+        return abas
     if "xl/worksheets/sheet1.xml" in nomes:
-        return "xl/worksheets/sheet1.xml"
-    raise IngestaoError("Planilha do IDEB sem aba legível (xl/worksheets).")
+        return [("sheet1", "xl/worksheets/sheet1.xml")]
+    raise IngestaoError("Planilha sem aba legível (xl/worksheets).")
+
+
+def _primeira_planilha(zf: zipfile.ZipFile) -> str:
+    """Caminho da primeira aba, pelo workbook; sheet1.xml como reserva."""
+    return _planilhas(zf)[0][1]
+
+
+def _valor_celula(celula: Any, compartilhados: list[str]) -> Any:
+    tipo = celula.get("t")
+    if tipo == "inlineStr":
+        return "".join(
+            no.text or "" for no in celula.iter(f"{_NS_PLANILHA}t")
+        )
+    no_valor = celula.find(f"{_NS_PLANILHA}v")
+    bruto_valor = no_valor.text if no_valor is not None else None
+    if bruto_valor is None:
+        return None
+    if tipo == "s":
+        posicao = int(bruto_valor)
+        return (
+            compartilhados[posicao]
+            if 0 <= posicao < len(compartilhados)
+            else None
+        )
+    if tipo in ("str", "e"):
+        return bruto_valor
+    return _decimal(bruto_valor)
+
+
+def _abas_planilha(conteudo_xlsx: bytes) -> list[tuple[str, list[list[Any]]]]:
+    """Todas as abas de um .xlsx, com células mescladas propagadas.
+
+    O cabeçalho das taxas de rendimento é agrupado (o rótulo do grupo
+    fica na célula mesclada do topo): propagar o valor da célula
+    superior esquerda para o intervalo inteiro é o que permite detectar
+    a coluna de cada etapa sem chute. Arquivo de municípios tem dezenas
+    de milhares de linhas por aba, então materializar é aceitável aqui;
+    o IDEB continua em fluxo por `_linhas_planilha`.
+    """
+    try:
+        zf = zipfile.ZipFile(io.BytesIO(conteudo_xlsx))
+    except zipfile.BadZipFile as erro:
+        raise IngestaoError(f"Planilha ilegível: {erro}") from erro
+    abas: list[tuple[str, list[list[Any]]]] = []
+    with zf:
+        compartilhados = _textos_compartilhados(zf)
+        for nome, caminho in _planilhas(zf):
+            linhas: dict[int, dict[int, Any]] = {}
+            mesclagens: list[str] = []
+            with zf.open(caminho) as bruto:
+                for _, elemento in ElementTree.iterparse(bruto, events=("end",)):
+                    if elemento.tag == f"{_NS_PLANILHA}row":
+                        numero = int(elemento.get("r") or len(linhas) + 1)
+                        celulas: dict[int, Any] = {}
+                        for celula in elemento.findall(f"{_NS_PLANILHA}c"):
+                            indice = _indice_coluna(celula.get("r", ""))
+                            if indice >= 0:
+                                celulas[indice] = _valor_celula(
+                                    celula, compartilhados
+                                )
+                        linhas[numero] = celulas
+                        elemento.clear()
+                    elif elemento.tag == f"{_NS_PLANILHA}mergeCell":
+                        if elemento.get("ref"):
+                            mesclagens.append(elemento.get("ref"))
+                        elemento.clear()
+            for referencia in mesclagens:
+                inicio, _, fim = referencia.partition(":")
+                coluna_ini = _indice_coluna(inicio)
+                coluna_fim = _indice_coluna(fim or inicio)
+                linha_ini = int(re.sub(r"\D", "", inicio) or 0)
+                linha_fim = int(re.sub(r"\D", "", fim or inicio) or 0)
+                valor = linhas.get(linha_ini, {}).get(coluna_ini)
+                if valor is None:
+                    continue
+                for numero in range(linha_ini, linha_fim + 1):
+                    celulas = linhas.setdefault(numero, {})
+                    for coluna in range(coluna_ini, coluna_fim + 1):
+                        celulas.setdefault(coluna, valor)
+            resultado = []
+            for numero in sorted(linhas):
+                celulas = linhas[numero]
+                resultado.append(
+                    [celulas.get(i) for i in range(max(celulas) + 1)]
+                    if celulas
+                    else []
+                )
+            abas.append((nome, resultado))
+    return abas
 
 
 def _linhas_planilha(conteudo_xlsx: bytes) -> Iterable[list[Any]]:
@@ -744,6 +838,264 @@ def ler_ideb(
     return registros, relatorio
 
 
+# ------------------------------------------------------- taxas de rendimento
+
+# Taxas de Rendimento Escolar do INEP (aprovação, reprovação e abandono,
+# mais a taxa de não resposta quando a planilha a traz), por município,
+# localização e dependência administrativa, nos ensinos fundamental e
+# médio. Layout observado na planilha oficial por município: uma aba por
+# taxa, título nas primeiras linhas, cabeçalho agrupado (Ensino
+# Fundamental: Total, Anos Iniciais, Anos Finais, 1º a 9º ano; Ensino
+# Médio: Total, 1ª a 4ª série, Não Seriado), faltante como `--` e
+# localização/rede com linhas Total, Urbana/Rural e Total/Federal/
+# Estadual/Municipal/Privada/Pública. A detecção abaixo é defensiva:
+# coluna ou aba não identificada de forma única aborta a carga, nunca
+# vira chute. Ver docs/validacao-taxas-rendimento.md.
+ETAPAS_RENDIMENTO = ("anos_iniciais", "anos_finais", "ensino_medio")
+REDES_RENDIMENTO = ("total", "federal", "estadual", "municipal", "privada", "publica")
+_TAXAS_RENDIMENTO = {
+    "aprovacao": ("aprovacao",),
+    "reprovacao": ("reprovacao",),
+    "abandono": ("abandono",),
+    "nao_resposta": ("nao resposta", "nao-resposta", "tnr"),
+}
+
+
+def _rotulo(valor: Any) -> str:
+    """Rótulo de cabeçalho normalizado: sem acento, minúsculo, espaços únicos."""
+    texto = _sem_acento(_texto(valor)).lower()
+    return re.sub(r"[^a-z0-9]+", " ", texto).strip()
+
+
+def _taxa_da_aba(nome: str, linhas: list[list[Any]]) -> str | None:
+    textos = [_rotulo(nome)]
+    for linha in linhas[:15]:
+        textos.extend(_rotulo(celula) for celula in linha if _texto(celula))
+    encontradas = [
+        taxa
+        for taxa, trechos in _TAXAS_RENDIMENTO.items()
+        if any(trecho in texto for texto in textos for trecho in trechos)
+    ]
+    # O título geral cita as três taxas; só vale aba cuja identificação
+    # (nome da aba ou título da seção) aponta uma taxa de forma única.
+    if len(encontradas) == 1:
+        return encontradas[0]
+    nome_norm = _rotulo(nome)
+    pelo_nome = [
+        taxa
+        for taxa, trechos in _TAXAS_RENDIMENTO.items()
+        if any(trecho in nome_norm for trecho in trechos)
+    ]
+    return pelo_nome[0] if len(pelo_nome) == 1 else None
+
+
+def _colunas_rendimento(
+    linhas: list[list[Any]],
+) -> tuple[int, dict[str, int], dict[str, int]] | None:
+    """Localiza cabeçalho, colunas de identificação e colunas de etapa.
+
+    Devolve (índice da linha de cabeçalho, colunas, etapas) ou None se a
+    aba não for de município. Etapa ambígua ou ausente devolve etapas
+    incompletas e quem chama aborta: layout novo exige revisão.
+    """
+    for indice, linha in enumerate(linhas[:25]):
+        rotulos = [_rotulo(celula) for celula in linha]
+        colunas: dict[str, int] = {}
+        for posicao, rotulo in enumerate(rotulos):
+            if rotulo in ("ano",):
+                colunas.setdefault("ano", posicao)
+            elif rotulo in ("uf", "sg uf"):
+                colunas.setdefault("uf", posicao)
+            elif "codigo" in rotulo and "municipio" in rotulo or rotulo in (
+                "co municipio",
+                "codigo ibge",
+            ):
+                colunas.setdefault("codigo_ibge", posicao)
+            elif rotulo in ("nome do municipio", "municipio", "no municipio"):
+                colunas.setdefault("municipio", posicao)
+            elif "localizacao" in rotulo:
+                colunas.setdefault("localizacao", posicao)
+            elif "dependencia" in rotulo or rotulo == "rede":
+                colunas.setdefault("rede", posicao)
+        if "codigo_ibge" not in colunas or "rede" not in colunas:
+            continue
+        # Cabeçalho agrupado: os rótulos de etapa podem estar na linha
+        # do cabeçalho ou nas duas acima/abaixo dela (com a mesclagem
+        # já propagada, o grupo aparece em todas as colunas dele).
+        janela = linhas[max(0, indice - 2): indice + 3]
+        largura = max((len(item) for item in janela), default=0)
+        etapas: dict[str, int] = {}
+        for coluna in range(largura):
+            textos = [
+                _rotulo(item[coluna]) if coluna < len(item) else ""
+                for item in janela
+            ]
+            juntos = " ".join(textos)
+            etapa = None
+            if "anos iniciais" in juntos:
+                etapa = "anos_iniciais"
+            elif "anos finais" in juntos:
+                etapa = "anos_finais"
+            elif "ensino medio" in juntos and "total" in textos:
+                etapa = "ensino_medio"
+            if etapa:
+                if etapa in etapas and etapas[etapa] != coluna:
+                    return indice, colunas, {}  # ambígua: aborta fora
+                etapas[etapa] = coluna
+        return indice, colunas, etapas
+    return None
+
+
+def ler_rendimento(
+    caminho: Path, ano: int | None = None
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Lê a planilha oficial das taxas por município (.xlsx ou ZIP dela).
+
+    Só entram localização Total (ou aba sem coluna de localização) e as
+    redes declaradas; `--`, `-` e vazio são faltante (None), nunca zero,
+    e percentual fora de 0–100 é descartado e contado. As três taxas
+    precisam estar na planilha — aba faltante aborta a carga. A taxa de
+    não resposta entra quando a planilha a traz; sem ela, o relatório
+    declara a ausência em vez de inventar o valor.
+    """
+    caminho = Path(caminho)
+    if caminho.suffix.lower() == ".zip":
+        conteudo = _xlsx_do_zip(caminho)
+    elif caminho.suffix.lower() == ".xlsx":
+        conteudo = caminho.read_bytes()
+    else:
+        raise IngestaoError(
+            f"Arquivo de rendimento não reconhecido: {caminho}. "
+            "Esperava a planilha .xlsx oficial das taxas por município "
+            "(ou um ZIP contendo só ela)."
+        )
+    descartes: Counter = Counter()
+    registros: dict[tuple[int, str, str, str], dict[str, Any]] = {}
+    abas_lidas: dict[str, str] = {}
+    linhas_lidas = 0
+    for nome_aba, linhas in _abas_planilha(conteudo):
+        taxa = _taxa_da_aba(nome_aba, linhas)
+        if taxa is None:
+            descartes["aba_sem_taxa_identificada"] += 1
+            continue
+        if taxa in abas_lidas:
+            raise IngestaoError(
+                f"Duas abas para a taxa de {taxa} em {caminho} "
+                f"({abas_lidas[taxa]!r} e {nome_aba!r}); layout novo "
+                "exige revisão do pipeline, a carga foi abortada."
+            )
+        detectado = _colunas_rendimento(linhas)
+        if detectado is None:
+            raise IngestaoError(
+                f"Aba {nome_aba!r} das taxas sem cabeçalho de município "
+                "detectável (código do município e dependência/rede). "
+                "Layout novo exige revisão do pipeline, a carga foi abortada."
+            )
+        indice_cabecalho, colunas, etapas = detectado
+        if set(etapas) != set(ETAPAS_RENDIMENTO):
+            raise IngestaoError(
+                f"Colunas de etapa não detectadas de forma única na aba "
+                f"{nome_aba!r} (detectadas: {sorted(etapas) or 'nenhuma'}; "
+                "esperadas anos iniciais, anos finais e ensino médio "
+                "total). Layout novo exige revisão do pipeline, a carga "
+                "foi abortada."
+            )
+        abas_lidas[taxa] = nome_aba
+        campo = f"taxa_{taxa}"
+        vistos: set[tuple[int, str, str, str]] = set()
+        for linha in linhas[indice_cabecalho + 1:]:
+            linhas_lidas += 1
+
+            def celula(nome_coluna: str) -> Any:
+                posicao = colunas.get(nome_coluna)
+                if posicao is None or posicao >= len(linha):
+                    return None
+                return linha[posicao]
+
+            codigo_ibge = re.sub(r"\D", "", _texto(celula("codigo_ibge")))
+            if len(codigo_ibge) != 7:
+                descartes["linha_sem_municipio_valido"] += 1
+                continue
+            localizacao = _rotulo(celula("localizacao"))
+            if localizacao and localizacao != "total":
+                descartes["localizacao_nao_total"] += 1
+                continue
+            rede = _rotulo(celula("rede")).replace(" ", "_")
+            if rede not in REDES_RENDIMENTO:
+                descartes["rede_desconhecida"] += 1
+                continue
+            ano_linha = _decimal(celula("ano"))
+            ano_registro = int(ano_linha) if ano_linha else ano
+            if ano_registro is None:
+                achado = re.search(r"(20\d{2})", caminho.name)
+                ano_registro = int(achado.group(1)) if achado else None
+            if ano_registro is None:
+                raise IngestaoError(
+                    "Ano das taxas não detectado na planilha nem no nome "
+                    f"do arquivo {caminho.name}; informe --ano-rendimento."
+                )
+            if ano is not None and ano_registro != ano:
+                descartes["ano_divergente"] += 1
+                continue
+            uf = _texto(celula("uf")).upper() or None
+            municipio = _texto(celula("municipio")) or None
+            for etapa, coluna in etapas.items():
+                chave = (ano_registro, codigo_ibge, rede, etapa)
+                if chave in vistos:
+                    descartes["chave_duplicada"] += 1
+                    continue
+                vistos.add(chave)
+                valor = _decimal(linha[coluna] if coluna < len(linha) else None)
+                if valor is not None and not 0 <= valor <= 100:
+                    descartes[f"percentual_fora_da_faixa:{campo}"] += 1
+                    valor = None
+                registro = registros.setdefault(
+                    chave,
+                    {
+                        "ano": ano_registro,
+                        "codigo_ibge": codigo_ibge,
+                        "municipio": municipio,
+                        "uf": uf,
+                        "rede": rede,
+                        "etapa": etapa,
+                        "taxa_aprovacao": None,
+                        "taxa_reprovacao": None,
+                        "taxa_abandono": None,
+                        "taxa_nao_resposta": None,
+                    },
+                )
+                registro[campo] = valor
+    faltantes = [
+        taxa for taxa in ("aprovacao", "reprovacao", "abandono")
+        if taxa not in abas_lidas
+    ]
+    if faltantes:
+        raise IngestaoError(
+            f"Planilha das taxas sem aba detectável de: {faltantes}. "
+            "Layout novo exige revisão do pipeline, a carga foi abortada."
+        )
+    if not registros:
+        raise IngestaoError(f"Nenhuma linha válida na planilha das taxas {caminho}.")
+    anos = sorted({chave[0] for chave in registros})
+    relatorio = {
+        "anos": anos,
+        "abas_por_taxa": abas_lidas,
+        "taxa_nao_resposta_na_fonte": "nao_resposta" in abas_lidas,
+        "municipios": len({chave[1] for chave in registros}),
+        "linhas_lidas": linhas_lidas,
+        "registros_gravados": len(registros),
+        "faltantes_por_taxa": {
+            taxa: sum(
+                1 for registro in registros.values()
+                if registro[f"taxa_{taxa}"] is None
+            )
+            for taxa in ("aprovacao", "reprovacao", "abandono", "nao_resposta")
+        },
+        "descartes_por_motivo": dict(sorted(descartes.items())),
+    }
+    return [registros[chave] for chave in sorted(registros)], relatorio
+
+
 # ---------------------------------------------------------------- base SQLite
 
 COLUNAS_DB_ESCOLAS = [
@@ -760,6 +1112,10 @@ COLUNAS_DB_IDEB_MUNICIPIO = [
 COLUNAS_DB_IDEB_ESCOLA = [
     "etapa", "codigo_inep", "nome_escola", "codigo_ibge", "municipio",
     "uf", "rede", "ano", "ideb", "indicador_rendimento", "nota_saeb_media",
+]
+COLUNAS_DB_RENDIMENTO = [
+    "ano", "codigo_ibge", "municipio", "uf", "rede", "etapa",
+    "taxa_aprovacao", "taxa_reprovacao", "taxa_abandono", "taxa_nao_resposta",
 ]
 
 _ESQUEMA = """
@@ -789,6 +1145,13 @@ CREATE TABLE ideb_escola (
     PRIMARY KEY (etapa, codigo_inep, ano)
 );
 CREATE INDEX ideb_escola_municipio ON ideb_escola (codigo_ibge, etapa, ano);
+CREATE TABLE rendimento_municipio (
+    ano INTEGER NOT NULL, codigo_ibge TEXT NOT NULL, municipio TEXT,
+    uf TEXT, rede TEXT NOT NULL, etapa TEXT NOT NULL,
+    taxa_aprovacao REAL, taxa_reprovacao REAL, taxa_abandono REAL,
+    taxa_nao_resposta REAL,
+    PRIMARY KEY (ano, codigo_ibge, rede, etapa)
+);
 """.format(
     contagens=", ".join(f"{campo} INTEGER" for campo in COLUNAS_CONTAGEM),
     infraestrutura=", ".join(
@@ -827,7 +1190,8 @@ def _inserir(
 def _ler_anterior(destino: Path) -> dict[str, Any]:
     """Linhas e metadados da base anterior, para preservar o acumulado."""
     anterior: dict[str, Any] = {
-        "escolas": [], "ideb_municipio": [], "ideb_escola": [], "metadados": {},
+        "escolas": [], "ideb_municipio": [], "ideb_escola": [],
+        "rendimento_municipio": [], "metadados": {},
     }
     if not destino.is_file():
         return anterior
@@ -835,11 +1199,20 @@ def _ler_anterior(destino: Path) -> dict[str, Any]:
         conexao = sqlite3.connect(f"file:{destino}?mode=ro", uri=True)
         conexao.row_factory = sqlite3.Row
         try:
+            tabelas = {
+                linha[0]
+                for linha in conexao.execute(
+                    "SELECT name FROM sqlite_master WHERE type = 'table'"
+                )
+            }
             for tabela, colunas in (
                 ("escolas", COLUNAS_DB_ESCOLAS),
                 ("ideb_municipio", COLUNAS_DB_IDEB_MUNICIPIO),
                 ("ideb_escola", COLUNAS_DB_IDEB_ESCOLA),
+                ("rendimento_municipio", COLUNAS_DB_RENDIMENTO),
             ):
+                if tabela not in tabelas:
+                    continue  # base antiga, sem a tabela nova
                 anterior[tabela] = [
                     dict(linha)
                     for linha in conexao.execute(
@@ -870,12 +1243,15 @@ def publicar_base(
     ideb_municipio: list[dict[str, Any]] | None,
     ideb_escola: list[dict[str, Any]] | None,
     metadados: dict[str, Any],
+    rendimento_municipio: list[dict[str, Any]] | None = None,
     recriar: bool = False,
 ) -> dict[str, Any]:
     """Publica a base de forma atômica, preservando o acumulado.
 
     Escolas de anos de Censo diferentes do carregado agora são
-    mantidas; o IDEB novo substitui o anterior (a série histórica vem
+    mantidas, assim como as taxas de rendimento de outros anos (a
+    planilha é anual e substitui só o ano carregado); o IDEB novo
+    substitui o anterior (a série histórica vem
     inteira no arquivo), e parte não carregada nesta rodada
     (`None`) é preservada da base anterior. A troca é um
     `os.replace` no mesmo diretório: falha no meio não deixa base
@@ -883,7 +1259,8 @@ def publicar_base(
     """
     destino.parent.mkdir(parents=True, exist_ok=True)
     anterior = (
-        {"escolas": [], "ideb_municipio": [], "ideb_escola": [], "metadados": {}}
+        {"escolas": [], "ideb_municipio": [], "ideb_escola": [],
+         "rendimento_municipio": [], "metadados": {}}
         if recriar
         else _ler_anterior(destino)
     )
@@ -904,7 +1281,21 @@ def publicar_base(
     ideb_escola_final = (
         anterior["ideb_escola"] if ideb_escola is None else ideb_escola
     )
-    if not escolas_finais and not ideb_municipio_final and not ideb_escola_final:
+    if rendimento_municipio is None:
+        rendimento_final = anterior["rendimento_municipio"]
+    else:
+        anos_novos = {registro["ano"] for registro in rendimento_municipio}
+        rendimento_final = [
+            registro
+            for registro in anterior["rendimento_municipio"]
+            if registro.get("ano") not in anos_novos
+        ] + rendimento_municipio
+    if (
+        not escolas_finais
+        and not ideb_municipio_final
+        and not ideb_escola_final
+        and not rendimento_final
+    ):
         raise IngestaoError("Nada para publicar: nenhuma parte foi carregada.")
 
     metadados_finais = {**anterior["metadados"], **metadados}
@@ -914,6 +1305,9 @@ def publicar_base(
     )
     metadados_finais["anos_ideb"] = sorted(
         {registro["ano"] for registro in ideb_municipio_final + ideb_escola_final}
+    )
+    metadados_finais["anos_rendimento"] = sorted(
+        {registro["ano"] for registro in rendimento_final}
     )
 
     descritor, temporario = tempfile.mkstemp(
@@ -937,6 +1331,12 @@ def publicar_base(
                 ),
                 "ideb_escola": _inserir(
                     conexao, "ideb_escola", COLUNAS_DB_IDEB_ESCOLA, ideb_escola_final
+                ),
+                "rendimento_municipio": _inserir(
+                    conexao,
+                    "rendimento_municipio",
+                    COLUNAS_DB_RENDIMENTO,
+                    rendimento_final,
                 ),
             }
             conexao.executemany(
@@ -1001,8 +1401,11 @@ def executar_ingestao(
     cache_dir: Path | None = None,
     censo_zip: Path | None = None,
     ideb_dir: Path | None = None,
+    rendimento_arquivo: Path | None = None,
+    ano_rendimento: int | None = None,
     sem_censo: bool = False,
     sem_ideb: bool = False,
+    sem_rendimento: bool = False,
     recriar: bool = False,
     baixar: Any = None,
 ) -> dict[str, Any]:
@@ -1017,7 +1420,7 @@ def executar_ingestao(
     baixar = baixar or baixar_com_retomada
     cache = cache_dir or (destino.parent / "cache-inep")
     relatorio: dict[str, Any] = {"arquivos": {}}
-    escolas = ideb_municipio = ideb_escola = None
+    escolas = ideb_municipio = ideb_escola = rendimento = None
     metadados: dict[str, Any] = {}
 
     if not sem_censo:
@@ -1131,12 +1534,39 @@ def executar_ingestao(
         }
         metadados["ideb"] = relatorio["arquivos"]["ideb"]
 
+    if not sem_rendimento and rendimento_arquivo is not None:
+        caminho_rendimento = Path(rendimento_arquivo)
+        rendimento, relatorio_rendimento = ler_rendimento(
+            caminho_rendimento, ano=ano_rendimento
+        )
+        relatorio["arquivos"]["rendimento"] = {
+            "arquivo": str(caminho_rendimento),
+            "bytes": caminho_rendimento.stat().st_size,
+            "md5": _md5(caminho_rendimento),
+            **relatorio_rendimento,
+        }
+        metadados["rendimento"] = relatorio["arquivos"]["rendimento"]
+    elif not sem_rendimento:
+        # Sem arquivo informado, as taxas já acumuladas são preservadas
+        # e nada é baixado: o download automático das taxas ainda não
+        # foi conferido contra o arquivo real (ver
+        # docs/validacao-taxas-rendimento.md), então a carga é a partir
+        # da planilha oficial baixada da página do INEP.
+        relatorio["arquivos"]["rendimento"] = {
+            "carregado_nesta_rodada": False,
+            "motivo": (
+                "nenhum arquivo informado (--rendimento-arquivo); taxas "
+                "já acumuladas na base são preservadas"
+            ),
+        }
+
     publicacao = publicar_base(
         destino,
         escolas=escolas,
         ano_censo=ano_censo,
         ideb_municipio=ideb_municipio,
         ideb_escola=ideb_escola,
+        rendimento_municipio=rendimento,
         metadados=metadados,
         recriar=recriar,
     )
@@ -1148,8 +1578,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="escola-da-minha-cidade-atualizar",
         description=(
-            "Baixa os arquivos oficiais do INEP (Censo Escolar e IDEB) e "
-            "gera a base local de escolas e IDEB. O download é grande "
+            "Baixa os arquivos oficiais do INEP (Censo Escolar e IDEB), "
+            "carrega a planilha oficial das taxas de rendimento por "
+            "município quando informada e gera a base local. O download é grande "
             "(Censo ~540 MB, IDEB ~270 MB na edição de 2025) e retomável."
         ),
     )
@@ -1169,10 +1600,21 @@ def main(argv: list[str] | None = None) -> int:
                         help="ZIP do Censo já baixado, em vez de baixar.")
     parser.add_argument("--ideb-dir", default=None,
                         help="Diretório com os seis ZIPs do IDEB já baixados.")
+    parser.add_argument(
+        "--rendimento-arquivo", default=None,
+        help="Planilha oficial (.xlsx ou ZIP) das taxas de rendimento "
+             "por município, baixada da página do INEP; sem ela, as "
+             "taxas já acumuladas são preservadas.",
+    )
+    parser.add_argument("--ano-rendimento", type=int, default=None,
+                        help="Ano das taxas de rendimento (padrão: o da planilha).")
     parser.add_argument("--sem-censo", action="store_true",
                         help="Carrega só o IDEB, preservando as escolas da base.")
     parser.add_argument("--sem-ideb", action="store_true",
                         help="Carrega só o Censo, preservando o IDEB da base.")
+    parser.add_argument("--sem-rendimento", action="store_true",
+                        help="Não carrega taxas de rendimento nesta rodada, "
+                             "preservando as já acumuladas na base.")
     parser.add_argument("--recriar", action="store_true",
                         help="Não preserva anos acumulados da base anterior.")
     args = parser.parse_args(argv)
@@ -1184,8 +1626,13 @@ def main(argv: list[str] | None = None) -> int:
             cache_dir=Path(args.cache_dir) if args.cache_dir else None,
             censo_zip=Path(args.censo_zip) if args.censo_zip else None,
             ideb_dir=Path(args.ideb_dir) if args.ideb_dir else None,
+            rendimento_arquivo=(
+                Path(args.rendimento_arquivo) if args.rendimento_arquivo else None
+            ),
+            ano_rendimento=args.ano_rendimento,
             sem_censo=args.sem_censo,
             sem_ideb=args.sem_ideb,
+            sem_rendimento=args.sem_rendimento,
             recriar=args.recriar,
         )
     except IngestaoError as erro:

@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "escola-da-minha-cidade-mcp"
 version = "0.6.1"
-description = "MCP server for Brazil's INEP open data: schools and IDEB results by city."
+description = "MCP server for Brazil's INEP open data: schools, IDEB results and school performance rates by city."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
@@ -16,7 +16,7 @@ dependencies = [
 ]
 
 authors = [{ name = "Gerson Freire" }]
-keywords = ["mcp", "model-context-protocol", "inep", "escolas", "ideb", "censo-escolar", "educacao", "dados-abertos", "open-data", "brazil"]
+keywords = ["mcp", "model-context-protocol", "inep", "escolas", "ideb", "censo-escolar", "rendimento-escolar", "educacao", "dados-abertos", "open-data", "brazil"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "License :: OSI Approved :: MIT License",

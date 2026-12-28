@@ -1,7 +1,8 @@
 """Consultas sobre a base local gerada pelo pipeline.
 
-Oito ferramentas: escolas da cidade, ficha da escola, IDEB da cidade,
-evolução do IDEB entre ciclos, infraestrutura escolar, raio-x da
+Nove ferramentas: escolas da cidade, ficha da escola, IDEB da cidade,
+evolução do IDEB entre ciclos, rendimento escolar da cidade
+(aprovação, reprovação e abandono), infraestrutura escolar, raio-x da
 educação da cidade (combinada), comparar a educação entre cidades e
 cobertura/metodologia. Convenções da casa:
 bloco `fonte` em toda resposta (inclusive erro), ano do dado declarado,
@@ -157,6 +158,21 @@ class _Base:
     def ano_ideb(self) -> int | None:
         linha = self.conexao.execute("SELECT MAX(ano) FROM ideb_municipio").fetchone()
         return linha[0] if linha else None
+
+    def anos_rendimento(self) -> list[int]:
+        """Anos das taxas na base; base antiga sem a tabela devolve []."""
+        existe = self.conexao.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' "
+            "AND name = 'rendimento_municipio'"
+        ).fetchone()
+        if not existe:
+            return []
+        return [
+            linha[0]
+            for linha in self.conexao.execute(
+                "SELECT DISTINCT ano FROM rendimento_municipio ORDER BY ano"
+            )
+        ]
 
 
 def _com_base(
@@ -1061,6 +1077,198 @@ def evolucao_ideb_cidade(
     )
 
 
+# ---------------------------------------------------------------- rendimento escolar
+
+ETAPAS_RENDIMENTO = ("anos_iniciais", "anos_finais", "ensino_medio")
+# Ordem neutra e declarada das redes, como a fonte as publica; não é
+# ranking de qualidade entre redes.
+REDES_RENDIMENTO = ("total", "publica", "federal", "estadual", "municipal", "privada")
+_DENOMINADOR_RENDIMENTO = (
+    "matrículas com situação informada na segunda etapa do Censo "
+    "Escolar (Situação do Aluno): aprovado + reprovado + abandono = "
+    "100%; matrícula sem situação informada fica fora do denominador"
+)
+
+
+def _instrucao_rendimento() -> str:
+    return (
+        "Baixe a planilha oficial das Taxas de Rendimento Escolar por "
+        "município na página do INEP "
+        "(https://www.gov.br/inep/pt-br/acesso-a-informacao/dados-abertos/"
+        "indicadores-educacionais/taxas-de-rendimento-escolar) e rode "
+        "`escola-da-minha-cidade-atualizar --rendimento-arquivo "
+        "<planilha.xlsx>` para carregar as taxas na base local, "
+        "preservando Censo, IDEB e anos já acumulados."
+    )
+
+
+def rendimento_escolar_cidade(
+    cidade: str = "",
+    uf: str = "",
+    codigo_ibge: str = "",
+    etapa: str = "",
+    rede: str = "",
+    ano: int = 0,
+    caminho_base: Path | None = None,
+) -> dict[str, Any]:
+    """Aprovação, reprovação e abandono do município, por rede e etapa.
+
+    Taxas oficiais do INEP em percentual, com ano, rede e etapa
+    declarados e o denominador explícito (matrículas com situação
+    informada). Taxa faltante na fonte (`--`) sai sem o campo da taxa e
+    com o motivo, nunca como zero; base sem as taxas carregadas recusa
+    com a instrução de como carregar, sem inventar número. Sem ranking
+    entre redes ou cidades.
+    """
+    try:
+        municipio = _resolver_municipio(cidade, uf, codigo_ibge)
+        rede_ok = (
+            "total"
+            if rede and normalizar_nome(rede).lower() == "total"
+            else _resolver_rede(rede)
+        )
+        etapa_ok = _resolver_etapa(etapa)
+        if etapa_ok and etapa_ok not in ETAPAS_RENDIMENTO:
+            raise _ErroConsulta(
+                "Taxas de rendimento só existem para anos_iniciais, "
+                "anos_finais e ensino_medio; creche, pré-escola e EJA "
+                "ficam fora do cálculo da fonte."
+            )
+        ano = int(ano or 0)
+    except _ErroConsulta as erro:
+        return {"erro": erro.mensagem, **erro.extras, "fonte": montar_fonte()}
+
+    def consultar(base: _Base) -> dict[str, Any]:
+        anos = base.anos_rendimento()
+        if not anos:
+            raise _ErroConsulta(
+                "A base local ainda não tem as taxas de rendimento "
+                "escolar carregadas, então não há aprovação, reprovação "
+                "nem abandono para consultar.",
+                instrucao=_instrucao_rendimento(),
+            )
+        if ano and ano not in anos:
+            raise _ErroConsulta(
+                f"A base local não tem taxas de rendimento de {ano}; "
+                f"anos disponíveis: {anos}."
+            )
+        ano_ok = ano or anos[-1]
+        condicoes = ["ano = ?", "codigo_ibge = ?"]
+        parametros: list[Any] = [ano_ok, municipio.codigo_ibge]
+        if etapa_ok:
+            condicoes.append("etapa = ?")
+            parametros.append(etapa_ok)
+        if rede_ok:
+            condicoes.append("rede = ?")
+            parametros.append(rede_ok)
+        linhas = [
+            dict(linha)
+            for linha in base.conexao.execute(
+                "SELECT etapa, rede, taxa_aprovacao, taxa_reprovacao, "
+                "taxa_abandono, taxa_nao_resposta FROM rendimento_municipio "
+                f"WHERE {' AND '.join(condicoes)}",
+                parametros,
+            )
+        ]
+        linhas.sort(
+            key=lambda linha: (
+                ETAPAS_RENDIMENTO.index(linha["etapa"])
+                if linha["etapa"] in ETAPAS_RENDIMENTO
+                else len(ETAPAS_RENDIMENTO),
+                REDES_RENDIMENTO.index(linha["rede"])
+                if linha["rede"] in REDES_RENDIMENTO
+                else len(REDES_RENDIMENTO),
+            )
+        )
+        taxas: list[dict[str, Any]] = []
+        alertas: list[str] = [
+            "Reprovação e abandono refletem contexto socioeconômico, "
+            "oferta e permanência, não só a rede ou a escola; não ordene "
+            "redes nem cidades por qualidade a partir das taxas."
+        ]
+        for linha in linhas:
+            registro: dict[str, Any] = {
+                "etapa": linha["etapa"],
+                "rotulo": ETAPAS[linha["etapa"]][0],
+                "rede": linha["rede"],
+                "ano": ano_ok,
+                "denominador": _DENOMINADOR_RENDIMENTO,
+            }
+            faltantes = []
+            for campo in (
+                "taxa_aprovacao",
+                "taxa_reprovacao",
+                "taxa_abandono",
+                "taxa_nao_resposta",
+            ):
+                if linha[campo] is None:
+                    faltantes.append(campo)
+                else:
+                    registro[campo] = linha[campo]
+            if faltantes:
+                registro["faltantes"] = faltantes
+                registro["motivo_faltante"] = (
+                    "taxa não divulgada para esta etapa/rede na fonte "
+                    "(`--` na planilha oficial); ausência não é zero e o "
+                    "campo da taxa não é devolvido"
+                )
+            presentes = [
+                linha[campo]
+                for campo in ("taxa_aprovacao", "taxa_reprovacao", "taxa_abandono")
+                if linha[campo] is not None
+            ]
+            if len(presentes) == 3:
+                soma = round(sum(presentes), 1)
+                registro["soma_aprovacao_reprovacao_abandono"] = soma
+                if abs(soma - 100.0) > 0.6:
+                    alertas.append(
+                        f"Soma das três taxas de {linha['etapa']}/"
+                        f"{linha['rede']} é {soma}%, fora do esperado "
+                        "(100% do denominador); confira a planilha da fonte."
+                    )
+            taxas.append(registro)
+        if not taxas:
+            alertas.append(
+                "Nenhuma taxa de rendimento deste município na base para "
+                f"o recorte pedido em {ano_ok}; ausência não é zero."
+            )
+        if any("taxa_nao_resposta" in registro.get("faltantes", []) for registro in taxas):
+            alertas.append(
+                "Taxa de não resposta indisponível em pelo menos um "
+                "recorte: sem ela, não dá para saber quanto do "
+                "denominador ficou de fora por falta de situação informada."
+            )
+        return {
+            "municipio": _bloco_municipio(municipio),
+            "ano_rendimento": ano_ok,
+            "anos_disponiveis": anos,
+            "filtro": {"etapa": etapa_ok, "rede": rede_ok},
+            "denominador": _DENOMINADOR_RENDIMENTO,
+            "taxas": taxas,
+            "alertas": alertas,
+            "cruzamento_sugerido": cruzamento_sugerido(municipio.codigo_ibge),
+            "fonte": montar_fonte(
+                ano_rendimento=ano_ok,
+                amostra=len(taxas),
+                metodo=(
+                    "Taxas de Rendimento Escolar oficiais do INEP por "
+                    "município, localização total e dependência "
+                    "administrativa, nas etapas anos iniciais, anos "
+                    "finais e ensino médio (total da etapa). Denominador: "
+                    + _DENOMINADOR_RENDIMENTO
+                    + ". EJA e classe especial fora do cálculo da fonte. "
+                    "Taxa faltante sai sem o campo e com o motivo, nunca "
+                    "zero. Ordem neutra por etapa e rede, sem ranking."
+                ),
+            ),
+        }
+
+    return _com_base(
+        caminho_base if caminho_base is not None else _caminho_da_config(),
+        consultar,
+    )
+
+
 # ---------------------------------------------------------------- infraestrutura
 
 
@@ -1162,7 +1370,8 @@ def raio_x_educacao_cidade(
     Junta, sem recalcular por outro caminho, as seções das ferramentas
     do MVP: rede de escolas em atividade por rede e etapa, matrículas,
     docentes e turmas; IDEB por etapa e rede com cobertura de escolas;
-    e infraestrutura com denominador explícito. Falha numa seção não
+    taxas de rendimento (aprovação, reprovação e abandono) por etapa e
+    rede; e infraestrutura com denominador explícito. Falha numa seção não
     derruba as outras: a seção vem com o erro declarado e a resposta
     sai parcial, com o motivo. Sem ranking, faltante nunca vira zero e
     os anos do Censo e do IDEB vão declarados lado a lado, porque nem
@@ -1174,12 +1383,16 @@ def raio_x_educacao_cidade(
         ano_censo=ano_censo, caminho_base=caminho,
     )
     ideb = ideb_da_cidade(cidade, uf, codigo_ibge, caminho_base=caminho)
+    rendimento = rendimento_escolar_cidade(
+        cidade, uf, codigo_ibge, caminho_base=caminho
+    )
     infraestrutura = infraestrutura_escolar(
         cidade, uf, codigo_ibge, ano_censo=ano_censo, caminho_base=caminho
     )
     secoes = {
         "rede_escolar": escolas,
         "ideb": ideb,
+        "rendimento_escolar": rendimento,
         "infraestrutura": infraestrutura,
     }
     falhas = {
@@ -1197,6 +1410,7 @@ def raio_x_educacao_cidade(
     )
     ano_censo_ok = escolas.get("ano_censo") or infraestrutura.get("ano_censo")
     ano_ideb = ideb.get("fonte", {}).get("ano_ideb")
+    ano_rendimento = rendimento.get("ano_rendimento")
 
     if "erro" in escolas:
         rede_escolar: dict[str, Any] = {"erro": escolas["erro"]}
@@ -1245,6 +1459,17 @@ def raio_x_educacao_cidade(
             "cobertura_escolas": ideb["cobertura_escolas"],
         }
 
+    if "erro" in rendimento:
+        secao_rendimento: dict[str, Any] = {"erro": rendimento["erro"]}
+        if rendimento.get("instrucao"):
+            secao_rendimento["instrucao"] = rendimento["instrucao"]
+    else:
+        secao_rendimento = {
+            "ano_rendimento": rendimento["ano_rendimento"],
+            "denominador": rendimento["denominador"],
+            "taxas": rendimento["taxas"],
+        }
+
     if "erro" in infraestrutura:
         secao_infra: dict[str, Any] = {"erro": infraestrutura["erro"]}
     else:
@@ -1265,30 +1490,47 @@ def raio_x_educacao_cidade(
                 continue
             if alerta not in alertas:
                 alertas.append(alerta)
-    if ano_censo_ok and ano_ideb and ano_censo_ok != ano_ideb:
+    anos_lado_a_lado = [
+        (rotulo, ano)
+        for rotulo, ano in (
+            ("Censo", ano_censo_ok),
+            ("IDEB", ano_ideb),
+            ("taxas de rendimento", ano_rendimento),
+        )
+        if ano
+    ]
+    if len({ano for _, ano in anos_lado_a_lado}) > 1:
+        descricao = ", ".join(
+            f"{rotulo} de {ano}" for rotulo, ano in anos_lado_a_lado
+        )
         alertas.append(
-            f"Anos diferentes lado a lado: Censo de {ano_censo_ok} e IDEB "
-            f"de {ano_ideb}; não trate os dois como foto do mesmo ano."
+            f"Anos diferentes lado a lado: {descricao}; não trate os "
+            "anos como foto do mesmo ano."
         )
 
     resposta: dict[str, Any] = {
         "municipio": municipio,
         "ano_censo": ano_censo_ok,
         "ano_ideb": ano_ideb,
+        "ano_rendimento": ano_rendimento,
         "rede_escolar": rede_escolar,
         "ideb": secao_ideb,
+        "rendimento_escolar": secao_rendimento,
         "infraestrutura": secao_infra,
         "alertas": alertas,
         "fonte": montar_fonte(
             ano_censo=ano_censo_ok,
             ano_ideb=ano_ideb,
+            ano_rendimento=ano_rendimento,
             amostra=escolas.get("total_escolas"),
             metodo=(
-                "Combinação das seções de escolas_da_cidade, ideb_da_cidade "
-                "e infraestrutura_escolar sobre a mesma base local: escolas "
-                "em atividade por rede e etapa (etapa derivada de matrículas "
-                "declaradas), IDEB por etapa e rede com cobertura de escolas "
-                "com IDEB divulgado e infraestrutura com denominador "
+                "Combinação das seções de escolas_da_cidade, ideb_da_cidade, "
+                "rendimento_escolar_cidade e infraestrutura_escolar sobre a "
+                "mesma base local: escolas em atividade por rede e etapa "
+                "(etapa derivada de matrículas declaradas), IDEB por etapa "
+                "e rede com cobertura de escolas com IDEB divulgado, taxas "
+                "de aprovação, reprovação e abandono por etapa e rede com "
+                "o denominador declarado e infraestrutura com denominador "
                 "explícito. Sem ranking de qualidade; faltante é dito como "
                 "faltante, nunca zero."
             ),
@@ -1713,7 +1955,7 @@ def cobertura_e_metodologia(
     """Estado do projeto, cobertura da base local e limitações declaradas."""
     caminho = caminho_base if caminho_base is not None else _caminho_da_config()
     base_local: dict[str, Any] = {"gerada": False, "instrucao": _instrucao_atualizar()}
-    ano_censo = ano_ideb = None
+    ano_censo = ano_ideb = ano_rendimento = None
     try:
         base = _Base(caminho)
     except _ErroConsulta:
@@ -1723,12 +1965,18 @@ def cobertura_e_metodologia(
             anos = base.anos_censo()
             ano_censo = anos[-1] if anos else None
             ano_ideb = base.ano_ideb()
+            anos_rendimento = base.anos_rendimento()
+            ano_rendimento = anos_rendimento[-1] if anos_rendimento else None
             contagens = {
                 tabela: base.conexao.execute(
                     f"SELECT COUNT(*) FROM {tabela}"
                 ).fetchone()[0]
                 for tabela in ("escolas", "ideb_municipio", "ideb_escola")
             }
+            if anos_rendimento:
+                contagens["rendimento_municipio"] = base.conexao.execute(
+                    "SELECT COUNT(*) FROM rendimento_municipio"
+                ).fetchone()[0]
             municipios = base.conexao.execute(
                 "SELECT COUNT(DISTINCT codigo_ibge) FROM escolas "
                 "WHERE situacao = 'em_atividade'"
@@ -1739,6 +1987,7 @@ def cobertura_e_metodologia(
                 "gerada_em": base.metadados.get("gerada_em"),
                 "anos_censo": anos,
                 "anos_ideb": base.metadados.get("anos_ideb"),
+                "anos_rendimento": anos_rendimento,
                 "registros": contagens,
                 "municipios_com_escola_em_atividade": municipios,
             }
@@ -1755,6 +2004,7 @@ def cobertura_e_metodologia(
             "raio_x_educacao_cidade",
             "comparar_educacao_cidades",
             "evolucao_ideb_cidade",
+            "rendimento_escolar_cidade",
             "cobertura_e_metodologia",
         ],
         "base_local": base_local,
@@ -1784,6 +2034,15 @@ def cobertura_e_metodologia(
             "a ficha mostra a situação quando a escola não está aberta.",
             "Etapa derivada de matrículas declaradas maiores que zero; "
             "faltante é dito como faltante, nunca zero.",
+            "Taxas de rendimento (aprovação, reprovação e abandono) por "
+            "município, localização total e dependência administrativa: "
+            "denominador de matrículas com situação informada (aprovado + "
+            "reprovado + abandono = 100%), EJA e classe especial fora do "
+            "cálculo da fonte, taxa de não resposta como limite de "
+            "leitura quando a planilha a traz. A planilha oficial é "
+            "carregada com --rendimento-arquivo; o download automático "
+            "das taxas ainda não foi conferido contra o arquivo real "
+            "(docs/validacao-taxas-rendimento.md).",
             "Ordenação neutra por nome; nenhum ranking de qualidade.",
         ],
         "limitacoes": list(LIMITACOES),
@@ -1794,6 +2053,7 @@ def cobertura_e_metodologia(
         "fonte": montar_fonte(
             ano_censo=ano_censo if ano_censo is not None else 2025,
             ano_ideb=ano_ideb if ano_ideb is not None else 2025,
+            ano_rendimento=ano_rendimento,
             metodo=(
                 "Anos da base local quando gerada; sem base, os anos medidos "
                 "no spike de validação (docs/validacao-fonte-inep.md)."

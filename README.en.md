@@ -52,6 +52,8 @@ help.
    network, enrollments, teachers, IDEB and infrastructure?
 6. How does my city's education compare with another city's, same year
    and cut, with size declared and no ranking?
+7. How many students pass, fail and drop out in my city, by network and
+   stage?
 
 Tools: `escolas_da_cidade`, `ficha_da_escola`, `ideb_da_cidade`,
 `infraestrutura_escolar`, `raio_x_educacao_cidade` (combined: schools
@@ -65,7 +67,12 @@ have the value — missing data refuses the difference, with its
 reason), `evolucao_ideb_cidade` (series by stage and network across
 cycles, variation in points with the coverage of schools with a
 published IDEB alongside; a cycle without disclosure refuses the
-variation, never becomes zero) and `cobertura_e_metodologia`, plus 3
+variation, never becomes zero), `rendimento_escolar_cidade` (approval,
+failure and dropout rates in percent by network and stage, with year
+and denominator declared — the denominator is enrollments with a
+reported final status —, the non-response rate when the source carries
+it, and a missing rate returned without its field, never as zero; the
+matching section also joins the x-ray) and `cobertura_e_metodologia`, plus 3
 ready-made prompts and the siblings' generic package wired in:
 Markdown/CSV export (`formato`), a star request once per session, and
 `cruzamento_sugerido` on answers mentioning a municipality. Tool names
@@ -85,7 +92,17 @@ edition (about 800 MB combined in the 2025 edition, resumable if the
 connection drops), validates each file's schema — a mismatch aborts
 the whole load, never loads halfway — counts discards by reason and
 publishes the SQLite database at `dados/escolas.db` atomically,
-preserving accumulated years. Without a generated database, tools
+preserving accumulated years. The school performance rates come from
+the official spreadsheet by municipality, downloaded from
+[INEP's page](https://www.gov.br/inep/pt-br/acesso-a-informacao/dados-abertos/indicadores-educacionais/taxas-de-rendimento-escolar)
+and loaded with
+`escola-da-minha-cidade-atualizar --rendimento-arquivo <spreadsheet.xlsx>`:
+column detection is defensive and a mismatch aborts the load,
+accumulated years are preserved, and a run without the file keeps the
+rates already loaded. Honest limit: automatic download of the rates
+has not been checked against the real file yet
+([docs/validacao-taxas-rendimento.md](docs/validacao-taxas-rendimento.md),
+in Portuguese). Without a generated database, tools
 explain how to build one instead of inventing numbers. Point to
 another database with `ESCOLA_DA_MINHA_CIDADE_BASE=/path/escolas.db`.
 Only aggregates by school/municipality enter the database; student
@@ -207,7 +224,7 @@ MCP_TRANSPORT=http escola-da-minha-cidade-mcp
 
 By default it listens only on `127.0.0.1:8000`, with the MCP endpoint at
 `/mcp` and an open `GET /health` route (status, version and whether the
-database is in place — never a path or a credential). All eight tools
+database is in place — never a path or a credential). All nine tools
 answer exactly as over stdio, on the operator's local database, and they
 are read-only: callers write nothing.
 
@@ -275,9 +292,16 @@ Environment variables for HTTP mode: `MCP_TRANSPORT` (`stdio` default, or
   and student microdata never enters this project. If official aggregate
   disclosure ever returns, the tool comes back as a roadmap item with its
   own validation.
-- **Annual/biennial data.** The School Census is annual; IDEB is
-  biennial. Every answer states the data year; no pretending it is
-  real-time.
+- **Annual/biennial data.** The School Census and the performance
+  rates are annual; IDEB is biennial. Every answer states the data
+  year; no pretending it is real-time.
+- **Performance-rate denominator.** Approval, failure and dropout add
+  up to 100% of enrollments with a reported final status (approved +
+  failed + dropout); enrollments without a reported status stay out
+  of the denominator and show up in the non-response rate when the
+  spreadsheet carries it. Youth/adult education (EJA) and special
+  classes are outside the source's calculation, and a missing rate
+  (`--`) never becomes zero.
 - **No unfair rankings.** IDEB reflects socioeconomic context,
   selectivity and participation, not only the school. The product does
   not rank schools by "quality" or produce "best schools" lists; every
@@ -296,8 +320,8 @@ Environment variables for HTTP mode: `MCP_TRANSPORT` (`stdio` default, or
 ## Source
 
 Official annual INEP files, free and keyless: School Census microdata
-(tables aggregated by school) and IDEB results by school and
-municipality. There is no per-school query API: like the sibling project
+(tables aggregated by school), IDEB results by school and municipality
+and the School Performance Rates spreadsheet by municipality. There is no per-school query API: like the sibling project
 Preço na Bomba, the design is an ingestion pipeline plus a local SQLite
 database, with schema validation on every load — a mismatch aborts the
 whole load, never loads halfway. Spike measurements: 2025 Census with

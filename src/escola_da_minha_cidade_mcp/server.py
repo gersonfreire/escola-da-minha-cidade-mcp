@@ -1,9 +1,9 @@
 """Servidor MCP das escolas e do IDEB da cidade (dados abertos do INEP).
 
-Oito ferramentas sobre a base local gerada pelo pipeline de
+Nove ferramentas sobre a base local gerada pelo pipeline de
 ingestão (`escola-da-minha-cidade-atualizar`): escolas da cidade, ficha
-da escola, IDEB da cidade, evolução do IDEB entre ciclos,
-infraestrutura escolar, raio-x da educação da cidade, comparar a
+da escola, IDEB da cidade, evolução do IDEB entre ciclos, rendimento
+escolar da cidade, infraestrutura escolar, raio-x da educação da cidade, comparar a
 educação entre cidades e cobertura/metodologia. Transportes: stdio (padrão, clientes
 locais) e HTTP protegido opcional (`servidor_http.py`, com token por
 usuário, token compartilhado e/ou caminho secreto). Nada aqui inventa
@@ -32,8 +32,9 @@ Consulta as escolas e o IDEB da cidade nos dados abertos do INEP (Censo
 Escolar e IDEB por escola, rede e município).
 
 Ferramentas: escolas_da_cidade, ficha_da_escola, ideb_da_cidade,
-evolucao_ideb_cidade, infraestrutura_escolar, raio_x_educacao_cidade,
-comparar_educacao_cidades e cobertura_e_metodologia, sobre a base local
+evolucao_ideb_cidade, rendimento_escolar_cidade, infraestrutura_escolar,
+raio_x_educacao_cidade, comparar_educacao_cidades e
+cobertura_e_metodologia, sobre a base local
 gerada por escola-da-minha-cidade-atualizar. Se uma consulta responder
 que a base ainda não foi gerada, repasse a instrução da resposta e não
 invente escola, IDEB nem número nenhum. Cidade pode ser nome+UF ou
@@ -43,7 +44,11 @@ Limitações que valem desde já:
 - ENEM por escola/cidade não existe como divulgação oficial desde 2015 e
   está fora do MVP; média calculada por terceiros a partir de microdados
   de participante não é divulgação oficial.
-- Dado anual (Censo) e bienal (IDEB); toda resposta declara o ano.
+- Dado anual (Censo e taxas de rendimento) e bienal (IDEB); toda
+  resposta declara o ano. Aprovação, reprovação e abandono têm
+  denominador de matrículas com situação informada; taxa faltante sai
+  sem o campo e com o motivo, nunca como zero, e não ordene redes nem
+  cidades por qualidade a partir das taxas.
 - IDEB reflete contexto socioeconômico e participação, não só a escola:
   nunca ordene escolas por "qualidade" nem monte lista de "melhores".
   Escola sem IDEB divulgado é dita assim, nunca como zero. Na
@@ -356,6 +361,32 @@ def evolucao_ideb_cidade(
     """Evolução do IDEB da cidade entre ciclos, com bloco `fonte`."""
     return consultas.evolucao_ideb_cidade(
         cidade, uf, codigo_ibge, etapa, rede, ano_inicial, ano_final
+    )
+
+
+@mcp.tool(
+    title="Rendimento escolar da cidade",
+    description=(
+        "Aprovação, reprovação e abandono (%) do município por rede e "
+        "etapa (anos iniciais, anos finais, ensino médio), com ano e "
+        "denominador declarados e taxa de não resposta quando a fonte a "
+        "traz. Taxa faltante sai sem o campo, nunca zero; sem ranking. "
+        "Aceita formato='markdown' ou 'csv'."
+    ),
+    annotations=LEITURA,
+)
+@_com_formato("rendimento_escolar_cidade")
+def rendimento_escolar_cidade(
+    cidade: str = "",
+    uf: str = "",
+    codigo_ibge: str = "",
+    etapa: str = "",
+    rede: str = "",
+    ano: int = 0,
+) -> dict[str, Any]:
+    """Taxas de rendimento da cidade por rede e etapa, com bloco `fonte`."""
+    return consultas.rendimento_escolar_cidade(
+        cidade, uf, codigo_ibge, etapa, rede, ano
     )
 
 

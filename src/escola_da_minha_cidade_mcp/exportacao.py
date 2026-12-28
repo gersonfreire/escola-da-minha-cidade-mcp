@@ -35,6 +35,7 @@ TITULOS = {
     "raio_x_educacao_cidade": "Escola da Minha Cidade — raio-x da educação da cidade",
     "comparar_educacao_cidades": "Escola da Minha Cidade — comparar a educação entre cidades",
     "evolucao_ideb_cidade": "Escola da Minha Cidade — evolução do IDEB entre ciclos",
+    "rendimento_escolar_cidade": "Escola da Minha Cidade — rendimento escolar da cidade",
 }
 
 # Campos que não viram seção genérica: a fonte vai no topo do conteúdo, o
@@ -131,6 +132,8 @@ def _linhas_fonte(fonte: dict[str, Any] | None) -> list[str]:
         linhas.append(f"Ano do Censo Escolar: {fonte['ano_censo']}")
     if fonte.get("ano_ideb") is not None:
         linhas.append(f"Ano do IDEB: {fonte['ano_ideb']}")
+    if fonte.get("ano_rendimento") is not None:
+        linhas.append(f"Ano das taxas de rendimento: {fonte['ano_rendimento']}")
     if fonte.get("amostra") is not None:
         linhas.append(f"Amostra: {fonte['amostra']} registro(s)")
     if fonte.get("metodo"):

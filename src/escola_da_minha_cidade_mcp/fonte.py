@@ -12,10 +12,16 @@ from typing import Any
 
 from .config import URL_FONTE_OFICIAL
 
-FONTE_OFICIAL = "INEP — Censo Escolar e IDEB (dados abertos)"
+FONTE_OFICIAL = "INEP — Censo Escolar, IDEB e Taxas de Rendimento Escolar (dados abertos)"
 
 LIMITACOES = [
-    "Dado anual (Censo Escolar) e bienal (IDEB); toda resposta declara o ano.",
+    "Dado anual (Censo Escolar e Taxas de Rendimento) e bienal (IDEB); "
+    "toda resposta declara o ano.",
+    "Taxas de rendimento (aprovação, reprovação e abandono) têm como "
+    "denominador as matrículas com situação informada (aprovado + "
+    "reprovado + abandono); matrícula sem situação informada fica fora "
+    "do denominador e aparece, quando a fonte a traz, na taxa de não "
+    "resposta. EJA e classe especial ficam fora do cálculo da fonte.",
     "IDEB reflete contexto socioeconômico e participação, não só a escola; "
     "este servidor não ordena escolas por qualidade.",
     "Sem ENEM por escola/cidade: o INEP não divulga esse agregado desde 2015.",
@@ -34,6 +40,7 @@ def montar_fonte(
     *,
     ano_censo: int | None = None,
     ano_ideb: int | None = None,
+    ano_rendimento: int | None = None,
     amostra: int | None = None,
     metodo: str | None = None,
 ) -> dict[str, Any]:
@@ -47,6 +54,8 @@ def montar_fonte(
         fonte["ano_censo"] = ano_censo
     if ano_ideb is not None:
         fonte["ano_ideb"] = ano_ideb
+    if ano_rendimento is not None:
+        fonte["ano_rendimento"] = ano_rendimento
     if amostra is not None:
         fonte["amostra"] = amostra
     if metodo:

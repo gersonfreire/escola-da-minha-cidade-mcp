@@ -6,6 +6,35 @@ versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Não lançado]
 
+### Adicionado
+
+- Ferramenta `rendimento_escolar_cidade`: taxas oficiais de aprovação,
+  reprovação e abandono do INEP em percentual, por município, rede
+  (total, pública, federal, estadual, municipal e privada) e etapa
+  (anos iniciais, anos finais e ensino médio), com ano e denominador
+  declarados — o denominador é a matrícula com situação informada
+  (aprovado + reprovado + abandono = 100%), com a taxa de não resposta
+  ao lado quando a planilha a traz. Taxa faltante na fonte (`--`) sai
+  sem o campo da taxa e com o motivo, nunca como zero; sem ranking
+  entre redes ou cidades. Seção correspondente no
+  `raio_x_educacao_cidade`, com falha parcial declarada quando a base
+  ainda não tem as taxas, sem derrubar as outras seções.
+- Ingestão das taxas no `escola-da-minha-cidade-atualizar`, a partir da
+  planilha oficial por município (`--rendimento-arquivo`, com
+  `--ano-rendimento` e `--sem-rendimento`): detecção defensiva de abas
+  e colunas do cabeçalho agrupado, divergência abortando a carga,
+  descartes contados por motivo, só localização total, publicação
+  atômica preservando anos acumulados e base antiga sem a tabela nova
+  respondendo com a instrução de como carregar. `cobertura_e_metodologia`
+  passa a declarar anos e registros das taxas, o denominador, as
+  exclusões da fonte (EJA e classe especial) e a taxa de não resposta
+  como limite de leitura. Limite honesto registrado em
+  [docs/validacao-taxas-rendimento.md](docs/validacao-taxas-rendimento.md):
+  o download automático das taxas ainda não foi conferido contra o
+  arquivo real, então a carga é pela planilha baixada da página do
+  INEP; a fonte atual do pipeline (Censo + IDEB) não traz as taxas
+  separadas, só o indicador de rendimento agregado do IDEB.
+
 ## [0.6.1] - 2026-12-27
 
 ### Adicionado

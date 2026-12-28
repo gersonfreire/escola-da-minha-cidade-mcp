@@ -3,7 +3,10 @@
 Censo: ZIP com tabelas CSV agregadas por escola (latin-1, `;`), como a
 edição de 2025. IDEB: ZIP com planilha .xlsx de formato largo, título
 nas primeiras linhas, cabeçalho técnico na linha 10, `-` como faltante
-e rodapé depois dos dados — como medido no spike.
+e rodapé depois dos dados — como medido no spike. Rendimento: planilha
+.xlsx com uma aba por taxa, cabeçalho agrupado mesclado, localização e
+dependência administrativa e `--` como faltante, no layout da planilha
+oficial por município.
 """
 
 from __future__ import annotations
@@ -241,12 +244,185 @@ def gerar_ideb_dir(diretorio: Path, *, ano: int = 2025) -> Path:
     return diretorio
 
 
+def _xlsx_abas(abas: list[tuple[str, list[list], list[str]]]) -> bytes:
+    """Planilha .xlsx com várias abas e células mescladas (fixture)."""
+    textos: list[str] = []
+    indice_texto: dict[str, int] = {}
+
+    def referencia(coluna: int, linha: int) -> str:
+        letras = ""
+        numero = coluna + 1
+        while numero:
+            numero, resto = divmod(numero - 1, 26)
+            letras = chr(ord("A") + resto) + letras
+        return f"{letras}{linha}"
+
+    partes: dict[str, str] = {}
+    folhas = []
+    relacoes = []
+    for numero_aba, (nome, linhas, mesclagens) in enumerate(abas, start=1):
+        linhas_xml = []
+        for numero_linha, linha in enumerate(linhas, start=1):
+            celulas = []
+            for coluna, valor in enumerate(linha):
+                if valor is None:
+                    continue
+                ref = referencia(coluna, numero_linha)
+                if isinstance(valor, str):
+                    if valor not in indice_texto:
+                        indice_texto[valor] = len(textos)
+                        textos.append(valor)
+                    celulas.append(
+                        f'<c r="{ref}" t="s"><v>{indice_texto[valor]}</v></c>'
+                    )
+                else:
+                    celulas.append(f'<c r="{ref}"><v>{valor}</v></c>')
+            linhas_xml.append(
+                f'<row r="{numero_linha}">{"".join(celulas)}</row>'
+            )
+        mescladas = ""
+        if mesclagens:
+            itens = "".join(
+                f'<mergeCell ref="{ref}"/>' for ref in mesclagens
+            )
+            mescladas = f'<mergeCells count="{len(mesclagens)}">{itens}</mergeCells>'
+        partes[f"xl/worksheets/sheet{numero_aba}.xml"] = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+            f"<sheetData>{''.join(linhas_xml)}</sheetData>{mescladas}</worksheet>"
+        )
+        folhas.append(
+            f'<sheet name="{escape(nome)}" sheetId="{numero_aba}" '
+            f'r:id="rId{numero_aba}"/>'
+        )
+        relacoes.append(
+            f'<Relationship Id="rId{numero_aba}" '
+            'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" '
+            f'Target="worksheets/sheet{numero_aba}.xml"/>'
+        )
+    compartilhados = "".join(
+        f"<si><t>{escape(texto)}</t></si>" for texto in textos
+    )
+    partes["xl/workbook.xml"] = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+        'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+        f"<sheets>{''.join(folhas)}</sheets></workbook>"
+    )
+    partes["xl/_rels/workbook.xml.rels"] = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        f"{''.join(relacoes)}</Relationships>"
+    )
+    partes["xl/sharedStrings.xml"] = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+        f"{compartilhados}</sst>"
+    )
+    import io
+
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as zf:
+        for nome, conteudo in partes.items():
+            zf.writestr(nome, conteudo)
+    return buffer.getvalue()
+
+
+# Vitória/ES e Serra/ES, localização Total e Urbana (a Urbana é
+# descartada na ingestão), redes total/municipal/estadual/pública.
+# Valores: (anos_iniciais, anos_finais, ensino_medio_total).
+_RENDIMENTO = {
+    "Taxa de Aprovação": {
+        ("3205309", "Vitória", "Total", "Total"): (97.0, 93.0, 88.0),
+        ("3205309", "Vitória", "Urbana", "Total"): (97.0, 93.0, 88.0),
+        ("3205309", "Vitória", "Total", "Municipal"): (98.0, "--", "--"),
+        ("3205309", "Vitória", "Total", "Estadual"): ("--", 92.0, 87.0),
+        ("3205309", "Vitória", "Total", "Pública"): (97.5, 92.5, 87.5),
+        ("3205002", "Serra", "Total", "Municipal"): (96.0, 90.0, "--"),
+    },
+    "Taxa de Reprovação": {
+        ("3205309", "Vitória", "Total", "Total"): (2.0, 5.0, 8.0),
+        ("3205309", "Vitória", "Urbana", "Total"): (2.0, 5.0, 8.0),
+        ("3205309", "Vitória", "Total", "Municipal"): (1.5, "--", "--"),
+        ("3205309", "Vitória", "Total", "Estadual"): ("--", 6.0, 9.0),
+        ("3205309", "Vitória", "Total", "Pública"): (1.8, 5.5, 8.5),
+        ("3205002", "Serra", "Total", "Municipal"): (3.0, 7.0, "--"),
+    },
+    "Taxa de Abandono": {
+        ("3205309", "Vitória", "Total", "Total"): (1.0, 2.0, 4.0),
+        ("3205309", "Vitória", "Urbana", "Total"): (1.0, 2.0, 4.0),
+        ("3205309", "Vitória", "Total", "Municipal"): (0.5, "--", "--"),
+        ("3205309", "Vitória", "Total", "Estadual"): ("--", 2.0, 4.0),
+        ("3205309", "Vitória", "Total", "Pública"): (0.7, 2.0, 4.0),
+        ("3205002", "Serra", "Total", "Municipal"): (1.0, 3.0, "--"),
+    },
+    "Taxa de Não Resposta": {
+        ("3205309", "Vitória", "Total", "Total"): (0.4, 0.6, 1.2),
+        ("3205309", "Vitória", "Urbana", "Total"): (0.4, 0.6, 1.2),
+        ("3205309", "Vitória", "Total", "Municipal"): (0.2, "--", "--"),
+        ("3205309", "Vitória", "Total", "Estadual"): ("--", 0.8, 1.5),
+        ("3205309", "Vitória", "Total", "Pública"): (0.3, 0.7, 1.3),
+        ("3205002", "Serra", "Total", "Municipal"): (0.5, 0.9, "--"),
+    },
+}
+
+
+def gerar_rendimento_xlsx(
+    destino: Path, *, ano: int = 2024, omitir_abas: set[str] | None = None
+) -> Path:
+    omitir = omitir_abas or set()
+    abas = []
+    for nome_aba, valores in _RENDIMENTO.items():
+        if nome_aba in omitir:
+            continue
+        titulo = [
+            [f"Taxas de Rendimento Escolar por município - {ano}"],
+            [
+                "Taxas de Rendimento Escolar (Aprovação, Reprovação e "
+                "Abandono), segundo a Localização e a Dependência "
+                "Administrativa, nos Níveis de Ensino Fundamental e "
+                f"Médio por série, segundo os municípios - {ano}"
+            ],
+            [nome_aba],
+            [],
+        ]
+        # Cabeçalho agrupado: grupo na linha 5 (mesclado), etapa na 6,
+        # identificação também na 6.
+        grupo = [None] * 7 + ["Ensino Fundamental de 8 e 9 anos"] + [None] * 3 + [
+            "Ensino Médio"
+        ] + [None] * 2
+        cabecalho = [
+            "Ano", "Região", "UF", "Código do Município",
+            "Nome do Município", "Localização", "Dependência Administrativa",
+            "Total", "Anos Iniciais", "Anos Finais", "1º Ano",
+            "Total", "1ª série", "Não Seriado",
+        ]
+        linhas = [*titulo, grupo, cabecalho]
+        for (ibge, municipio, localizacao, rede), taxas in valores.items():
+            iniciais, finais, medio = taxas
+            linhas.append(
+                [
+                    ano, "Sudeste", "ES", int(ibge), municipio,
+                    localizacao, rede,
+                    "--", iniciais, finais, "--", medio, "--", "--",
+                ]
+            )
+        linhas.append(["Fonte - INEP"])
+        abas.append((nome_aba, linhas, ["H5:K5", "L5:N5"]))
+    destino.write_bytes(_xlsx_abas(abas))
+    return destino
+
+
 def gerar_base(diretorio: Path) -> Path:
     """Base local completa a partir das fixtures, pelo pipeline real."""
     censo = gerar_censo_zip(diretorio / "microdados_censo_escolar_2025_.zip")
     ideb = gerar_ideb_dir(diretorio / "ideb")
+    rendimento = gerar_rendimento_xlsx(
+        diretorio / "taxas_rendimento_municipios_2024.xlsx"
+    )
     destino = diretorio / "dados" / "escolas.db"
     executar_ingestao(
-        destino, ano_censo=2025, ano_ideb=2025, censo_zip=censo, ideb_dir=ideb
+        destino, ano_censo=2025, ano_ideb=2025, censo_zip=censo,
+        ideb_dir=ideb, rendimento_arquivo=rendimento,
     )
     return destino

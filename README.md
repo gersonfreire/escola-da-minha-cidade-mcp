@@ -51,6 +51,8 @@ imediata de ajudar.
    escolas, matrículas, docentes, IDEB e infraestrutura?
 6. Como a educação da minha cidade se compara à de outra, no mesmo ano
    e recorte, com o porte declarado e sem ranking?
+7. Quantos alunos aprovam, reprovam e abandonam a escola na minha
+   cidade, por rede e etapa?
 
 Ferramentas: `escolas_da_cidade`, `ficha_da_escola`,
 `ideb_da_cidade`, `infraestrutura_escolar`, `raio_x_educacao_cidade`
@@ -63,7 +65,12 @@ diferença contra a primeira cidade só quando os dois lados têm o
 valor — faltante recusa a diferença, com o motivo),
 `evolucao_ideb_cidade` (série por etapa e rede entre ciclos, variação
 em pontos com a cobertura de escolas com IDEB divulgado ao lado;
-ciclo sem divulgação recusa a variação, nunca vira zero) e
+ciclo sem divulgação recusa a variação, nunca vira zero),
+`rendimento_escolar_cidade` (aprovação, reprovação e abandono em
+percentual por rede e etapa, com ano e denominador declarados — o
+denominador é a matrícula com situação informada —, taxa de não
+resposta quando a fonte a traz e taxa faltante sem o campo, nunca
+zero; a seção correspondente também entra no raio-x) e
 `cobertura_e_metodologia`,
 com 3 roteiros prontos ("Escolas da minha cidade", "Como está a educação
 da minha cidade" e "Comparar a educação entre cidades") e o pacote
@@ -88,7 +95,18 @@ por motivo e publica a base SQLite em `dados/escolas.db` de forma
 atômica, preservando os anos já acumulados. Os ZIPs ficam em
 `dados/cache-inep/` para a próxima rodada. Opções: `--ano-censo`,
 `--ano-ideb`, `--destino`, `--censo-zip`/`--ideb-dir` para arquivos já
-baixados, `--sem-censo`/`--sem-ideb` e `--recriar`. Sem a base gerada,
+baixados, `--sem-censo`/`--sem-ideb`/`--sem-rendimento` e `--recriar`.
+As taxas de rendimento entram pela planilha oficial por município,
+baixada da [página do INEP](https://www.gov.br/inep/pt-br/acesso-a-informacao/dados-abertos/indicadores-educacionais/taxas-de-rendimento-escolar)
+e carregada com
+`escola-da-minha-cidade-atualizar --rendimento-arquivo <planilha.xlsx>`
+(`--ano-rendimento` quando o ano não estiver na planilha nem no nome
+do arquivo): a detecção de colunas é defensiva e divergência aborta a
+carga, anos acumulados são preservados e rodada sem arquivo mantém as
+taxas já carregadas. Limite honesto: o download automático das taxas
+ainda não foi conferido contra o arquivo real
+([docs/validacao-taxas-rendimento.md](docs/validacao-taxas-rendimento.md)).
+Sem a base gerada,
 as ferramentas explicam como gerar em vez de inventar número. Para
 apontar outra base: `ESCOLA_DA_MINHA_CIDADE_BASE=/caminho/escolas.db`.
 
@@ -211,7 +229,7 @@ MCP_TRANSPORT=http escola-da-minha-cidade-mcp
 
 Por padrão ele escuta só em `127.0.0.1:8000`, com o endpoint MCP em
 `/mcp` e a rota aberta `GET /health` (status, versão e se a base está no
-lugar — nunca caminho nem credencial). As oito ferramentas respondem
+lugar — nunca caminho nem credencial). As nove ferramentas respondem
 igual ao stdio, sobre a base local de quem opera, e são só de leitura:
 quem chama não escreve nada.
 
@@ -281,8 +299,15 @@ Variáveis do modo HTTP: `MCP_TRANSPORT` (`stdio`, padrão, ou `http`),
   microdados de participante não é divulgação oficial — e microdados de
   aluno nunca entram neste projeto. Se um dia houver divulgação oficial
   agregada, a ferramenta volta como item de roadmap com validação própria.
-- **Dado anual/bienal.** Censo Escolar é anual; IDEB é bienal. Toda
-  resposta declara o ano do dado; nada de fingir tempo real.
+- **Dado anual/bienal.** Censo Escolar e taxas de rendimento são
+  anuais; IDEB é bienal. Toda resposta declara o ano do dado; nada de
+  fingir tempo real.
+- **Denominador das taxas de rendimento.** Aprovação, reprovação e
+  abandono somam 100% das matrículas com situação informada
+  (aprovado + reprovado + abandono); matrícula sem situação informada
+  fica fora do denominador e aparece na taxa de não resposta, quando
+  a planilha a traz. EJA e classe especial ficam fora do cálculo da
+  fonte, e taxa faltante (`--`) nunca vira zero.
 - **Sem ranking injusto.** IDEB reflete contexto socioeconômico,
   seletividade e participação, não só a escola. O produto não ordena
   escolas por "qualidade" nem produz lista de "melhores escolas"; cada
@@ -300,8 +325,9 @@ Variáveis do modo HTTP: `MCP_TRANSPORT` (`stdio`, padrão, ou `http`),
 ## Fonte
 
 Arquivos oficiais anuais do INEP, gratuitos e sem chave: microdados do
-Censo Escolar (tabelas agregadas por escola) e resultados do IDEB por
-escola e município. Não há API de consulta por escola: como no projeto
+Censo Escolar (tabelas agregadas por escola), resultados do IDEB por
+escola e município e a planilha das Taxas de Rendimento Escolar por
+município. Não há API de consulta por escola: como no projeto
 irmão Preço na Bomba, o desenho é pipeline de ingestão + base local
 SQLite, com validação de schema a cada carga — divergência aborta a carga
 inteira, nunca carrega pela metade. Medições do spike: Censo 2025 com

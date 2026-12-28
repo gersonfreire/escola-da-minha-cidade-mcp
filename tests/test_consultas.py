@@ -176,6 +176,7 @@ def test_cobertura_com_e_sem_base(base, tmp_path):
         "escolas_da_cidade", "ficha_da_escola", "ideb_da_cidade",
         "infraestrutura_escolar", "raio_x_educacao_cidade",
         "comparar_educacao_cidades", "evolucao_ideb_cidade",
+        "rendimento_escolar_cidade",
         "cobertura_e_metodologia",
     ]
     sem_base = consultas.cobertura_e_metodologia(

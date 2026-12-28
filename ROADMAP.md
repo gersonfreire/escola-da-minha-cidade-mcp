@@ -8,7 +8,6 @@ projetos irmãos. A fila é renumerada conforme os itens concluem.
 | Prioridade | Item | Tipo | Valor | Complexidade |
 |---|---|---|---|---|
 | 1 | Recursos gratuitos e pagos com OAuth (modo local gratuito e completo) | Sustentação | 3 | 5 |
-| 2 | Taxas de rendimento escolar do INEP (aprovação, reprovação e abandono) por cidade, rede e etapa — ferramenta `rendimento_escolar_cidade` e seção no raio-x ([#2](https://github.com/gersonfreire/escola-da-minha-cidade-mcp/issues/2)) | Nova ferramenta / nova fonte | 5 | 3 |
 
 ## Fora do MVP, com motivo
 
@@ -21,6 +20,21 @@ projetos irmãos. A fila é renumerada conforme os itens concluem.
   2025 não traz endereço, bairro nem CEP.
 
 ## Já feito
+
+- Taxas de rendimento escolar do INEP (#2): ferramenta
+  `rendimento_escolar_cidade` (aprovação, reprovação e abandono em
+  percentual por rede e etapa, ano e denominador declarados, taxa de
+  não resposta quando a fonte a traz, faltante sem o campo e nunca
+  zero, sem ranking) e seção no `raio_x_educacao_cidade` com falha
+  parcial declarada. Ingestão da planilha oficial por município com
+  detecção defensiva de abas/colunas, divergência abortando a carga e
+  anos acumulados preservados; `cobertura_e_metodologia` atualizada.
+  Spike e limite honesto em
+  [docs/validacao-taxas-rendimento.md](docs/validacao-taxas-rendimento.md):
+  a fonte atual (Censo + IDEB) não traz as taxas separadas e o
+  download automático ainda não foi conferido contra o arquivo real,
+  então a carga é pela planilha baixada da página do INEP
+  (`--rendimento-arquivo`).
 
 - Spike de validação da fonte INEP (arquivos reais do Censo Escolar 2025
   e do IDEB 2025), com o corte do ENEM registrado:
