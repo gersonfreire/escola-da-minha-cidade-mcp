@@ -362,6 +362,7 @@ school since 2017). Details in
 
 ## Where this project is listed
 
+- **Project page:** https://gersonfreire.github.io/ — showcase of the four open-data MCP servers
 - **Official MCP server registry:** `io.github.gersonfreire/escola-da-minha-cidade-mcp` (current published version)
 - **Glama:** grade A in the directory's evaluation — https://glama.ai/mcp/servers/gersonfreire/escola-da-minha-cidade-mcp
 - **LightNow:** https://lightnow.ai/servers/io.github.gersonfreire/escola-da-minha-cidade-mcp
