@@ -369,6 +369,7 @@ Detalhes em [docs/validacao-fonte-inep.md](docs/validacao-fonte-inep.md).
 
 ## Onde o projeto aparece
 
+- **Página dos projetos:** https://gersonfreire.github.io/ — vitrine dos quatro servidores MCP de dados abertos
 - **Registro oficial de servidores MCP:** `io.github.gersonfreire/escola-da-minha-cidade-mcp` (versão atual publicada)
 - **Glama:** nota A na avaliação do diretório — https://glama.ai/mcp/servers/gersonfreire/escola-da-minha-cidade-mcp
 - **LightNow:** https://lightnow.ai/servers/io.github.gersonfreire/escola-da-minha-cidade-mcp
