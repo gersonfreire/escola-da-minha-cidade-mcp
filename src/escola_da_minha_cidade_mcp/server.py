@@ -1,10 +1,11 @@
 """Servidor MCP das escolas e do IDEB da cidade (dados abertos do INEP).
 
-Nove ferramentas sobre a base local gerada pelo pipeline de
+Onze ferramentas sobre a base local gerada pelo pipeline de
 ingestão (`escola-da-minha-cidade-atualizar`): escolas da cidade, ficha
 da escola, IDEB da cidade, evolução do IDEB entre ciclos, rendimento
 escolar da cidade, infraestrutura escolar, raio-x da educação da cidade, comparar a
-educação entre cidades e cobertura/metodologia. Transportes: stdio (padrão, clientes
+educação entre cidades, pressão por vagas da cidade, caminho do aluno
+na cidade e cobertura/metodologia. Transportes: stdio (padrão, clientes
 locais) e HTTP protegido opcional (`servidor_http.py`, com token por
 usuário, token compartilhado, caminho secreto e/ou OAuth 2.1 como
 resource server de um emissor externo, sem contas nem cobrança). Nada aqui inventa
@@ -34,7 +35,8 @@ Escolar e IDEB por escola, rede e município).
 
 Ferramentas: escolas_da_cidade, ficha_da_escola, ideb_da_cidade,
 evolucao_ideb_cidade, rendimento_escolar_cidade, infraestrutura_escolar,
-raio_x_educacao_cidade, comparar_educacao_cidades e
+raio_x_educacao_cidade, comparar_educacao_cidades,
+pressao_por_vagas_cidade, caminho_do_aluno_cidade e
 cobertura_e_metodologia, sobre a base local
 gerada por escola-da-minha-cidade-atualizar. Se uma consulta responder
 que a base ainda não foi gerada, repasse a instrução da resposta e não
@@ -58,6 +60,14 @@ Limitações que valem desde já:
   evolução entre ciclos, idem para a variação recusada, e apresente a
   cobertura de escolas com IDEB divulgado ao lado da variação.
 - Sem endereço, bairro ou CEP na fonte: não prometa proximidade.
+- Pressão por vagas e caminho do aluno mostram capacidade e
+  continuidade da oferta, nunca vaga livre: matrícula por turma não
+  é vaga aberta, matrícula por etapa não é coorte acompanhada
+  (migração, repetência e distorção idade-série distorcem a razão),
+  turmas/docentes são totais da escola e não por etapa, e diferença
+  ou razão recusada (comparavel=false, motivo declarado) não deve
+  ser calculada por fora nem virar ranking de escolas, redes ou
+  cidades.
 - Respostas com município trazem "cruzamento_sugerido" com o código IBGE
   para os projetos irmãos (mcp-portal-transparencia, preco-na-bomba-mcp e
   siconfi-mcp). Nenhum servidor chama o outro.
@@ -389,6 +399,59 @@ def rendimento_escolar_cidade(
     """Taxas de rendimento da cidade por rede e etapa, com bloco `fonte`."""
     return consultas.rendimento_escolar_cidade(
         cidade, uf, codigo_ibge, etapa, rede, ano
+    )
+
+
+@mcp.tool(
+    title="Pressão por vagas na cidade",
+    description=(
+        "Onde a rede escolar da cidade está mais pressionada, por rede "
+        "e etapa no mesmo ano do Censo: alunos por turma e por docente "
+        "(razão pareada), tamanho médio/mediano, percentual acima da "
+        "mediana da cidade, concentração e infraestrutura do grupo "
+        "mais pressionado, com denominador explícito. Não promete vaga "
+        "livre nem ordena por qualidade. Aceita formato='markdown' ou 'csv'."
+    ),
+    annotations=LEITURA,
+)
+@_com_formato("pressao_por_vagas_cidade")
+def pressao_por_vagas_cidade(
+    cidade: str = "",
+    uf: str = "",
+    codigo_ibge: str = "",
+    rede: str = "",
+    etapa: str = "",
+    ano_censo: int = 0,
+) -> dict[str, Any]:
+    """Pressão por vagas da cidade por rede e etapa, com bloco `fonte`."""
+    return consultas.pressao_por_vagas_cidade(
+        cidade, uf, codigo_ibge, rede, etapa, ano_censo
+    )
+
+
+@mcp.tool(
+    title="Caminho do aluno na cidade",
+    description=(
+        "Onde a trajetória escolar aperta na cidade: funil de "
+        "matrículas por etapa e rede, escolas que oferecem cada etapa, "
+        "razão entre etapas bruta e ajustada pela duração, continuidade "
+        "na mesma escola/rede, IDEB e rendimento com cobertura e "
+        "comparação com cidades do mesmo porte, sem ranking. Não é "
+        "coorte nem promessa de vaga. Aceita formato='markdown' ou 'csv'."
+    ),
+    annotations=LEITURA,
+)
+@_com_formato("caminho_do_aluno_cidade")
+def caminho_do_aluno_cidade(
+    cidade: str = "",
+    uf: str = "",
+    codigo_ibge: str = "",
+    rede: str = "",
+    ano_censo: int = 0,
+) -> dict[str, Any]:
+    """Caminho do aluno na cidade por etapa e rede, com bloco `fonte`."""
+    return consultas.caminho_do_aluno_cidade(
+        cidade, uf, codigo_ibge, rede, ano_censo
     )
 
 

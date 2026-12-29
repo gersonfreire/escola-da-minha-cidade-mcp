@@ -6,6 +6,37 @@ versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Não lançado]
 
+### Adicionado
+
+- Ferramenta `pressao_por_vagas_cidade` (#5): onde a rede escolar da
+  cidade está mais pressionada, por rede e etapa no mesmo ano do
+  Censo — alunos por turma e por docente em razão pareada (só escolas
+  que declararam os dois lados, com as fora do cálculo contadas),
+  tamanho médio e mediano das escolas, percentual acima da mediana
+  da cidade, concentração das matrículas no décimo de escolas
+  maiores, infraestrutura básica do grupo no quartil superior de
+  alunos por turma e evolução entre anos do Censo acumulados na base, com
+  denominador explícito e sem-informação contada em todo percentual.
+  Diferença entre redes só no mesmo ano e recorte; sem denominador, a
+  diferença é recusada, sem campo de diferença e com o motivo. Sem
+  ranking de qualidade, sem escola nomeada e sem promessa de vaga:
+  matrícula por turma não é vaga livre, a fonte não informa fila de
+  espera nem endereço/bairro e turmas/docentes são totais da escola,
+  não por etapa.
+- Ferramenta `caminho_do_aluno_cidade` (#6): onde a trajetória
+  escolar aperta na cidade — funil de matrículas por etapa (creche,
+  pré-escola, anos iniciais, anos finais e ensino médio) e rede,
+  escolas que oferecem cada etapa, razão entre etapas consecutivas
+  bruta e ajustada pela duração regular, continuidade na mesma
+  escola e na mesma rede, ponto de maior aperto, IDEB e rendimento
+  com cobertura e denominador, e comparação com cidades do mesmo
+  porte na base local (matrículas totais declaradas entre metade e o
+  dobro, mesmo ano, mediana das razões da faixa e ordem neutra), sem
+  ranking. Matrícula por etapa não é coorte acompanhada nem vaga
+  livre: migração entre cidades e redes, repetência e distorção
+  idade-série distorcem a razão, e isso vai declarado; faltante
+  nunca vira zero.
+
 ## [0.8.0] - 2026-12-28
 
 ### Adicionado

@@ -61,6 +61,10 @@ imediata de ajudar.
    e recorte, com o porte declarado e sem ranking?
 7. Quantos alunos aprovam, reprovam e abandonam a escola na minha
    cidade, por rede e etapa?
+8. Onde a rede escolar da minha cidade está mais pressionada — alunos
+   por turma e por professor, por rede e etapa, sem prometer vaga?
+9. Onde a trajetória do aluno aperta na minha cidade ao trocar de
+   etapa ou de rede, e como isso se compara a cidades do mesmo porte?
 
 Ferramentas: `escolas_da_cidade`, `ficha_da_escola`,
 `ideb_da_cidade`, `infraestrutura_escolar`, `raio_x_educacao_cidade`
@@ -78,7 +82,20 @@ ciclo sem divulgação recusa a variação, nunca vira zero),
 percentual por rede e etapa, com ano e denominador declarados — o
 denominador é a matrícula com situação informada —, taxa de não
 resposta quando a fonte a traz e taxa faltante sem o campo, nunca
-zero; a seção correspondente também entra no raio-x) e
+zero; a seção correspondente também entra no raio-x),
+`pressao_por_vagas_cidade` (alunos por turma e por docente em razão
+pareada, tamanho médio/mediano das escolas, percentual acima da
+mediana da cidade, concentração das matrículas e infraestrutura do
+grupo mais pressionado, por rede e etapa no mesmo ano do Censo, com
+denominador explícito e diferença entre redes recusada sem
+denominador; matrícula por turma não é vaga livre e turmas/docentes
+são totais da escola, não por etapa) e `caminho_do_aluno_cidade`
+(funil de matrículas por etapa e rede, escolas que oferecem cada
+etapa, razão entre etapas bruta e ajustada pela duração regular,
+continuidade na mesma escola e na mesma rede, IDEB e rendimento com
+cobertura e comparação com cidades do mesmo porte na base local, sem
+ranking; matrícula por etapa não é coorte acompanhada nem vaga
+livre) — as duas na `main`, aguardando a próxima release — e
 `cobertura_e_metodologia`,
 com 3 roteiros prontos ("Escolas da minha cidade", "Como está a educação
 da minha cidade" e "Comparar a educação entre cidades") e o pacote
@@ -235,7 +252,7 @@ MCP_TRANSPORT=http escola-da-minha-cidade-mcp
 
 Por padrão ele escuta só em `127.0.0.1:8000`, com o endpoint MCP em
 `/mcp` e a rota aberta `GET /health` (status, versão e se a base está no
-lugar — nunca caminho nem credencial). As nove ferramentas respondem
+lugar — nunca caminho nem credencial). As onze ferramentas respondem
 igual ao stdio, sobre a base local de quem opera, e são só de leitura:
 quem chama não escreve nada.
 
@@ -268,7 +285,7 @@ protege de outro jeito, como uma rede privada):
   endpoint e a audiência exigida no token; `MCP_OAUTH_SCOPES` pode
   exigir escopos de todo token. Não há servidor de autorização, contas
   nem cobrança aqui: OAuth é só autenticação, quem entra chama as
-  mesmas nove ferramentas, e o modo local/stdio continua gratuito e
+  mesmas onze ferramentas, e o modo local/stdio continua gratuito e
   completo, sem OAuth nenhum. Exemplo:
 
   ```bash

@@ -59,6 +59,8 @@ def test_cobertura_declara_estado_e_limitacoes(monkeypatch, tmp_path):
         "comparar_educacao_cidades",
         "evolucao_ideb_cidade",
         "rendimento_escolar_cidade",
+        "pressao_por_vagas_cidade",
+        "caminho_do_aluno_cidade",
         "cobertura_e_metodologia",
     ]
     assert "enem_da_cidade" not in resposta["ferramentas_disponiveis"]
@@ -104,6 +106,8 @@ def test_ferramentas_registradas_e_teto_de_descricoes():
         "comparar_educacao_cidades",
         "evolucao_ideb_cidade",
         "rendimento_escolar_cidade",
+        "pressao_por_vagas_cidade",
+        "caminho_do_aluno_cidade",
         "cobertura_e_metodologia",
     ]
     total = sum(len(f.description or "") for f in ferramentas)

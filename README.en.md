@@ -63,6 +63,12 @@ help.
    and cut, with size declared and no ranking?
 7. How many students pass, fail and drop out in my city, by network and
    stage?
+8. Where is my city's school network under the most pressure —
+   students per class and per teacher, by network and stage, without
+   promising an open seat?
+9. Where does a student's path tighten in my city when moving between
+   stages or networks, and how does that compare with similar-sized
+   cities?
 
 Tools: `escolas_da_cidade`, `ficha_da_escola`, `ideb_da_cidade`,
 `infraestrutura_escolar`, `raio_x_educacao_cidade` (combined: schools
@@ -81,7 +87,21 @@ failure and dropout rates in percent by network and stage, with year
 and denominator declared — the denominator is enrollments with a
 reported final status —, the non-response rate when the source carries
 it, and a missing rate returned without its field, never as zero; the
-matching section also joins the x-ray) and `cobertura_e_metodologia`, plus 3
+matching section also joins the x-ray), `pressao_por_vagas_cidade`
+(students per class and per teacher as a paired ratio, mean/median
+school size, share above the city's median, enrollment concentration
+and basic infrastructure of the most pressured group, by network and
+stage in the same Census year, with explicit denominators and
+between-network differences refused without a denominator; students
+per class is not an open seat and classes/teachers are school totals,
+not per stage) and `caminho_do_aluno_cidade` (enrollment funnel by
+stage and network, schools offering each stage, raw and
+duration-adjusted ratios between stages, continuity within the same
+school and network, IDEB and performance rates with coverage, and a
+comparison with similar-sized cities in the local database, with no
+ranking; enrollment by stage is neither a tracked cohort nor an open
+seat) — both on `main`, awaiting the next release — and
+`cobertura_e_metodologia`, plus 3
 ready-made prompts and the siblings' generic package wired in:
 Markdown/CSV export (`formato`), a star request once per session, and
 `cruzamento_sugerido` on answers mentioning a municipality. Tool names
@@ -232,7 +252,7 @@ MCP_TRANSPORT=http escola-da-minha-cidade-mcp
 
 By default it listens only on `127.0.0.1:8000`, with the MCP endpoint at
 `/mcp` and an open `GET /health` route (status, version and whether the
-database is in place — never a path or a credential). All nine tools
+database is in place — never a path or a credential). All eleven tools
 answer exactly as over stdio, on the operator's local database, and they
 are read-only: callers write nothing.
 
@@ -264,7 +284,7 @@ another way, such as a private network):
   canonical public URL and the audience required in the token;
   `MCP_OAUTH_SCOPES` can require scopes on every token. There is no
   authorization server, no accounts and no charging here: OAuth is
-  authentication only, whoever gets in calls the same nine tools, and
+  authentication only, whoever gets in calls the same eleven tools, and
   local/stdio mode stays free and complete, with no OAuth at all.
 
 Token and secret path can be combined; then both are required. OAuth

@@ -26,6 +26,9 @@ LIMITACOES = [
     "este servidor não ordena escolas por qualidade.",
     "Sem ENEM por escola/cidade: o INEP não divulga esse agregado desde 2015.",
     "Sem endereço, bairro ou CEP na tabela de escola do Censo 2025.",
+    "Matrícula por turma não é vaga livre e matrícula por etapa não é "
+    "coorte acompanhada: a fonte não informa fila de espera nem vaga "
+    "aberta, e turmas/docentes são totais da escola, não por etapa.",
     "Só agregados por escola/município; nenhum dado de aluno é usado.",
 ]
 

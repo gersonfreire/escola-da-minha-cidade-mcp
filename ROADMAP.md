@@ -8,8 +8,9 @@ projetos irmãos. A fila é renumerada conforme os itens concluem.
 | Prioridade | Item | Tipo | Valor | Complexidade |
 |---|---|---|---|---|
 
-Fila vazia no momento: o item de OAuth (#4) foi concluído sem cobrança
-(ver "Já feito"); novos itens entram aqui priorizados por valor ×
+Fila vazia no momento: pressão por vagas (#5) e caminho do aluno
+(#6) foram concluídos na `main`, aguardando a próxima release (ver
+"Já feito"); novos itens entram aqui priorizados por valor ×
 complexidade.
 
 ## Fora do MVP, com motivo
@@ -24,6 +25,21 @@ complexidade.
 
 ## Já feito
 
+- Pressão por vagas (#5) e caminho do aluno (#6), na `main` aguardando
+  a próxima release: ferramentas `pressao_por_vagas_cidade` (alunos
+  por turma/docente em razão pareada, tamanho médio/mediano,
+  percentual acima da mediana da cidade, concentração, infraestrutura
+  do grupo mais pressionado e evolução entre anos acumulados, por
+  rede e etapa no mesmo ano do Censo, denominador explícito e
+  diferença entre redes recusada sem denominador) e
+  `caminho_do_aluno_cidade` (funil de matrículas por etapa e rede,
+  razão entre etapas bruta e ajustada pela duração, continuidade na
+  mesma escola/rede, IDEB e rendimento com cobertura e comparação com
+  cidades do mesmo porte na base local). Limites honestos: matrícula
+  por turma não é vaga livre, matrícula por etapa não é coorte
+  acompanhada, turmas/docentes são totais da escola e não por etapa,
+  sem fila de espera nem endereço/bairro na fonte e sem ranking de
+  qualidade.
 - OAuth 2.1 como resource server no modo HTTP (#4), sem cobrança:
   validação de access token JWT de um servidor de autorização externo
   (`MCP_OAUTH_ISSUER` + `MCP_OAUTH_RESOURCE`, JWKS descoberto ou
