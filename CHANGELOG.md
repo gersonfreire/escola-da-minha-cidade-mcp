@@ -6,6 +6,8 @@ versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Não lançado]
 
+## [0.9.0] - 2026-12-29
+
 ### Adicionado
 
 - Ferramenta `pressao_por_vagas_cidade` (#5): onde a rede escolar da
@@ -281,7 +283,8 @@ versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
   Dependabot semanal e OpenSSF Scorecard. Primeira publicação no
   GitHub, no PyPI e no registro oficial de servidores MCP.
 
-[Não lançado]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/compare/v0.8.0...HEAD
+[Não lançado]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/releases/tag/v0.9.0
 [0.8.0]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/releases/tag/v0.8.0
 [0.7.0]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/releases/tag/v0.7.0
 [0.6.1]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/releases/tag/v0.6.1

@@ -9,9 +9,8 @@ projetos irmãos. A fila é renumerada conforme os itens concluem.
 |---|---|---|---|---|
 
 Fila vazia no momento: pressão por vagas (#5) e caminho do aluno
-(#6) foram concluídos na `main`, aguardando a próxima release (ver
-"Já feito"); novos itens entram aqui priorizados por valor ×
-complexidade.
+(#6) foram publicados na 0.9.0 (ver "Já feito"); novos itens entram
+aqui priorizados por valor × complexidade.
 
 ## Fora do MVP, com motivo
 
@@ -25,8 +24,8 @@ complexidade.
 
 ## Já feito
 
-- Pressão por vagas (#5) e caminho do aluno (#6), na `main` aguardando
-  a próxima release: ferramentas `pressao_por_vagas_cidade` (alunos
+- Pressão por vagas (#5) e caminho do aluno (#6), publicados na
+  0.9.0: ferramentas `pressao_por_vagas_cidade` (alunos
   por turma/docente em razão pareada, tamanho médio/mediano,
   percentual acima da mediana da cidade, concentração, infraestrutura
   do grupo mais pressionado e evolução entre anos acumulados, por
@@ -169,3 +168,11 @@ complexidade.
   completo, com as nove ferramentas. Limite honesto: o OAuth ainda
   não foi testado contra um provedor de identidade real nem em
   cliente MCP com fluxo OAuth completo.
+- 0.9.0 (29/12/2026): publicação no GitHub, no PyPI e no registro
+  oficial de servidores MCP, com as ferramentas
+  `pressao_por_vagas_cidade` (#5) e `caminho_do_aluno_cidade` (#6)
+  — onze ferramentas no total, fila vazia. Limites honestos:
+  matrícula por turma não é vaga livre, matrícula por etapa não é
+  coorte acompanhada, turmas/docentes são totais da escola e não
+  por etapa, sem fila de espera nem endereço/bairro na fonte e sem
+  ranking de qualidade.

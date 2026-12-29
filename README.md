@@ -13,11 +13,16 @@ Servidor MCP (Model Context Protocol) sobre os dados abertos do INEP: Censo
 Escolar e IDEB por escola, rede e município. Projeto independente e não
 oficial, sem vínculo com o INEP.
 
-> **Versão 0.8.0 (28/12/2026)** — publicação no GitHub, no
+> **Versão 0.9.0 (29/12/2026)** — publicação no GitHub, no
 > PyPI (`escola-da-minha-cidade-mcp`) e no registro oficial de
-> servidores MCP, com OAuth 2.1 como *resource server* no modo HTTP
+> servidores MCP, com as ferramentas `pressao_por_vagas_cidade`
+> (onde a rede está mais pressionada, por rede e etapa, sem
+> promessa de vaga) e `caminho_do_aluno_cidade` (onde a trajetória
+> aperta ao trocar de etapa ou de rede, com comparação a cidades
+> do mesmo porte) — onze ferramentas no total —, o OAuth 2.1 como
+> *resource server* no modo HTTP
 > (sem cobrança: o modo local/stdio continua gratuito e completo,
-> com as nove ferramentas), o download automático das taxas de
+> com as onze ferramentas), o download automático das taxas de
 > rendimento ligado e conferido contra o arquivo real da edição de
 > 2025, a validação real do Censo Escolar e do IDEB registrada, a
 > ferramenta `rendimento_escolar_cidade` (aprovação, reprovação e
@@ -95,8 +100,7 @@ etapa, razão entre etapas bruta e ajustada pela duração regular,
 continuidade na mesma escola e na mesma rede, IDEB e rendimento com
 cobertura e comparação com cidades do mesmo porte na base local, sem
 ranking; matrícula por etapa não é coorte acompanhada nem vaga
-livre) — as duas na `main`, aguardando a próxima release — e
-`cobertura_e_metodologia`,
+livre) e `cobertura_e_metodologia`,
 com 3 roteiros prontos ("Escolas da minha cidade", "Como está a educação
 da minha cidade" e "Comparar a educação entre cidades") e o pacote
 genérico dos irmãos ligado: exportação Markdown/CSV (`formato`), pedido

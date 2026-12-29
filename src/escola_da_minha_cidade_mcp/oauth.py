@@ -23,7 +23,7 @@ Configuração (todas opcionais; OAuth só liga com emissor e recurso):
 - ``MCP_OAUTH_SCOPES``: escopos exigidos de todo token, separados por
   espaço ou vírgula (por exemplo ``escolas:ler``). Sem ela, nenhum
   escopo é exigido. Escopo aqui é autorização de acesso ao servidor,
-  não plano: quem entra chama as nove ferramentas, todas de leitura.
+  não plano: quem entra chama as onze ferramentas, todas de leitura.
 - ``MCP_OAUTH_ALGORITHMS``: algoritmos de assinatura aceitos, separados
   por vírgula. Padrão ``RS256,ES256``; só algoritmos assimétricos da
   lista permitida (``none`` e HMAC são sempre recusados).

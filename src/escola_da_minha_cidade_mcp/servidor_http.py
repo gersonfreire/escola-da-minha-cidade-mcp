@@ -18,7 +18,7 @@ projeto irmão mcp-portal-transparencia:
   como resource server, validando o access token JWT de um servidor de
   autorização externo e publicando os metadados do recurso protegido
   (RFC 9728). Ver `oauth.py`. Sem contas nem cobrança: quem entra por
-  OAuth chama as mesmas nove ferramentas de quem entra por token, e o
+  OAuth chama as mesmas onze ferramentas de quem entra por token, e o
   stdio local continua gratuito e completo, sem OAuth nenhum.
 
 Token e caminho secreto podem ser usados juntos; nesse caso, os dois são
