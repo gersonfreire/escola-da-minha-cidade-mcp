@@ -14,30 +14,35 @@ School Census (Censo Escolar) and IDEB results by school, school network
 and municipality. An independent, unofficial project, not affiliated with
 INEP.
 
-> **Version 0.11.0 (2026-12-29)** — release on GitHub, PyPI
+> **Version 0.12.0 (2026-12-30)** — release on GitHub, PyPI
 > (`escola-da-minha-cidade-mcp`) and the official MCP server registry,
-> with the `buscar_escola_por_nome` tool (#8): nationwide search
-> by school name, without needing to know the city, with
-> disambiguation by city/state/network and a simple record
-> (network, stages, declared enrollments, most recent published
-> IDEB per stage and municipality/network performance rates
-> labeled as an aggregate; missing data never becomes zero and
-> ordering is by name similarity, never by quality) — twelve
-> tools in total. The pre-aggregated light database (#7)
-> attached to the release so the first query answers without
-> downloading INEP gains the light name-search directory
-> `escolas_busca` (schools in activity in the most recent
-> Census; about 24.9 MB measured in the 2025 edition, versus
-> about 16.5 MB without the directory, SHA-256 checked against
-> the manifest; an older asset without the directory stays valid
-> for city queries and name search on it refuses with
-> instructions), alongside the `pressao_por_vagas_cidade` tool (where the network is
+> with the `comparar_escolas_da_familia` tool (#9): compare 2
+> to 5 schools by name, with city/state in each entry or the
+> INEP code to disambiguate (an ambiguous name returns the
+> candidates and no school is picked alone), a side-by-side
+> table in the order given, with no ranking and no enrollment
+> recommendation — IDEB per stage with year and municipality
+> coverage, municipality/network performance rates labeled as
+> an aggregate, declared infrastructure, pressure from school
+> totals and network context, every indicator with year,
+> coverage and missing data (missing never becomes zero;
+> differences only when comparable), practical questions for
+> visiting each school and a shareable text card — thirteen
+> tools in total and a fourth ready-made prompt. The
+> `escolas_busca` light directory of the pre-aggregated light
+> database (#7) is extended with teachers, classes and declared
+> infrastructure per school, so the comparison answers from the
+> light database with the same numbers as the full one (an older
+> asset stays valid and declares infrastructure and pressure
+> unavailable on that database, estimating nothing), alongside
+> the nationwide school name search `buscar_escola_por_nome`
+> (#8) and the `pressao_por_vagas_cidade` tool (where the network is
 > under the most pressure, by network and stage, without promising
 > an open seat) and the `caminho_do_aluno_cidade` tool (where the
 > student's path tightens when changing stage or network, compared
 > with similar-sized cities), OAuth 2.1 as
 > a *resource server* in HTTP mode (no charging:
-> the local/stdio mode stays free and complete, with all twelve
+> the local/stdio mode stays free and complete, with all thirteen
 > tools), automatic download of the performance rates wired up and
 > checked against the real 2025 edition file, the real School
 > Census and IDEB validation recorded, the

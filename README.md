@@ -13,22 +13,28 @@ Servidor MCP (Model Context Protocol) sobre os dados abertos do INEP: Censo
 Escolar e IDEB por escola, rede e município. Projeto independente e não
 oficial, sem vínculo com o INEP.
 
-> **Versão 0.11.0 (29/12/2026)** — publicação no GitHub, no
+> **Versão 0.12.0 (30/12/2026)** — publicação no GitHub, no
 > PyPI (`escola-da-minha-cidade-mcp`) e no registro oficial de
-> servidores MCP, com a ferramenta `buscar_escola_por_nome` (#8):
-> busca nacional pelo nome da escola, sem precisar saber a
-> cidade, com desambiguação por cidade/UF/rede e ficha simples
-> (rede, etapas, matrículas declaradas, IDEB mais recente
-> divulgado por etapa e rendimento do município/rede rotulado
-> como agregado; faltante nunca vira zero, ordem por semelhança
-> do nome, nunca por qualidade) — doze ferramentas no total. A
-> base leve pré-agregada (#7) anexada à release para a primeira
-> consulta sem baixar o INEP ganha o diretório leve de busca
-> `escolas_busca` (escolas em atividade do Censo mais recente;
-> ~24,9 MB medidos na edição de 2025, contra ~16,5 MB sem o
-> diretório, SHA-256 conferido contra o manifesto; asset antigo
-> sem o diretório continua válido para as consultas de cidade e
-> a busca nele recusa com instrução), ao lado das ferramentas
+> servidores MCP, com a ferramenta `comparar_escolas_da_familia`
+> (#9): comparar de 2 a 5 escolas pelo nome, com cidade/UF na
+> entrada ou código INEP para desambiguar (nome ambíguo devolve
+> as candidatas e nenhuma escola é escolhida sozinha), quadro
+> lado a lado na ordem informada, sem ranking nem recomendação
+> de matrícula — IDEB por etapa com ano e cobertura do
+> município, rendimento do município/rede rotulado como
+> agregado, infraestrutura declarada, pressão por totais da
+> escola e contexto da rede, cada indicador com ano, cobertura
+> e faltantes (faltante nunca vira zero; diferença só quando
+> comparável), perguntas práticas para visitar cada escola e
+> cartão textual compartilhável — treze ferramentas no total e
+> um quarto roteiro pronto. O diretório leve `escolas_busca` da
+> base leve pré-agregada (#7) é ampliado com docentes, turmas e
+> infraestrutura declarada por escola, para a comparação
+> responder na base leve com os mesmos números da completa
+> (asset anterior continua válido e declara infraestrutura e
+> pressão indisponíveis nessa base, sem estimar nada), ao lado
+> da busca nacional pelo nome da escola `buscar_escola_por_nome`
+> (#8) e das ferramentas
 > `pressao_por_vagas_cidade`
 > (onde a rede está mais pressionada, por rede e etapa, sem
 > promessa de vaga) e `caminho_do_aluno_cidade` (onde a trajetória
@@ -36,7 +42,7 @@ oficial, sem vínculo com o INEP.
 > do mesmo porte), o OAuth 2.1 como
 > *resource server* no modo HTTP
 > (sem cobrança: o modo local/stdio continua gratuito e completo,
-> com as doze ferramentas), o download automático das taxas de
+> com as treze ferramentas), o download automático das taxas de
 > rendimento ligado e conferido contra o arquivo real da edição de
 > 2025, a validação real do Censo Escolar e do IDEB registrada, a
 > ferramenta `rendimento_escolar_cidade` (aprovação, reprovação e

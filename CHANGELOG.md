@@ -6,6 +6,8 @@ versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Não lançado]
 
+## [0.12.0] - 2026-12-30
+
 ### Adicionado
 
 - Ferramenta `comparar_escolas_da_familia` (#9): comparar de 2 a 5
@@ -45,7 +47,11 @@ versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
   comparação responde com o restante do quadro e declara
   infraestrutura e pressão indisponíveis nessa base (parcialidade
   declarada), sem estimar nada do agregado; o asset ampliado vai
-  anexado à próxima release pelo processo da base leve.
+  anexado a esta release pelo processo da base leve (workflow
+  "Base leve da release" ou passo manual equivalente): como o
+  cliente baixa da release mais recente, os dois assets
+  (`escolas-leve.db.gz` e `escolas-leve.json`) precisam acompanhar
+  cada release nova.
 
 ## [0.11.0] - 2026-12-29
 
@@ -383,7 +389,8 @@ versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
   Dependabot semanal e OpenSSF Scorecard. Primeira publicação no
   GitHub, no PyPI e no registro oficial de servidores MCP.
 
-[Não lançado]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/compare/v0.11.0...HEAD
+[Não lançado]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/releases/tag/v0.12.0
 [0.11.0]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/releases/tag/v0.11.0
 [0.10.0]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/releases/tag/v0.10.0
 [0.9.0]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/releases/tag/v0.9.0

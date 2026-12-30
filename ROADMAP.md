@@ -11,12 +11,12 @@ projetos irmãos. A fila é renumerada conforme os itens concluem.
 Fila vazia.
 
 Pressão por vagas (#5) e caminho do aluno (#6) foram publicados na
-0.9.0, a base leve (#7) na 0.10.0 e a busca nacional por nome da
-escola (#8) na 0.11.0. A comparação de escolas para a família (#9)
-está implementada na main, ainda sem release, com o diretório leve
-ampliado (docentes, turmas e infraestrutura por escola) para
-acompanhar o asset da próxima versão, com `escolas-leve.db.gz` +
-`escolas-leve.json` anexados a cada release (ver "Já feito"). O
+0.9.0, a base leve (#7) na 0.10.0, a busca nacional por nome da
+escola (#8) na 0.11.0 e a comparação de escolas para a família
+(#9) na 0.12.0, com o diretório leve ampliado (docentes, turmas e
+infraestrutura por escola) acompanhando o asset dessa versão, com
+`escolas-leve.db.gz` + `escolas-leve.json` anexados a cada release
+(ver "Já feito"). O
 workflow "Base leve da release" (`.github/workflows/base-leve.yml`,
 desenhado em `docs/base-leve.md`) está no repositório e automatiza a
 geração e o anexo do asset a cada release nova — o cliente baixa da
@@ -36,7 +36,7 @@ versão, pelo workflow ou pelo passo manual equivalente.
 ## Já feito
 
 - Comparar escolas pelo nome com roteiro de visita para famílias
-  (#9), implementado na main e ainda sem release: ferramenta
+  (#9), publicado na 0.12.0: ferramenta
   `comparar_escolas_da_familia` (2 a 5 escolas pelo nome, com
   cidade/UF na entrada ou código INEP para desambiguar; nome ambíguo
   devolve candidatas e nenhuma escola é escolhida sozinha), quadro
@@ -51,8 +51,8 @@ versão, pelo workflow ou pelo passo manual equivalente.
   `escolas_busca` ampliado com docentes, turmas e infraestrutura por
   escola para a comparação responder na base leve; asset anterior
   declara infraestrutura e pressão indisponíveis nessa base, sem
-  estimar nada. Limite honesto: o asset ampliado só chega ao cliente
-  com a próxima release, e a issue fecha na publicação.
+  estimar nada. Limite honesto: o asset ampliado acompanha a
+  release da 0.12.0 pelo processo da base leve.
 
 - Busca nacional por nome da escola (#8), publicada na 0.11.0:
   ferramenta `buscar_escola_por_nome` (todos os termos do nome sem
@@ -241,3 +241,15 @@ versão, pelo workflow ou pelo passo manual equivalente.
   consultas de cidade e a busca nele recusa com instrução; faltante
   nunca vira zero e a ordem é por semelhança do nome, nunca por
   qualidade.
+- 0.12.0 (30/12/2026): publicação no GitHub, no PyPI e no registro
+  oficial de servidores MCP, com a ferramenta
+  `comparar_escolas_da_familia` (#9) — treze ferramentas no total,
+  fila vazia — e o diretório leve `escolas_busca` ampliado com
+  docentes, turmas e infraestrutura declarada por escola, com
+  `escolas-leve.db.gz` + `escolas-leve.json` acompanhando a release
+  pelo workflow "Base leve da release" ou pelo passo manual
+  equivalente. Limites honestos: nome ambíguo devolve candidatas e
+  nenhuma escola é escolhida sozinha; sem ranking nem recomendação
+  de matrícula; faltante nunca vira zero e a diferença só sai
+  quando comparável; asset anterior sem as colunas novas declara
+  infraestrutura e pressão indisponíveis nessa base.
