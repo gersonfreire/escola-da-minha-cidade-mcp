@@ -14,9 +14,12 @@ School Census (Censo Escolar) and IDEB results by school, school network
 and municipality. An independent, unofficial project, not affiliated with
 INEP.
 
-> **Version 0.9.0 (2026-12-29)** — release on GitHub, PyPI
+> **Version 0.10.0 (2026-12-29)** — release on GitHub, PyPI
 > (`escola-da-minha-cidade-mcp`) and the official MCP server registry,
-> with the `pressao_por_vagas_cidade` tool (where the network is
+> with the pre-aggregated light database (#7) attached to the
+> release so the first query answers without downloading INEP
+> (~16.5 MB, municipality/network/stage aggregates only, SHA-256
+> checked against the manifest), the `pressao_por_vagas_cidade` tool (where the network is
 > under the most pressure, by network and stage, without promising
 > an open seat) and the `caminho_do_aluno_cidade` tool (where the
 > student's path tightens when changing stage or network, compared

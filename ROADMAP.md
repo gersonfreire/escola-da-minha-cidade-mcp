@@ -8,19 +8,16 @@ projetos irmãos. A fila é renumerada conforme os itens concluem.
 | Prioridade | Item | Tipo | Valor | Complexidade |
 |---|---|---|---|---|
 
-| 1 | Base leve pré-agregada na primeira consulta (#7) — núcleo pronto, falta anexar o asset à próxima release | feat | 5 | 4 |
+| 1 | Workflow "Base leve da release" no repositório (#7) — asset anexado à 0.10.0, falta adicionar o workflow para automatizar nas próximas | feat | 5 | 4 |
 
 Pressão por vagas (#5) e caminho do aluno (#6) foram publicados na
-0.9.0 (ver "Já feito"). A base leve (#7) está implementada e testada
-(geração reproduzível do asset a partir da base completa, download
-único com manifesto e SHA-256 conferidos, cache, precedência da base
-completa, declaração em `fonte.base` e recusa declarada do que exige
-linha por escola; desenho em `docs/base-leve.md`): o que falta para a
-primeira consulta responder de verdade é o passo de release — anexar
-`escolas-leve.db.gz` + `escolas-leve.json` à próxima versão (workflow
-"Base leve da release" desenhado em `docs/base-leve.md`, ainda por
-adicionar ao repositório, ou o passo manual equivalente), repetindo a
-cada release nova, porque o cliente baixa da release mais recente.
+0.9.0 e a base leve (#7) na 0.10.0, com `escolas-leve.db.gz` +
+`escolas-leve.json` anexados à release (ver "Já feito"). O que segue
+pendente é adicionar ao repositório o workflow "Base leve da release"
+(desenhado em `docs/base-leve.md`) para automatizar a geração e o
+anexo do asset a cada release nova — o cliente baixa da release mais
+recente, então o anexo precisa se repetir a cada versão, pelo
+workflow ou pelo passo manual equivalente.
 
 ## Fora do MVP, com motivo
 
@@ -186,3 +183,12 @@ cada release nova, porque o cliente baixa da release mais recente.
   coorte acompanhada, turmas/docentes são totais da escola e não
   por etapa, sem fila de espera nem endereço/bairro na fonte e sem
   ranking de qualidade.
+- 0.10.0 (29/12/2026): publicação no GitHub, no PyPI e no registro
+  oficial de servidores MCP, com a base leve pré-agregada (#7)
+  anexada à release (`escolas-leve.db.gz`, ~16,5 MB, edição de
+  2025, mais o manifesto `escolas-leve.json` com SHA-256): primeira
+  consulta de cidade sem baixar o INEP, só agregados por
+  município/rede/etapa, base completa com precedência e declaração
+  em `fonte.base`. Limite honesto: o workflow de geração do asset
+  ainda não está no repositório; o anexo é repetido a cada release,
+  pelo workflow quando entrar ou pelo passo manual.

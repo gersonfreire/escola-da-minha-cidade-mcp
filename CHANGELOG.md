@@ -6,6 +6,8 @@ versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Não lançado]
 
+## [0.10.0] - 2026-12-29
+
 ### Adicionado
 
 - Base leve pré-agregada para a primeira consulta sem baixar o INEP
@@ -27,8 +29,9 @@ versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
   download; comando `escola-da-minha-cidade-base-leve`
   (`gerar`/`baixar`) gera o asset de forma reproduzível para anexar à
   release (workflow manual de release desenhado em
-  `docs/base-leve.md`). Desenho em `docs/base-leve.md`. O asset
-  passa a responder de verdade quando anexado à release publicada.
+  `docs/base-leve.md`). Desenho em `docs/base-leve.md`. Nesta
+  release, `escolas-leve.db.gz` e `escolas-leve.json` vão anexados
+  como assets, gerados da base completa real da edição de 2025.
 
 ## [0.9.0] - 2026-12-29
 
@@ -307,7 +310,8 @@ versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
   Dependabot semanal e OpenSSF Scorecard. Primeira publicação no
   GitHub, no PyPI e no registro oficial de servidores MCP.
 
-[Não lançado]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/compare/v0.9.0...HEAD
+[Não lançado]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/releases/tag/v0.10.0
 [0.9.0]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/releases/tag/v0.9.0
 [0.8.0]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/releases/tag/v0.8.0
 [0.7.0]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/releases/tag/v0.7.0
