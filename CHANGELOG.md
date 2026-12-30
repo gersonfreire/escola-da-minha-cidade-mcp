@@ -25,8 +25,9 @@ versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
   respondeu e a edição dos dados, e falha de download é erro claro com
   o caminho manual. `ESCOLA_DA_MINHA_CIDADE_BASE_LEVE=0` desliga o
   download; comando `escola-da-minha-cidade-base-leve`
-  (`gerar`/`baixar`) e workflow manual de release geram e anexam o
-  asset de forma reproduzível. Desenho em `docs/base-leve.md`. O asset
+  (`gerar`/`baixar`) gera o asset de forma reproduzível para anexar à
+  release (workflow manual de release desenhado em
+  `docs/base-leve.md`). Desenho em `docs/base-leve.md`. O asset
   passa a responder de verdade quando anexado à release publicada.
 
 ## [0.9.0] - 2026-12-29

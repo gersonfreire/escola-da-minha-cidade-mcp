@@ -16,10 +16,11 @@ Pressão por vagas (#5) e caminho do aluno (#6) foram publicados na
 único com manifesto e SHA-256 conferidos, cache, precedência da base
 completa, declaração em `fonte.base` e recusa declarada do que exige
 linha por escola; desenho em `docs/base-leve.md`): o que falta para a
-primeira consulta responder de verdade é o passo de release — rodar o
-workflow "Base leve da release" para a tag da próxima versão e anexar
-`escolas-leve.db.gz` + `escolas-leve.json`, repetindo a cada release
-nova, porque o cliente baixa da release mais recente.
+primeira consulta responder de verdade é o passo de release — anexar
+`escolas-leve.db.gz` + `escolas-leve.json` à próxima versão (workflow
+"Base leve da release" desenhado em `docs/base-leve.md`, ainda por
+adicionar ao repositório, ou o passo manual equivalente), repetindo a
+cada release nova, porque o cliente baixa da release mais recente.
 
 ## Fora do MVP, com motivo
 

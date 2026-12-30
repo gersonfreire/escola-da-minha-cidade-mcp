@@ -136,7 +136,10 @@ No processo de release, o workflow **Base leve da release**
 (`.github/workflows/base-leve.yml`, disparo manual com a tag) roda os
 testes, gera a base completa dos arquivos oficiais do INEP, gera a
 base leve e anexa `escolas-leve.db.gz` + `escolas-leve.json` à release
-indicada. Como o cliente baixa da release mais recente, **toda release
+indicada. Enquanto esse arquivo de workflow não estiver no
+repositório, o passo equivalente é manual: gerar os dois arquivos
+como acima e anexá-los à release (por exemplo,
+`gh release upload <tag> dist/escolas-leve.db.gz dist/escolas-leve.json`). Como o cliente baixa da release mais recente, **toda release
 nova precisa receber os dois assets** (rodando o workflow para a tag
 dela), senão a primeira consulta de quem instalar aquela versão falha
 com erro claro e o caminho manual — sem número inventado, mas com o
