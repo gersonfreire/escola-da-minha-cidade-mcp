@@ -1,11 +1,12 @@
 """Servidor MCP das escolas e do IDEB da cidade (dados abertos do INEP).
 
-Doze ferramentas sobre a base local — completa, gerada pelo pipeline
+Treze ferramentas sobre a base local — completa, gerada pelo pipeline
 de ingestão (`escola-da-minha-cidade-atualizar`), ou leve por
 município com diretório de busca por nome, baixada uma única vez na
 primeira consulta sem base completa (`base_leve.py`, docs/base-leve.md):
 escolas da cidade, ficha da escola, busca nacional por nome da
-escola, IDEB da cidade, evolução do IDEB entre ciclos, rendimento
+escola, comparar escolas pelo nome com roteiro de visita para
+famílias, IDEB da cidade, evolução do IDEB entre ciclos, rendimento
 escolar da cidade, infraestrutura escolar, raio-x da educação da cidade, comparar a
 educação entre cidades, pressão por vagas da cidade, caminho do aluno
 na cidade e cobertura/metodologia. Transportes: stdio (padrão, clientes
@@ -38,7 +39,7 @@ Consulta as escolas e o IDEB da cidade nos dados abertos do INEP (Censo
 Escolar e IDEB por escola, rede e município).
 
 Ferramentas: escolas_da_cidade, ficha_da_escola,
-buscar_escola_por_nome, ideb_da_cidade,
+buscar_escola_por_nome, comparar_escolas_da_familia, ideb_da_cidade,
 evolucao_ideb_cidade, rendimento_escolar_cidade, infraestrutura_escolar,
 raio_x_educacao_cidade, comparar_educacao_cidades,
 pressao_por_vagas_cidade, caminho_do_aluno_cidade e
@@ -49,7 +50,15 @@ invente escola, IDEB nem número nenhum. Cidade pode ser nome+UF ou
 código IBGE; nome repetido em várias UFs devolve candidatos, peça a UF.
 Quem procura pelo nome da escola, sem saber a cidade, usa
 buscar_escola_por_nome: desambigue pelos resultados cidade/UF e não
-escolha uma escola no escuro quando o nome se repete.
+escolha uma escola no escuro quando o nome se repete. Família
+comparando de 2 a 5 escolas pelo nome usa
+comparar_escolas_da_familia: nome ambíguo devolve candidatas e a
+comparação não é montada com escola trocada; apresente o quadro na
+ordem informada, sem ranking nem recomendação de matrícula,
+diferença recusada (comparavel=false) dita com o motivo e nunca
+calculada por fora, e termine com as perguntas para a visita de
+cada escola, separando fato da fonte, lacuna da fonte e pergunta
+sugerida.
 
 Limitações que valem desde já:
 - ENEM por escola/cidade não existe como divulgação oficial desde 2015 e
@@ -302,6 +311,30 @@ def buscar_escola_por_nome(
 
 
 @mcp.tool(
+    title="Comparar escolas para a família",
+    description=(
+        "Compara 2 a 5 escolas pelo nome (cidade/UF na entrada ou "
+        "código INEP para desambiguar), lado a lado na ordem "
+        "informada e sem ranking: rede, etapas, matrículas, IDEB "
+        "por etapa com ano e cobertura, rendimento do "
+        "município/rede, infraestrutura e alunos por "
+        "turma/docente, com perguntas para visitar cada escola e "
+        "cartão textual. Nome ambíguo devolve candidatas. Aceita "
+        "formato='markdown' ou 'csv'."
+    ),
+    annotations=LEITURA,
+)
+@_com_formato("comparar_escolas_da_familia")
+def comparar_escolas_da_familia(
+    escolas: list[str],
+    cidade: str = "",
+    uf: str = "",
+) -> dict[str, Any]:
+    """Comparação de escolas pelo nome, com bloco `fonte`."""
+    return consultas.comparar_escolas_da_familia(escolas, cidade, uf)
+
+
+@mcp.tool(
     title="IDEB da cidade",
     description=(
         "IDEB das redes do município (municipal, estadual, pública) por "
@@ -531,6 +564,22 @@ def roteiro_escolas_da_minha_cidade(cidade: str, uf: str = "") -> str:
 )
 def roteiro_como_esta_a_educacao(cidade: str, uf: str = "") -> str:
     return roteiros.como_esta_a_educacao_da_minha_cidade(cidade, uf)
+
+
+@mcp.prompt(
+    name="comparar_escolas_para_a_familia",
+    title="Comparar escolas para a família",
+    description=(
+        "Duas escolas pelo nome, lado a lado sem ranking, com "
+        "perguntas práticas para a visita."
+    ),
+)
+def roteiro_comparar_escolas_familia(
+    escola_a: str, escola_b: str, cidade: str = "", uf: str = ""
+) -> str:
+    return roteiros.comparar_escolas_da_familia(
+        escola_a, escola_b, cidade, uf
+    )
 
 
 @mcp.prompt(

@@ -1,7 +1,8 @@
 """Consultas sobre a base local: completa do pipeline ou leve.
 
-Doze ferramentas: escolas da cidade, ficha da escola, busca nacional
-por nome da escola, IDEB da cidade,
+Treze ferramentas: escolas da cidade, ficha da escola, busca nacional
+por nome da escola, comparar escolas pelo nome com roteiro de visita
+para famílias, IDEB da cidade,
 evolução do IDEB entre ciclos, rendimento escolar da cidade
 (aprovação, reprovação e abandono), infraestrutura escolar, raio-x da
 educação da cidade (combinada), comparar a educação entre cidades,
@@ -176,6 +177,26 @@ class _Base:
     @property
     def leve(self) -> bool:
         return self.tipo == "leve"
+
+    def colunas(self, tabela: str) -> set[str]:
+        """Colunas de uma tabela, para declarar lacuna de base antiga.
+
+        Asset leve anterior à comparação de escolas tem o diretório de
+        busca sem docentes/turmas/infraestrutura; a ausência da coluna
+        é lacuna da base, não faltante da fonte, e sai declarada como
+        tal em vez de virar zero ou "não tem".
+        """
+        cache = getattr(self, "_cache_colunas", None)
+        if cache is None:
+            cache = self._cache_colunas = {}
+        if tabela not in cache:
+            cache[tabela] = {
+                linha[1]
+                for linha in self.conexao.execute(
+                    f"PRAGMA table_info({tabela})"
+                )
+            }
+        return cache[tabela]
 
     def descricao(self) -> dict[str, Any]:
         """Qual base respondeu e as edições nela, para `fonte.base`."""
@@ -975,6 +996,11 @@ def _candidatas_busca(
             )
         ]
         for linha in linhas:
+            # Asset anterior à comparação não tem estas colunas: o
+            # campo entra faltante e quem compara declara a lacuna da
+            # base (ver comparar_escolas_da_familia), sem virar zero.
+            for coluna in base_leve.COLUNAS_BUSCA_COMPARACAO:
+                linha.setdefault(coluna, None)
             linha["ideb_recente"] = {
                 etapa: (
                     (linha[f"ideb_{etapa}_ano"], linha[f"ideb_{etapa}"])
@@ -988,9 +1014,15 @@ def _candidatas_busca(
     campos_matricula = ["matriculas_total"] + [
         campo for _rotulo, campo in ETAPAS.values()
     ]
+    colunas_escola = base.colunas("escolas")
+    campos_comparacao = [
+        coluna
+        for coluna in base_leve.COLUNAS_BUSCA_COMPARACAO
+        if coluna in colunas_escola
+    ]
     colunas = [
         "codigo_inep", "nome", "codigo_ibge", "municipio", "uf", "rede",
-        "localizacao", *campos_matricula,
+        "localizacao", *campos_matricula, *campos_comparacao,
     ]
     achadas: list[dict[str, Any]] = []
     for linha in base.conexao.execute(
@@ -1001,6 +1033,8 @@ def _candidatas_busca(
         normalizado = normalizar_nome(linha[1] or "")
         if all(termo in normalizado for termo in termos):
             escola = dict(zip(colunas, linha))
+            for coluna in base_leve.COLUNAS_BUSCA_COMPARACAO:
+                escola.setdefault(coluna, None)
             escola["nome_normalizado"] = normalizado
             escola["ideb_recente"] = {
                 etapa: None for etapa in _ETAPAS_FICHA_SIMPLES
@@ -1324,6 +1358,1345 @@ def buscar_escola_por_nome(
             resposta["parcial_motivos"] = [
                 f"busca truncada em {limite_ok} de {total} escolas"
             ]
+        return resposta
+
+    return _com_base(
+        caminho_base if caminho_base is not None else _caminho_da_config(),
+        consultar,
+    )
+
+
+# ---------------------------------------------------------------- comparar escolas da família
+
+_LIMITE_CANDIDATAS_FAMILIA = 10
+_PADRAO_ENTRADA_FAMILIA = re.compile(
+    r"^(?P<nome>.+?)\s*(?:,|—|–|\||\(|\s-\s)\s*"
+    r"(?P<cidade>[^,/()]+?)\s*/\s*(?P<uf>[A-Za-z]{2})\)?\s*$"
+)
+_URL_PROJETO = "https://github.com/gersonfreire/escola-da-minha-cidade-mcp"
+_URL_VITRINE = "https://gersonfreire.github.io/"
+
+
+def _fmt_numero(valor: float | int | None, casas: int = 1) -> str:
+    """Número em linguagem comum (vírgula decimal) para cartão/pergunta."""
+    if valor is None:
+        return "sem informação"
+    texto = f"{valor:,.{casas}f}"
+    return texto.replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def _interpretar_entrada_familia(
+    entrada: str, cidade_padrao: str, uf_padrao: str
+) -> dict[str, Any]:
+    """Uma entrada da lista: nome, nome com cidade/UF ou código INEP.
+
+    Formatos aceitos: ``"Escola Municipal Alfa"``,
+    ``"Escola Municipal Alfa, Vitória/ES"`` (também com ``—``, ``|``,
+    ``-`` ou parênteses antes da cidade) e o código INEP de 8 dígitos,
+    para fechar a desambiguação depois de ver as candidatas. Cidade/UF
+    padrão da chamada valem para as entradas sem cidade própria.
+    """
+    texto = str(entrada or "").strip()
+    if not texto:
+        raise _ErroConsulta(
+            "Escola vazia na lista; informe o nome de cada escola, "
+            "com a cidade/UF quando o nome se repetir."
+        )
+    digitos = re.sub(r"\D", "", texto)
+    if len(digitos) == 8 and not re.search(r"[A-Za-zÀ-ÿ]", texto):
+        return {"entrada": texto, "codigo_inep": digitos}
+    nome, cidade, uf = texto, cidade_padrao.strip(), uf_padrao.strip().upper()
+    casamento = _PADRAO_ENTRADA_FAMILIA.match(texto)
+    if casamento:
+        nome = casamento.group("nome").strip()
+        cidade = casamento.group("cidade").strip()
+        uf = casamento.group("uf").upper()
+    if uf and uf not in UFS:
+        raise _ErroConsulta(
+            f"UF desconhecida em {texto!r}: {uf!r}. Use a sigla de 2 "
+            "letras, por exemplo ES ou SP."
+        )
+    alvo = normalizar_nome(nome)
+    if len(alvo) < 3 or not alvo.split():
+        raise _ErroConsulta(
+            f"Nome de escola curto demais em {texto!r}; informe o nome "
+            "como aparece na placa ou no boletim (pelo menos 3 letras)."
+        )
+    return {
+        "entrada": texto,
+        "nome": nome,
+        "nome_normalizado": alvo,
+        "cidade": cidade,
+        "uf": uf,
+    }
+
+
+def _candidata_resumida(escola: dict[str, Any]) -> dict[str, Any]:
+    municipio = municipio_por_codigo(escola["codigo_ibge"]) or Municipio(
+        codigo_ibge=escola["codigo_ibge"],
+        nome=escola.get("municipio") or "",
+        uf=escola.get("uf") or "",
+    )
+    return {
+        "codigo_inep": escola["codigo_inep"],
+        "nome": escola["nome"],
+        "municipio": _bloco_municipio(municipio),
+        "rede": escola.get("rede"),
+        "localizacao": escola.get("localizacao"),
+        "etapas": _etapas_da_escola(escola),
+        "matriculas_total": escola.get("matriculas_total"),
+    }
+
+
+def _escola_por_codigo_familia(
+    base: _Base, ano: int, codigo_inep: str
+) -> tuple[dict[str, Any] | None, str | None]:
+    """Escola em atividade pelo código INEP, no formato da busca.
+
+    Devolve (escola, motivo) — motivo explica a ausência quando a
+    escola não está entre as em atividade do Censo mais recente.
+    """
+    if base.leve:
+        if base_leve.TABELA_BUSCA not in base.tabelas:
+            # A recusa com instrução é a mesma da busca por nome.
+            _candidatas_busca(base, ano, ["x"], None, "", None)
+        linha = base.conexao.execute(
+            "SELECT * FROM escolas_busca WHERE ano_censo = ? "
+            "AND codigo_inep = ?",
+            (ano, codigo_inep),
+        ).fetchone()
+        if linha is None:
+            return None, (
+                "código INEP não encontrado entre as escolas em "
+                f"atividade do Censo de {ano} no diretório da base "
+                "leve; a escola pode estar paralisada/extinta ou o "
+                "código pode estar errado — nenhuma outra escola foi "
+                "escolhida no lugar"
+            )
+        escola = dict(linha)
+        for coluna in base_leve.COLUNAS_BUSCA_COMPARACAO:
+            escola.setdefault(coluna, None)
+        escola["ideb_recente"] = {
+            etapa: (
+                (escola[f"ideb_{etapa}_ano"], escola[f"ideb_{etapa}"])
+                if escola[f"ideb_{etapa}"] is not None
+                else None
+            )
+            for etapa in _ETAPAS_FICHA_SIMPLES
+        }
+        return escola, None
+    linha = base.conexao.execute(
+        "SELECT * FROM escolas WHERE ano_censo = ? AND codigo_inep = ?",
+        (ano, codigo_inep),
+    ).fetchone()
+    if linha is None:
+        return None, (
+            f"código INEP não encontrado no Censo de {ano} da base "
+            "local; confira o código — nenhuma outra escola foi "
+            "escolhida no lugar"
+        )
+    escola = dict(linha)
+    if escola.get("situacao") != "em_atividade":
+        situacao = str(escola.get("situacao") or "").replace("_", " ")
+        return None, (
+            f"escola {situacao} no Censo de {ano}: não é uma escola "
+            "aberta, então não entra na comparação da família"
+        )
+    escola["nome_normalizado"] = normalizar_nome(escola.get("nome") or "")
+    escola["ideb_recente"] = {
+        etapa: None for etapa in _ETAPAS_FICHA_SIMPLES
+    }
+    _preencher_ideb_recente(base, [escola])
+    return escola, None
+
+
+def _resolver_escola_familia(
+    base: _Base, ano: int, pedido: dict[str, Any]
+) -> dict[str, Any]:
+    """Resolve uma entrada sem escolher escola no escuro.
+
+    Nome exato único ou candidata única resolve; nome com mais de uma
+    candidata devolve as candidatas para desambiguar (cidade/UF na
+    entrada ou código INEP), e nome sem candidata é dito assim.
+    """
+    if pedido.get("codigo_inep"):
+        escola, motivo = _escola_por_codigo_familia(
+            base, ano, pedido["codigo_inep"]
+        )
+        if escola is None:
+            return {
+                "entrada": pedido["entrada"],
+                "situacao": "nao_encontrada",
+                "motivo": motivo,
+            }
+        return {
+            "entrada": pedido["entrada"],
+            "situacao": "resolvida",
+            "resolucao": "codigo_inep",
+            "escola": escola,
+        }
+    municipio = (
+        _resolver_municipio(pedido["cidade"], pedido["uf"], "")
+        if pedido["cidade"]
+        else None
+    )
+    candidatas = _candidatas_busca(
+        base,
+        ano,
+        pedido["nome_normalizado"].split(),
+        municipio,
+        pedido["uf"] if municipio is None else "",
+        None,
+    )
+    alvo = pedido["nome_normalizado"]
+
+    def ordem(escola: dict[str, Any]) -> tuple[int, str, str, str, str]:
+        normalizado = escola["nome_normalizado"]
+        relevancia = (
+            0
+            if normalizado == alvo
+            else 1
+            if normalizado.startswith(alvo)
+            else 2
+            if alvo in normalizado
+            else 3
+        )
+        return (
+            relevancia,
+            normalizado,
+            escola.get("uf") or "",
+            normalizar_nome(escola.get("municipio") or ""),
+            escola["codigo_inep"],
+        )
+
+    candidatas.sort(key=ordem)
+    exatas = [e for e in candidatas if e["nome_normalizado"] == alvo]
+    if len(exatas) == 1:
+        escolhida, resolucao = exatas[0], "nome_exato_unico"
+    elif len(candidatas) == 1:
+        escolhida, resolucao = candidatas[0], "candidata_unica"
+    elif not candidatas:
+        onde = (
+            f" em {municipio.nome}/{municipio.uf}"
+            if municipio
+            else f" na UF {pedido['uf']}"
+            if pedido["uf"]
+            else ""
+        )
+        return {
+            "entrada": pedido["entrada"],
+            "situacao": "nao_encontrada",
+            "motivo": (
+                f"nenhuma escola em atividade com esse nome{onde} no "
+                f"Censo de {ano}; confira a grafia, tente menos termos "
+                "do nome ou retire o filtro de cidade/UF. Escola "
+                "paralisada ou extinta não aparece."
+            ),
+        }
+    else:
+        return {
+            "entrada": pedido["entrada"],
+            "situacao": "ambigua",
+            "total_candidatas": len(candidatas),
+            "candidatas": [
+                _candidata_resumida(escola)
+                for escola in candidatas[:_LIMITE_CANDIDATAS_FAMILIA]
+            ],
+            "motivo": (
+                "nome ambíguo: mais de uma escola em atividade "
+                "combina com o nome pedido e nenhuma foi escolhida "
+                "sozinha. Desambigue informando a cidade/UF na "
+                "entrada (por exemplo \"Nome da Escola, Cidade/UF\") "
+                "ou o código INEP de uma das candidatas."
+            ),
+        }
+    _preencher_ideb_recente(base, [escolhida])
+    return {
+        "entrada": pedido["entrada"],
+        "situacao": "resolvida",
+        "resolucao": resolucao,
+        "escola": escolhida,
+    }
+
+
+def _disponibilidade_comparacao(base: _Base) -> tuple[bool, bool]:
+    """(infraestrutura, pressão) disponíveis na base que respondeu.
+
+    Na base leve nova e na completa, o diretório/tabela de escolas
+    traz docentes, turmas e infraestrutura por escola. Asset leve
+    anterior à comparação tem o diretório sem essas colunas: a
+    comparação responde com o resto e declara a lacuna, em vez de
+    recusar tudo ou estimar do agregado.
+    """
+    if base.leve:
+        colunas = (
+            base.colunas(base_leve.TABELA_BUSCA)
+            if base_leve.TABELA_BUSCA in base.tabelas
+            else set()
+        )
+    else:
+        colunas = base.colunas("escolas")
+    infraestrutura = all(
+        f"infra_{item}" in colunas for item in COLUNAS_INFRAESTRUTURA
+    )
+    pressao = {"docentes", "turmas"} <= colunas
+    return infraestrutura, pressao
+
+
+def _cobertura_ideb_municipio(
+    base: _Base, codigo_ibge: str, etapa: str
+) -> dict[str, Any]:
+    """Cobertura do IDEB no município/etapa, no ciclo mais recente.
+
+    Quantas escolas do arquivo de divulgação têm IDEB divulgado —
+    o denominador que mostra quanto do município o IDEB enxerga.
+    """
+    ano = base.ano_ideb()
+    if not ano:
+        return {
+            "motivo": (
+                "a base local ainda não tem o IDEB carregado; "
+                "cobertura indisponível, nunca zero"
+            )
+        }
+    if base.leve:
+        if "ideb_cobertura_municipio" not in base.tabelas:
+            return {
+                "ano": ano,
+                "motivo": "cobertura do IDEB indisponível nesta base",
+            }
+        linha = base.conexao.execute(
+            "SELECT escolas_no_arquivo, escolas_com_ideb_divulgado "
+            "FROM ideb_cobertura_municipio "
+            "WHERE codigo_ibge = ? AND etapa = ? AND ano = ?",
+            (codigo_ibge, etapa, ano),
+        ).fetchone()
+    else:
+        if "ideb_escola" not in base.tabelas:
+            return {
+                "ano": ano,
+                "motivo": "cobertura do IDEB indisponível nesta base",
+            }
+        linha = base.conexao.execute(
+            "SELECT COUNT(DISTINCT codigo_inep), "
+            "COUNT(DISTINCT CASE WHEN ideb IS NOT NULL "
+            "THEN codigo_inep END) "
+            "FROM ideb_escola "
+            "WHERE codigo_ibge = ? AND etapa = ? AND ano = ?",
+            (codigo_ibge, etapa, ano),
+        ).fetchone()
+    if not linha or not linha[0]:
+        return {
+            "ano": ano,
+            "motivo": (
+                "sem escolas desta etapa no arquivo de divulgação "
+                f"do IDEB de {ano} neste município; ausência não é zero"
+            ),
+        }
+    return {
+        "ano": ano,
+        "escolas_no_arquivo": linha[0],
+        "escolas_com_ideb_divulgado": linha[1],
+        "escolas_sem_ideb_divulgado": linha[0] - linha[1],
+    }
+
+
+def _contexto_rede_escola(
+    base: _Base, escola: dict[str, Any], etapas: list[str]
+) -> dict[str, Any]:
+    """Contexto da rede da escola no município, sem inventar contexto.
+
+    IDEB mais recente divulgado da rede da escola no município dela,
+    por etapa. Nível socioeconômico por escola não consta nesta base:
+    o IDEB é lido com essa ressalva, nunca como nota só da escola.
+    """
+    rede = escola.get("rede")
+    contexto: dict[str, Any] = {
+        "escopo": "rede da escola no município dela (agregado oficial)",
+        "rede": rede,
+        "nota_contexto": (
+            "IDEB reflete contexto socioeconômico, seletividade e "
+            "participação, não só a escola; o nível socioeconômico "
+            "das famílias não consta nesta base, então nenhum "
+            "ajuste de contexto é feito nem estimado."
+        ),
+    }
+    etapas_ideb = [e for e in etapas if e in _ETAPAS_FICHA_SIMPLES]
+    if not rede or not etapas_ideb or "ideb_municipio" not in base.tabelas:
+        contexto["motivo"] = (
+            "sem série de IDEB da rede para contextualizar "
+            "(rede ou etapa fora do IDEB, ou base sem IDEB); "
+            "ausência não é zero"
+        )
+        return contexto
+    ideb_por_etapa: dict[str, Any] = {}
+    for etapa in etapas_ideb:
+        linha = base.conexao.execute(
+            "SELECT ano, ideb FROM ideb_municipio "
+            "WHERE codigo_ibge = ? AND rede = ? AND etapa = ? "
+            "AND ideb IS NOT NULL ORDER BY ano DESC LIMIT 1",
+            (escola["codigo_ibge"], rede, etapa),
+        ).fetchone()
+        if linha is None:
+            ideb_por_etapa[etapa] = {
+                "rotulo": ETAPAS[etapa][0],
+                "ideb": None,
+                "motivo": (
+                    "sem IDEB divulgado para esta rede neste "
+                    "município e etapa; ausência não é zero"
+                ),
+            }
+        else:
+            ideb_por_etapa[etapa] = {
+                "rotulo": ETAPAS[etapa][0],
+                "ano": linha[0],
+                "ideb": linha[1],
+            }
+    contexto["ideb_rede_municipio"] = ideb_por_etapa
+    return contexto
+
+
+def _quadro_escola_familia(
+    base: _Base,
+    escola: dict[str, Any],
+    ano: int,
+    infraestrutura_disponivel: bool,
+    pressao_disponivel: bool,
+) -> dict[str, Any]:
+    """Uma escola do quadro lado a lado, com ano e faltante declarados."""
+    municipio = municipio_por_codigo(escola["codigo_ibge"]) or Municipio(
+        codigo_ibge=escola["codigo_ibge"],
+        nome=escola.get("municipio") or "",
+        uf=escola.get("uf") or "",
+    )
+    etapas = _etapas_da_escola(escola)
+    matriculas: dict[str, Any] = {"total": escola.get("matriculas_total")}
+    faltantes: list[str] = []
+    if matriculas["total"] is None:
+        faltantes.append("matriculas_total")
+    for etapa, (_rotulo, campo) in ETAPAS.items():
+        matriculas[etapa] = escola.get(campo)
+        if escola.get(campo) is None:
+            faltantes.append(campo)
+
+    ideb: dict[str, Any] = {}
+    for etapa in _ETAPAS_FICHA_SIMPLES:
+        recente = escola["ideb_recente"].get(etapa)
+        if recente is not None:
+            ideb[etapa] = {
+                "rotulo": ETAPAS[etapa][0],
+                "ano": recente[0],
+                "ideb": recente[1],
+                "cobertura_municipio": _cobertura_ideb_municipio(
+                    base, escola["codigo_ibge"], etapa
+                ),
+            }
+        elif etapa in etapas:
+            ideb[etapa] = {
+                "rotulo": ETAPAS[etapa][0],
+                "ideb": None,
+                "motivo": (
+                    "sem IDEB divulgado para esta escola nesta etapa; "
+                    "ausência de IDEB não é zero nem nota baixa — pode "
+                    "ser participação, tamanho da turma avaliada ou "
+                    "etapa nova, e a fonte não diz qual"
+                ),
+                "cobertura_municipio": _cobertura_ideb_municipio(
+                    base, escola["codigo_ibge"], etapa
+                ),
+            }
+            faltantes.append(f"ideb_{etapa}")
+
+    if infraestrutura_disponivel:
+        itens: dict[str, Any] = {}
+        for item in COLUNAS_INFRAESTRUTURA:
+            valor = escola.get(f"infra_{item}")
+            itens[item] = {
+                "rotulo": ROTULOS_INFRAESTRUTURA[item],
+                "valor": None if valor is None else bool(valor),
+                "situacao": (
+                    "sem_informacao"
+                    if valor is None
+                    else "tem"
+                    if valor
+                    else "nao_tem_declarado"
+                ),
+            }
+            if valor is None:
+                faltantes.append(f"infra_{item}")
+        infraestrutura: dict[str, Any] = {
+            "ano_censo": ano,
+            "disponivel": True,
+            "itens": itens,
+            "nota": (
+                "declarado pela escola no Censo; 'sem informação' é "
+                "campo não respondido, não é 'não tem'"
+            ),
+        }
+    else:
+        infraestrutura = {
+            "ano_censo": ano,
+            "disponivel": False,
+            "motivo": (
+                "a base leve em cache é anterior à comparação de "
+                "escolas e o diretório dela ainda não traz "
+                "infraestrutura por escola; nenhum item é estimado "
+                "do agregado por município. Para ver a "
+                "infraestrutura, apague o cache da base leve para "
+                "baixar o asset mais recente na próxima consulta "
+                "(quando a release nova trouxer o diretório "
+                "ampliado) ou gere a base completa com "
+                "`escola-da-minha-cidade-atualizar`."
+            ),
+        }
+        faltantes.append("infraestrutura")
+
+    matriculas_total = escola.get("matriculas_total")
+    turmas = escola.get("turmas") if pressao_disponivel else None
+    docentes = escola.get("docentes") if pressao_disponivel else None
+    alunos_por_turma = (
+        round(matriculas_total / turmas, 2)
+        if matriculas_total is not None and turmas
+        else None
+    )
+    alunos_por_docente = (
+        round(matriculas_total / docentes, 2)
+        if matriculas_total is not None and docentes
+        else None
+    )
+    pressao: dict[str, Any] = {
+        "ano_censo": ano,
+        "disponivel": pressao_disponivel,
+        "matriculas_total": matriculas_total,
+        "turmas": turmas,
+        "docentes": docentes,
+        "alunos_por_turma": alunos_por_turma,
+        "alunos_por_docente": alunos_por_docente,
+        "metodo": (
+            "matrículas totais divididas pelas turmas/docentes "
+            "declarados; turmas e docentes são totais da escola, não "
+            "por etapa nem por turno, e matrícula por turma não é "
+            "vaga livre nem tamanho da turma do seu filho"
+        ),
+    }
+    if not pressao_disponivel:
+        pressao["motivo"] = (
+            "a base leve em cache é anterior à comparação de escolas "
+            "e o diretório dela ainda não traz turmas/docentes por "
+            "escola; a pressão não é estimada do agregado. Apague o "
+            "cache para baixar o asset mais recente (quando a "
+            "release nova trouxer o diretório ampliado) ou gere a "
+            "base completa."
+        )
+        faltantes.append("pressao_por_vagas")
+    else:
+        for campo, valor in (
+            ("turmas", turmas),
+            ("docentes", docentes),
+            ("alunos_por_turma", alunos_por_turma),
+            ("alunos_por_docente", alunos_por_docente),
+        ):
+            if valor is None:
+                faltantes.append(campo)
+
+    quadro: dict[str, Any] = {
+        "codigo_inep": escola["codigo_inep"],
+        "nome": escola["nome"],
+        "municipio": _bloco_municipio(municipio),
+        "rede": escola.get("rede"),
+        "localizacao": escola.get("localizacao"),
+        "ano_censo": ano,
+        "etapas": etapas,
+        "etapas_rotulos": [ETAPAS[etapa][0] for etapa in etapas],
+        "matriculas": matriculas,
+        "ideb": ideb,
+        "rendimento_municipio_rede": _rendimento_da_ficha(
+            base, escola, etapas
+        ),
+        "infraestrutura": infraestrutura,
+        "pressao": pressao,
+        "contexto_rede": _contexto_rede_escola(base, escola, etapas),
+        "faltantes": faltantes,
+    }
+    if not etapas:
+        quadro["etapas_motivo"] = (
+            "sem matrícula por etapa declarada maior que zero no "
+            "Censo; etapa faltante não é ausência de etapa"
+        )
+    if not ideb:
+        quadro["ideb_motivo"] = (
+            "IDEB só existe para anos iniciais, anos finais e ensino "
+            "médio; a(s) etapa(s) desta escola não têm IDEB"
+        )
+    return quadro
+
+
+def _fato_infra(
+    quadro: dict[str, Any], item: str, ano: int
+) -> str:
+    infraestrutura = quadro["infraestrutura"]
+    rotulo = ROTULOS_INFRAESTRUTURA[item]
+    if not infraestrutura["disponivel"]:
+        return (
+            f"{rotulo}: não consta na base que respondeu "
+            "(lacuna da base, declarada no quadro)."
+        )
+    situacao = infraestrutura["itens"][item]["situacao"]
+    if situacao == "tem":
+        return f"{rotulo}: tem, declarado no Censo de {ano}."
+    if situacao == "nao_tem_declarado":
+        return f"{rotulo}: não tem, declarado no Censo de {ano}."
+    return (
+        f"{rotulo}: sem informação no Censo de {ano} "
+        "(campo não respondido; não é 'não tem')."
+    )
+
+
+def _perguntas_visita_escola(
+    quadro: dict[str, Any], ano: int
+) -> list[dict[str, str]]:
+    """Perguntas práticas para visitar a escola, a partir dos dados.
+
+    Cada item separa o fato da fonte, a lacuna da fonte e a pergunta
+    sugerida — a família pergunta melhor em vez de receber um ranking.
+    """
+    perguntas: list[dict[str, str]] = []
+
+    def adicionar(
+        tema: str, fato: str, lacuna: str, pergunta: str
+    ) -> None:
+        perguntas.append(
+            {
+                "tema": tema,
+                "fato_da_fonte": fato,
+                "lacuna_da_fonte": lacuna,
+                "pergunta_sugerida": pergunta,
+            }
+        )
+
+    adicionar(
+        "biblioteca",
+        _fato_infra(quadro, "biblioteca", ano),
+        "A fonte não diz o acervo, o horário de funcionamento nem "
+        "se os alunos podem pegar livros emprestados.",
+        "A biblioteca funciona em quais horários? As crianças podem "
+        "pegar livros para levar para casa? Há alguém cuidando dela?",
+    )
+    adicionar(
+        "laboratorios",
+        _fato_infra(quadro, "laboratorio_informatica", ano)
+        + " "
+        + _fato_infra(quadro, "laboratorio_ciencias", ano),
+        "A fonte não diz quantos equipamentos funcionam nem com que "
+        "frequência cada turma usa os laboratórios.",
+        "Com que frequência a turma do meu filho usa o laboratório "
+        "de informática e o de ciências? Os equipamentos estão "
+        "funcionando?",
+    )
+    adicionar(
+        "quadra_e_esporte",
+        _fato_infra(quadro, "quadra_esportes", ano),
+        "A fonte não diz se a quadra é coberta, o estado dela nem "
+        "quantas aulas de educação física há por semana.",
+        "A quadra é coberta e está em bom estado? Quantas aulas de "
+        "educação física a turma tem por semana?",
+    )
+    adicionar(
+        "internet",
+        _fato_infra(quadro, "internet", ano)
+        + " "
+        + _fato_infra(quadro, "banda_larga", ano),
+        "A fonte não diz a velocidade nem se a internet chega às "
+        "salas de aula ou só à secretaria.",
+        "A internet chega às salas de aula? Os alunos usam alguma "
+        "plataforma ou aplicativo da escola?",
+    )
+    adicionar(
+        "agua_e_banheiros",
+        _fato_infra(quadro, "agua_potavel", ano)
+        + " "
+        + _fato_infra(quadro, "banheiro_acessivel", ano),
+        "A fonte não diz o estado dos banheiros, a limpeza nem se "
+        "há bebedouros funcionando em todos os andares.",
+        "Posso ver os banheiros e os bebedouros que os alunos "
+        "usam? Eles ficam abertos durante todo o turno?",
+    )
+    infraestrutura = quadro["infraestrutura"]
+    if infraestrutura["disponivel"]:
+        recursos = [
+            ROTULOS_INFRAESTRUTURA[item].replace("Acessibilidade — ", "")
+            for item in COLUNAS_INFRAESTRUTURA
+            if item.startswith("acessibilidade_")
+            and item != "acessibilidade_inexistente"
+            and infraestrutura["itens"][item]["situacao"] == "tem"
+        ]
+        inexistente = infraestrutura["itens"][
+            "acessibilidade_inexistente"
+        ]["situacao"]
+        if inexistente == "tem":
+            fato_acessibilidade = (
+                f"Sem nenhum recurso de acessibilidade listado no "
+                f"Censo de {ano}."
+            )
+        elif recursos:
+            fato_acessibilidade = (
+                f"Recursos de acessibilidade declarados no Censo de "
+                f"{ano}: {', '.join(recursos)}."
+            )
+        else:
+            fato_acessibilidade = (
+                f"Nenhum recurso de acessibilidade confirmado no "
+                f"Censo de {ano} (itens sem informação ou não "
+                "declarados)."
+            )
+    else:
+        fato_acessibilidade = (
+            "Acessibilidade: não consta na base que respondeu "
+            "(lacuna da base, declarada no quadro)."
+        )
+    adicionar(
+        "acessibilidade",
+        fato_acessibilidade,
+        "A fonte não diz se os recursos estão funcionando nem como "
+        "a escola atende alunos com deficiência no dia a dia.",
+        "Como a escola recebe um aluno com deficiência ou "
+        "mobilidade reduzida? Posso percorrer o caminho da entrada "
+        "até a sala de aula?",
+    )
+
+    pressao = quadro["pressao"]
+    if pressao["alunos_por_turma"] is not None:
+        fato_turmas = (
+            f"{_fmt_numero(pressao['matriculas_total'], 0)} "
+            f"matrículas e {pressao['turmas']} turmas declaradas no "
+            f"Censo de {ano}: {_fmt_numero(pressao['alunos_por_turma'])} "
+            "alunos por turma na média da escola inteira (totais da "
+            "escola, não da etapa nem do turno)."
+        )
+    elif not pressao["disponivel"]:
+        fato_turmas = (
+            "Turmas e docentes por escola não constam na base que "
+            "respondeu (lacuna da base, declarada no quadro)."
+        )
+    else:
+        fato_turmas = (
+            f"Matrículas, turmas ou docentes não declarados no "
+            f"Censo de {ano}; sem os três, a média de alunos por "
+            "turma não sai — faltante não é zero."
+        )
+    adicionar(
+        "turmas_e_vagas",
+        fato_turmas,
+        "A fonte não mostra vaga livre, fila de espera, tamanho da "
+        "turma de cada etapa/turno nem critério de matrícula.",
+        "Quantos alunos tem a turma da etapa do meu filho, em cada "
+        "turno? Há vaga ou lista de espera? Como funciona a "
+        "matrícula e quais documentos são pedidos?",
+    )
+
+    ideb = quadro["ideb"]
+    if ideb:
+        partes = []
+        for etapa, dados in ideb.items():
+            if dados.get("ideb") is not None:
+                partes.append(
+                    f"{dados['rotulo']}: IDEB "
+                    f"{_fmt_numero(dados['ideb'])} em {dados['ano']}"
+                )
+            else:
+                partes.append(
+                    f"{dados['rotulo']}: sem IDEB divulgado "
+                    "(ausência não é zero nem nota baixa)"
+                )
+        fato_ideb = "; ".join(partes) + "."
+    else:
+        fato_ideb = quadro.get(
+            "ideb_motivo",
+            "Sem IDEB para as etapas desta escola.",
+        )
+    adicionar(
+        "ideb_e_aprendizagem",
+        fato_ideb,
+        "IDEB reflete contexto socioeconômico e participação, não "
+        "só a escola, e a fonte não mostra como a escola acompanha "
+        "quem está com dificuldade.",
+        "Como a escola acompanha a aprendizagem ao longo do ano? "
+        "O que acontece quando um aluno fica para trás — há reforço "
+        "ou recuperação? Como a família fica sabendo?",
+    )
+
+    rendimento = quadro["rendimento_municipio_rede"]
+    if rendimento.get("etapas"):
+        partes = []
+        for etapa, dados in rendimento["etapas"].items():
+            if dados.get("taxa_aprovacao") is not None:
+                partes.append(
+                    f"{ETAPAS[etapa][0]}: aprovação de "
+                    f"{_fmt_numero(dados['taxa_aprovacao'])}% "
+                    f"({rendimento['ano']})"
+                )
+            else:
+                partes.append(
+                    f"{ETAPAS[etapa][0]}: taxa não divulgada "
+                    "(ausência não é zero)"
+                )
+        fato_rendimento = (
+            "Rendimento do município e da rede desta escola "
+            "(agregado oficial, não é a taxa desta escola): "
+            + "; ".join(partes)
+            + "."
+        )
+    else:
+        fato_rendimento = (
+            "Rendimento: "
+            + rendimento.get(
+                "motivo", "sem taxa divulgada para o recorte."
+            )
+        )
+    adicionar(
+        "rendimento",
+        fato_rendimento,
+        "A fonte das taxas é por município e rede, não por escola: "
+        "a aprovação/reprovação/abandono desta escola não consta.",
+        "Nesta escola, quantos alunos costumam ser aprovados, "
+        "reprovados ou abandonar na etapa do meu filho? A escola "
+        "mostra esses números para as famílias?",
+    )
+
+    if quadro["etapas_rotulos"]:
+        fato_etapas = (
+            f"Etapas com matrículas declaradas no Censo de {ano}: "
+            + ", ".join(quadro["etapas_rotulos"])
+            + "."
+        )
+    else:
+        fato_etapas = quadro.get(
+            "etapas_motivo",
+            "Etapas não declaradas no Censo.",
+        )
+    adicionar(
+        "etapas_e_continuidade",
+        fato_etapas,
+        "A fonte não diz turno de cada etapa, nem para onde o aluno "
+        "vai quando a etapa termina nesta escola.",
+        "Em quais turnos funciona cada etapa? Quando meu filho "
+        "terminar esta etapa aqui, para qual escola ele costuma ir? "
+        "A vaga é garantida na rede?",
+    )
+    adicionar(
+        "transporte",
+        "A fonte não traz endereço, bairro nem transporte da "
+        "escola; nenhuma distância é calculada aqui.",
+        "Transporte escolar, ponto de ônibus, entrada e saída dos "
+        "alunos e segurança do entorno ficam fora da fonte.",
+        "Há transporte escolar para o meu bairro? Como é a entrada "
+        "e a saída dos alunos e quem acompanha as crianças menores?",
+    )
+    adicionar(
+        "merenda_e_rotina",
+        "A fonte não traz merenda, horário nem atividades fora do "
+        "turno da escola.",
+        "Cardápio, horário de entrada/saída, contraturno e "
+        "comunicação com a família ficam fora da fonte.",
+        "Como é a merenda e o horário da escola? Há atividades no "
+        "contraturno? Como a escola se comunica com as famílias?",
+    )
+    return perguntas
+
+
+def _cartao_textual_familia(
+    quadros: list[dict[str, Any]],
+    perguntas: list[dict[str, Any]],
+    ano: int,
+    ano_rendimento: int | None,
+    base_tipo: str,
+) -> str:
+    """Cartão textual compartilhável, com anos, limites e links."""
+    linhas = [
+        "Comparação de escolas para a família — sem ranking e sem "
+        "recomendação de matrícula",
+        f"Censo Escolar de {ano} · IDEB mais recente divulgado por "
+        "etapa (ano em cada linha)"
+        + (
+            f" · rendimento de {ano_rendimento} (município/rede, "
+            "agregado)"
+            if ano_rendimento
+            else " · rendimento sem ano na base"
+        )
+        + f" · base {base_tipo}",
+        "",
+    ]
+    for indice, quadro in enumerate(quadros, start=1):
+        municipio = quadro["municipio"]
+        linhas.append(
+            f"{indice}. {quadro['nome']} — {municipio['nome']}/"
+            f"{municipio['uf']} · rede {quadro['rede'] or 'não declarada'}"
+            + (
+                " · " + ", ".join(quadro["etapas_rotulos"])
+                if quadro["etapas_rotulos"]
+                else ""
+            )
+        )
+        pressao = quadro["pressao"]
+        linhas.append(
+            "   Matrículas declaradas: "
+            + (
+                _fmt_numero(quadro["matriculas"]["total"], 0)
+                if quadro["matriculas"]["total"] is not None
+                else "sem informação (faltante, não é zero)"
+            )
+            + " · alunos por turma (média da escola, não é vaga): "
+            + (
+                _fmt_numero(pressao["alunos_por_turma"])
+                if pressao["alunos_por_turma"] is not None
+                else "indisponível"
+            )
+        )
+        if quadro["ideb"]:
+            for dados in quadro["ideb"].values():
+                linhas.append(
+                    f"   IDEB {dados['rotulo']}: "
+                    + (
+                        f"{_fmt_numero(dados['ideb'])} em {dados['ano']}"
+                        if dados.get("ideb") is not None
+                        else "sem IDEB divulgado (não é zero)"
+                    )
+                )
+        infraestrutura = quadro["infraestrutura"]
+        if infraestrutura["disponivel"]:
+            resumo_infra = []
+            for item in (
+                "biblioteca",
+                "laboratorio_informatica",
+                "laboratorio_ciencias",
+                "quadra_esportes",
+                "internet",
+                "banheiro_acessivel",
+            ):
+                situacao = infraestrutura["itens"][item]["situacao"]
+                resumo_infra.append(
+                    f"{ROTULOS_INFRAESTRUTURA[item]}: "
+                    + {
+                        "tem": "tem",
+                        "nao_tem_declarado": "não tem",
+                        "sem_informacao": "sem informação",
+                    }[situacao]
+                )
+            linhas.append(
+                f"   Infraestrutura declarada ({ano}): "
+                + "; ".join(resumo_infra)
+            )
+        else:
+            linhas.append(
+                "   Infraestrutura: indisponível na base que "
+                "respondeu (lacuna declarada, nada estimado)"
+            )
+        da_escola = perguntas[indice - 1]["perguntas"]
+        for tema in ("turmas_e_vagas", "transporte"):
+            pergunta = next(
+                p for p in da_escola if p["tema"] == tema
+            )
+            linhas.append(
+                f"   Pergunta para a visita ({tema.replace('_', ' ')}): "
+                + pergunta["pergunta_sugerida"]
+            )
+        linhas.append("")
+    linhas += [
+        "Limites: IDEB reflete contexto socioeconômico e "
+        "participação, não só a escola; faltante nunca é zero; "
+        "rendimento é do município/rede, não da escola; sem "
+        "endereço, bairro ou distância na fonte; ENEM por escola "
+        "não é divulgado pelo INEP desde 2015. Visite as escolas "
+        "antes de decidir — nenhum número aqui recomenda matrícula.",
+        "Fonte: INEP — Censo Escolar, IDEB e Taxas de Rendimento "
+        "Escolar (dados abertos).",
+        f"Projeto: {_URL_PROJETO}",
+        f"Página dos projetos: {_URL_VITRINE}",
+    ]
+    return "\n".join(linhas)
+
+
+def _taxa_aprovacao_quadro(
+    quadro: dict[str, Any], etapa: str
+) -> tuple[float | None, int | None]:
+    rendimento = quadro["rendimento_municipio_rede"]
+    dados = (rendimento.get("etapas") or {}).get(etapa) or {}
+    return dados.get("taxa_aprovacao"), rendimento.get("ano")
+
+
+def _diferencas_familia(
+    quadros: list[dict[str, Any]],
+) -> tuple[list[dict[str, Any]], list[str]]:
+    """Diferenças contra a primeira escola, só quando comparáveis.
+
+    Mesmo indicador, mesmo recorte e — no IDEB e no rendimento — o
+    mesmo ano dos dois lados. Faltante ou ano diferente recusa a
+    diferença, sem campo de diferença e com o motivo; os valores de
+    cada escola continuam no quadro, na ordem informada.
+    """
+    registros: list[dict[str, Any]] = []
+    motivos: list[str] = []
+    base_quadro = quadros[0]
+
+    def registrar(
+        quadro: dict[str, Any],
+        indicador: str,
+        valor_base: float | int | None,
+        valor: float | int | None,
+        *,
+        ano_base: int | None = None,
+        ano: int | None = None,
+        motivo_faltante: str,
+    ) -> None:
+        registro: dict[str, Any] = {
+            "escola": quadro["nome"],
+            "codigo_inep": quadro["codigo_inep"],
+            "base": base_quadro["nome"],
+            "codigo_inep_base": base_quadro["codigo_inep"],
+            "indicador": indicador,
+            "valor_base": valor_base,
+            "valor": valor,
+        }
+        if ano_base is not None or ano is not None:
+            registro["ano_base"] = ano_base
+            registro["ano"] = ano
+        if valor_base is None or valor is None:
+            registro["comparavel"] = False
+            registro["motivo_recusa"] = motivo_faltante
+        elif ano_base is not None and ano is not None and ano_base != ano:
+            registro["comparavel"] = False
+            registro["motivo_recusa"] = (
+                f"anos diferentes dos dois lados ({ano_base} contra "
+                f"{ano}); diferença entre ciclos diferentes não é "
+                "comparação no mesmo recorte"
+            )
+        else:
+            registro["comparavel"] = True
+            registro["diferenca"] = round(valor - valor_base, 2)
+        if not registro["comparavel"]:
+            motivos.append(
+                f"{indicador} de {quadro['nome']} contra "
+                f"{base_quadro['nome']}: {registro['motivo_recusa']}"
+            )
+        registros.append(registro)
+
+    for quadro in quadros[1:]:
+        registrar(
+            quadro,
+            "matriculas_total",
+            base_quadro["matriculas"]["total"],
+            quadro["matriculas"]["total"],
+            motivo_faltante=(
+                "matrículas não declaradas em pelo menos uma das "
+                "escolas; faltante nunca vira zero"
+            ),
+        )
+        for indicador in ("alunos_por_turma", "alunos_por_docente"):
+            registrar(
+                quadro,
+                indicador,
+                base_quadro["pressao"][indicador],
+                quadro["pressao"][indicador],
+                motivo_faltante=(
+                    "razão indisponível em pelo menos uma das "
+                    "escolas (matrículas, turmas ou docentes "
+                    "faltantes, ou lacuna da base); faltante nunca "
+                    "vira zero"
+                ),
+            )
+        etapas_ideb = [
+            etapa
+            for etapa in _ETAPAS_FICHA_SIMPLES
+            if etapa in base_quadro["ideb"] or etapa in quadro["ideb"]
+        ]
+        for etapa in etapas_ideb:
+            dados_base = base_quadro["ideb"].get(etapa) or {}
+            dados = quadro["ideb"].get(etapa) or {}
+            registrar(
+                quadro,
+                f"ideb_{etapa}",
+                dados_base.get("ideb"),
+                dados.get("ideb"),
+                ano_base=dados_base.get("ano"),
+                ano=dados.get("ano"),
+                motivo_faltante=(
+                    "IDEB não divulgado para esta etapa em pelo "
+                    "menos uma das escolas; ausência não é zero"
+                ),
+            )
+        etapas_rendimento = [
+            etapa
+            for etapa in _ETAPAS_FICHA_SIMPLES
+            if etapa
+            in (base_quadro["rendimento_municipio_rede"].get("etapas") or {})
+            or etapa
+            in (quadro["rendimento_municipio_rede"].get("etapas") or {})
+        ]
+        for etapa in etapas_rendimento:
+            valor_base, ano_base = _taxa_aprovacao_quadro(
+                base_quadro, etapa
+            )
+            valor, ano = _taxa_aprovacao_quadro(quadro, etapa)
+            registrar(
+                quadro,
+                f"taxa_aprovacao_municipio_rede_{etapa}",
+                valor_base,
+                valor,
+                ano_base=ano_base,
+                ano=ano,
+                motivo_faltante=(
+                    "taxa de aprovação do município/rede não "
+                    "divulgada para esta etapa em pelo menos um dos "
+                    "lados; ausência não é zero (e a taxa é do "
+                    "município/rede, não da escola)"
+                ),
+            )
+    return registros, motivos
+
+
+def comparar_escolas_da_familia(
+    escolas: list[str] | str,
+    cidade: str = "",
+    uf: str = "",
+    caminho_base: Path | None = None,
+) -> dict[str, Any]:
+    """Compara 2 a 5 escolas pelo nome, com roteiro de visita.
+
+    A família informa os nomes que conhece, com cidade/UF na entrada
+    (``"Nome da Escola, Cidade/UF"``) ou nos parâmetros padrão quando
+    o nome se repete; o código INEP também fecha a desambiguação.
+    Nome ambíguo devolve as candidatas e nenhuma escola é escolhida
+    sozinha; nome sem candidata é dito assim. Resolvidas as escolas,
+    o quadro lado a lado (na ordem informada, sem ranking nem
+    recomendação de matrícula) traz rede, etapas, matrículas, IDEB
+    por etapa com ano e cobertura do município, rendimento do
+    município/rede rotulado como agregado, infraestrutura declarada,
+    pressão (alunos por turma/docente, totais da escola) e contexto
+    da rede — cada indicador com ano, cobertura e faltantes, e
+    faltante nunca vira zero. Diferença contra a primeira escola só
+    quando comparável (mesmo recorte e, no IDEB/rendimento, mesmo
+    ano). Termina com perguntas práticas para visitar cada escola
+    (fato da fonte, lacuna da fonte e pergunta sugerida) e um cartão
+    textual compartilhável com anos, limites e links. Responde sobre
+    a base leve com o diretório de busca e sobre a completa; asset
+    leve anterior à comparação declara infraestrutura e pressão
+    indisponíveis nessa base, sem estimar nada.
+    """
+    if isinstance(escolas, str):
+        entradas = [
+            parte.strip() for parte in escolas.split(";") if parte.strip()
+        ]
+    else:
+        entradas = [str(parte).strip() for parte in (escolas or [])]
+    try:
+        if not 2 <= len(entradas) <= 5:
+            raise _ErroConsulta(
+                "Informe de 2 a 5 escolas para comparar, pelo nome "
+                "(com a cidade/UF quando o nome se repetir, por "
+                "exemplo \"Escola Municipal Alfa, Vitória/ES\"), na "
+                "ordem em que devem aparecer."
+            )
+        pedidos = [
+            _interpretar_entrada_familia(entrada, cidade, uf)
+            for entrada in entradas
+        ]
+    except _ErroConsulta as erro:
+        return {"erro": erro.mensagem, **erro.extras, "fonte": montar_fonte()}
+
+    def consultar(base: _Base) -> dict[str, Any]:
+        ano = base.ano_censo(0)
+        resolucoes = [
+            _resolver_escola_familia(base, ano, pedido)
+            for pedido in pedidos
+        ]
+        resolvidas = [
+            resolucao["escola"]
+            for resolucao in resolucoes
+            if resolucao["situacao"] == "resolvida"
+        ]
+        codigos = [escola["codigo_inep"] for escola in resolvidas]
+        repetida = len(set(codigos)) != len(codigos)
+        resolucoes_publicas = [
+            {
+                chave: valor
+                for chave, valor in resolucao.items()
+                if chave != "escola"
+            }
+            | (
+                {"escola": _candidata_resumida(resolucao["escola"])}
+                if resolucao["situacao"] == "resolvida"
+                else {}
+            )
+            for resolucao in resolucoes
+        ]
+        if len(resolvidas) != len(pedidos) or repetida:
+            motivos = [
+                f"{resolucao['entrada']}: {resolucao['motivo']}"
+                for resolucao in resolucoes
+                if resolucao["situacao"] != "resolvida"
+            ]
+            if repetida:
+                motivos.append(
+                    "a mesma escola foi resolvida mais de uma vez; "
+                    "cada escola entra uma vez só na comparação"
+                )
+            return {
+                "comparacao_disponivel": False,
+                "ano_censo": ano,
+                "escolas_pedidas": entradas,
+                "resolucoes": resolucoes_publicas,
+                "instrucao": (
+                    "Desambigue as entradas acima (cidade/UF na "
+                    "entrada ou código INEP de uma candidata) e "
+                    "chame de novo; nenhuma escola foi escolhida no "
+                    "escuro e nenhuma comparação foi montada com "
+                    "escola trocada."
+                ),
+                "alertas": [
+                    "Comparação não montada: pelo menos uma escola "
+                    "não foi resolvida sem ambiguidade. Só escolas "
+                    "em atividade no Censo mais recente entram; "
+                    "escola paralisada ou extinta não aparece."
+                ],
+                "parcial": True,
+                "parcial_motivos": motivos,
+                "fonte": montar_fonte(
+                    ano_censo=ano,
+                    ano_ideb=base.ano_ideb(),
+                    amostra=len(resolvidas),
+                    metodo=(
+                        "Resolução dos nomes pedidos no Censo mais "
+                        "recente da base (base leve: diretório de "
+                        "busca; base completa: tabela de escolas), "
+                        "só escolas em atividade, todos os termos "
+                        "do nome presentes sem acento nem caixa. "
+                        "Nome exato único ou candidata única "
+                        "resolve; nome ambíguo devolve candidatas "
+                        "com cidade/UF/rede e nenhuma escola é "
+                        "escolhida sozinha."
+                    ),
+                ),
+            }
+
+        infraestrutura_disponivel, pressao_disponivel = (
+            _disponibilidade_comparacao(base)
+        )
+        quadros = [
+            _quadro_escola_familia(
+                base,
+                escola,
+                ano,
+                infraestrutura_disponivel,
+                pressao_disponivel,
+            )
+            for escola in resolvidas
+        ]
+        diferencas, motivos_recusa = _diferencas_familia(quadros)
+        perguntas = [
+            {
+                "codigo_inep": quadro["codigo_inep"],
+                "nome": quadro["nome"],
+                "municipio": quadro["municipio"],
+                "perguntas": _perguntas_visita_escola(quadro, ano),
+            }
+            for quadro in quadros
+        ]
+        anos_rendimento = base.anos_rendimento()
+        ano_rendimento = anos_rendimento[-1] if anos_rendimento else None
+        municipios: list[dict[str, Any]] = []
+        for quadro in quadros:
+            if quadro["municipio"] not in municipios:
+                municipios.append(quadro["municipio"])
+        alertas = [
+            "Comparação sem ranking: as escolas aparecem na ordem "
+            "informada, nenhum indicador ordena escola por "
+            "qualidade e nada aqui recomenda matrícula. IDEB "
+            "reflete contexto socioeconômico e participação, não só "
+            "a escola; visite as escolas antes de decidir.",
+            "Rendimento é o agregado do município e da rede de cada "
+            "escola, rotulado como tal — não é a taxa da escola. "
+            "Sem endereço, bairro ou distância na fonte, e ENEM por "
+            "escola não é divulgado pelo INEP desde 2015.",
+        ]
+        if len(municipios) > 1:
+            alertas.append(
+                "Escolas de municípios diferentes lado a lado: "
+                "rendimento, cobertura do IDEB e contexto da rede "
+                "são de cada município, declarados em cada quadro."
+            )
+        parcial_motivos: list[str] = []
+        if not infraestrutura_disponivel or not pressao_disponivel:
+            parcial_motivos.append(
+                "base leve anterior à comparação de escolas: "
+                "infraestrutura e/ou pressão por escola "
+                "indisponíveis nessa base, declaradas no quadro e "
+                "nunca estimadas do agregado"
+            )
+            alertas.append(
+                "A base leve em cache é anterior à comparação de "
+                "escolas: infraestrutura e pressão por escola "
+                "exigem o asset mais recente (quando a release nova "
+                "trouxer o diretório ampliado) ou a base completa; "
+                "o restante do quadro responde com os mesmos "
+                "números."
+            )
+        resposta: dict[str, Any] = {
+            "comparacao_disponivel": True,
+            "ordem": "ordem informada, sem ranking",
+            "ano_censo": ano,
+            "ano_ideb_mais_recente_base": base.ano_ideb(),
+            "ano_rendimento": ano_rendimento,
+            "escolas_pedidas": entradas,
+            "resolucoes": resolucoes_publicas,
+            "municipios": municipios,
+            "quadro_escolas": quadros,
+            "diferencas_vs_primeira": diferencas,
+            "comparabilidade": {
+                "mesmo_ano_censo": True,
+                "ordem": "ordem informada, sem ranking",
+                "motivos_recusa": motivos_recusa,
+            },
+            "perguntas_para_visita": perguntas,
+            "cartao_textual": _cartao_textual_familia(
+                quadros, perguntas, ano, ano_rendimento, base.tipo
+            ),
+            "alertas": alertas,
+            "cruzamento_sugerido": cruzamento_sugerido(
+                municipios[0]["codigo_ibge"]
+            ),
+            "cruzamentos_sugeridos": [
+                cruzamento_sugerido(municipio["codigo_ibge"])
+                for municipio in municipios
+            ],
+            "fonte": montar_fonte(
+                ano_censo=ano,
+                ano_ideb=base.ano_ideb(),
+                ano_rendimento=ano_rendimento,
+                amostra=len(quadros),
+                metodo=(
+                    "Escolas resolvidas pelo nome (ou código INEP) "
+                    "entre as em atividade do Censo mais recente da "
+                    "base, na ordem informada e sem ranking: rede, "
+                    "etapas derivadas de matrículas declaradas, "
+                    "matrículas, IDEB mais recente divulgado por "
+                    "etapa com ano e cobertura do município, "
+                    "rendimento do município/rede rotulado como "
+                    "agregado, infraestrutura declarada por item e "
+                    "pressão por totais da escola. Cada indicador "
+                    "declara ano, cobertura e faltantes; faltante "
+                    "nunca vira zero e ausência de IDEB é explicada. "
+                    "Diferença contra a primeira escola só quando "
+                    "comparável (mesmo recorte e mesmo ano no "
+                    "IDEB/rendimento); o restante recusa a "
+                    "diferença com o motivo. As perguntas de visita "
+                    "separam fato da fonte, lacuna da fonte e "
+                    "pergunta sugerida."
+                ),
+            ),
+        }
+        if parcial_motivos:
+            resposta["parcial"] = True
+            resposta["parcial_motivos"] = parcial_motivos
         return resposta
 
     return _com_base(
@@ -3753,9 +5126,11 @@ def cobertura_e_metodologia(
             "cache": str(base_leve.caminho_cache()),
             "conteudo": (
                 "agregados por município/rede/etapa e diretório leve "
-                "de busca por nome; lista nominal da cidade, ficha "
-                "completa, pressão por vagas e caminho do aluno "
-                "exigem a base completa"
+                "de busca por nome (com docentes, turmas e "
+                "infraestrutura por escola para a comparação da "
+                "família); lista nominal da cidade, ficha completa, "
+                "pressão por vagas e caminho do aluno exigem a base "
+                "completa"
             ),
         },
     }
@@ -3816,6 +5191,13 @@ def cobertura_e_metodologia(
                 base_local["busca_por_nome_na_base_leve"] = (
                     base_leve.TABELA_BUSCA in base.tabelas
                 )
+                # Asset anterior à comparação: o diretório existe,
+                # mas sem docentes/turmas/infraestrutura por escola.
+                base_local["comparacao_escolas_completa_na_base_leve"] = (
+                    base_leve.TABELA_BUSCA in base.tabelas
+                    and set(base_leve.COLUNAS_BUSCA_COMPARACAO)
+                    <= base.colunas(base_leve.TABELA_BUSCA)
+                )
         finally:
             base.fechar()
     return {
@@ -3825,6 +5207,7 @@ def cobertura_e_metodologia(
             "escolas_da_cidade",
             "ficha_da_escola",
             "buscar_escola_por_nome",
+            "comparar_escolas_da_familia",
             "ideb_da_cidade",
             "infraestrutura_escolar",
             "raio_x_educacao_cidade",
@@ -3896,6 +5279,20 @@ def cobertura_e_metodologia(
             "município/rede, rotulado como agregado); faltante nunca "
             "vira zero e a ordem é por semelhança do nome, nunca por "
             "qualidade.",
+            "Comparação de escolas para a família: 2 a 5 escolas "
+            "pelo nome (cidade/UF na entrada ou código INEP para "
+            "desambiguar; nome ambíguo devolve candidatas e nenhuma "
+            "escola é escolhida sozinha), quadro lado a lado na "
+            "ordem informada e sem ranking — IDEB por etapa com ano "
+            "e cobertura do município, rendimento do município/rede "
+            "rotulado como agregado, infraestrutura declarada, "
+            "pressão por totais da escola e contexto da rede, cada "
+            "indicador com ano, cobertura e faltantes. Diferença só "
+            "quando comparável; perguntas de visita separam fato da "
+            "fonte, lacuna da fonte e pergunta sugerida, e o cartão "
+            "textual mantém anos, limites e links. Asset leve "
+            "anterior à comparação declara infraestrutura e pressão "
+            "indisponíveis nessa base, sem estimar nada.",
         ],
         "limitacoes": list(LIMITACOES),
         "proximo_passo": (

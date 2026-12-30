@@ -4,6 +4,49 @@ Todas as mudanças relevantes deste projeto são registradas aqui, no
 formato [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e o
 versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
 
+## [Não lançado]
+
+### Adicionado
+
+- Ferramenta `comparar_escolas_da_familia` (#9): comparar de 2 a 5
+  escolas pelo nome, com cidade/UF na entrada
+  (`"Escola Municipal Alfa, Vitória/ES"`, também com `—`, `|`, `-` ou
+  parênteses, cidade/UF padrão na chamada ou código INEP) para
+  desambiguar homônimas. Nome ambíguo devolve as candidatas com
+  cidade/UF/rede e nenhuma escola é escolhida sozinha — a comparação
+  não é montada com escola trocada; nome sem candidata e escola
+  paralisada/extinta são ditos assim. Quadro lado a lado na ordem
+  informada, sem ranking de qualidade e sem recomendação de
+  matrícula: rede, etapas, matrículas, IDEB por etapa com ano e
+  cobertura do município (ausência de IDEB explicada, nunca zero),
+  rendimento do município/rede rotulado como agregado,
+  infraestrutura declarada por item (tem / não tem declarado / sem
+  informação), pressão por alunos por turma/docente (totais da
+  escola, não é vaga) e contexto da rede, cada indicador com ano,
+  cobertura e faltantes — faltante nunca vira zero e o nível
+  socioeconômico, que não consta na base, não é estimado. Diferença
+  contra a primeira escola só quando comparável (mesmo recorte e,
+  no IDEB/rendimento, mesmo ano); o restante recusa a diferença com
+  o motivo. Termina com perguntas práticas para visitar cada escola
+  separando fato da fonte, lacuna da fonte e pergunta sugerida
+  (biblioteca, laboratórios, quadra, internet, água e banheiros,
+  acessibilidade, turmas e vagas, IDEB e aprendizagem, rendimento,
+  etapas e continuidade, transporte, merenda e rotina), cartão
+  textual compartilhável com escolas, anos das fontes, limites e
+  links do projeto e da vitrine, e cruzamento sugerido com os
+  projetos irmãos pelo código IBGE, sem um servidor chamar o outro.
+  Exportação Markdown/CSV mantém fonte e limites. Treze ferramentas
+  no total e um quarto roteiro pronto ("Comparar escolas para a
+  família").
+- Diretório leve `escolas_busca` ampliado com docentes, turmas e
+  infraestrutura declarada por escola, para a comparação responder
+  na base leve com os mesmos números da completa. Asset anterior,
+  com o diretório mas sem essas colunas, continua válido: a
+  comparação responde com o restante do quadro e declara
+  infraestrutura e pressão indisponíveis nessa base (parcialidade
+  declarada), sem estimar nada do agregado; o asset ampliado vai
+  anexado à próxima release pelo processo da base leve.
+
 ## [0.11.0] - 2026-12-29
 
 ### Adicionado

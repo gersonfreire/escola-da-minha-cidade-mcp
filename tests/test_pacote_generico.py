@@ -142,11 +142,12 @@ def test_cruzamento_nao_inventa_sem_codigo_valido_nem_em_erro():
 # ---------------------------------------------------------------- roteiros
 
 
-def test_tres_roteiros_registrados():
+def test_quatro_roteiros_registrados():
     prompts = asyncio.run(mcp.list_prompts())
     assert [p.name for p in prompts] == [
         "escolas_da_minha_cidade",
         "como_esta_a_educacao_da_minha_cidade",
+        "comparar_escolas_para_a_familia",
         "comparar_educacao_entre_cidades",
     ]
 
@@ -155,6 +156,9 @@ def test_roteiros_com_ressalvas_e_guarda_contra_invencao():
     textos = [
         roteiros.escolas_da_minha_cidade("Vitória", "ES"),
         roteiros.como_esta_a_educacao_da_minha_cidade("Vitória", "ES"),
+        roteiros.comparar_escolas_da_familia(
+            "Escola Municipal Alfa", "Escola Estadual Beta", "Vitória", "ES"
+        ),
         roteiros.comparar_educacao_entre_cidades("Vitória", "Serra", "ES"),
     ]
     for texto in textos:
@@ -165,9 +169,12 @@ def test_roteiros_com_ressalvas_e_guarda_contra_invencao():
     assert "evolucao_ideb_cidade" in textos[1]
     assert "formato='markdown'" in textos[1]
     assert "cruzamento_sugerido" in textos[1]
-    assert "comparar_educacao_cidades" in textos[2]
-    assert "mesmo ano de Censo e de IDEB" in textos[2]
+    assert "comparar_escolas_da_familia" in textos[2]
     assert "sem ranking" in textos[2]
+    assert "perguntas para a visita" in textos[2]
+    assert "comparar_educacao_cidades" in textos[3]
+    assert "mesmo ano de Censo e de IDEB" in textos[3]
+    assert "sem ranking" in textos[3]
 
 
 def test_ferramenta_expoe_parametro_formato():

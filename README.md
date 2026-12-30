@@ -88,6 +88,9 @@ imediata de ajudar.
    etapa ou de rede, e como isso se compara a cidades do mesmo porte?
 10. Onde fica a escola com este nome — sem eu saber a cidade — e como
     ela é (rede, etapas, IDEB)?
+11. Estou entre duas (ou até cinco) escolas para meu filho: como elas
+    se comparam lado a lado, sem ranking, e o que eu pergunto em cada
+    visita?
 
 Ferramentas: `escolas_da_cidade`, `ficha_da_escola`,
 `buscar_escola_por_nome` (busca nacional pelo nome da escola, sem
@@ -99,6 +102,22 @@ rendimento do município/rede rotulado como agregado; faltante nunca
 vira zero e a ordem é por semelhança do nome, nunca por qualidade —
 responde sobre a base leve com o
 diretório de busca e sobre a completa),
+`comparar_escolas_da_familia` (compara de 2 a 5 escolas pelo nome,
+com cidade/UF na entrada — `"Escola Municipal Alfa, Vitória/ES"` — ou
+código INEP para desambiguar; nome ambíguo devolve as candidatas e
+nenhuma escola é escolhida sozinha. Quadro lado a lado na ordem
+informada, sem ranking nem recomendação de matrícula: rede, etapas,
+matrículas, IDEB por etapa com ano e cobertura do município,
+rendimento do município/rede rotulado como agregado, infraestrutura
+declarada, alunos por turma/docente e contexto da rede, cada
+indicador com ano, cobertura e faltantes — faltante nunca vira zero.
+Diferença contra a primeira escola só quando comparável, com a recusa
+declarada. Termina com perguntas práticas para visitar cada escola
+(fato da fonte, lacuna da fonte e pergunta sugerida: biblioteca,
+laboratórios, acessibilidade, turmas e vagas, transporte, merenda e
+o que a fonte não mostra) e um cartão textual compartilhável com
+anos, limites e links; responde sobre a base leve e sobre a
+completa),
 `ideb_da_cidade`, `infraestrutura_escolar`, `raio_x_educacao_cidade`
 (combinada: escolas por rede e etapa, matrículas/docentes/turmas, IDEB
 por etapa e rede com cobertura de escolas e infraestrutura com
@@ -128,8 +147,9 @@ continuidade na mesma escola e na mesma rede, IDEB e rendimento com
 cobertura e comparação com cidades do mesmo porte na base local, sem
 ranking; matrícula por etapa não é coorte acompanhada nem vaga
 livre) e `cobertura_e_metodologia`,
-com 3 roteiros prontos ("Escolas da minha cidade", "Como está a educação
-da minha cidade" e "Comparar a educação entre cidades") e o pacote
+com 4 roteiros prontos ("Escolas da minha cidade", "Como está a educação
+da minha cidade", "Comparar escolas para a família" e "Comparar a
+educação entre cidades") e o pacote
 genérico dos irmãos ligado: exportação Markdown/CSV (`formato`), pedido
 de estrela uma vez por sessão e `cruzamento_sugerido` nas respostas com
 município.
@@ -143,15 +163,20 @@ de 2025 publicada na 0.10.0; com o diretório de busca por nome da
 completo), com SHA-256 conferido contra o manifesto — e guarda em
 `dados/escolas-leve.db`. Agregados por município e o diretório leve
 das escolas em atividade do Censo mais recente (nome, cidade/UF, rede,
-etapas e IDEB mais recente por etapa) para a busca por nome; nenhum
-microdado de aluno. Resumo de escolas por rede/etapa, busca por nome
-com ficha simples, IDEB, evolução, taxas de rendimento,
-infraestrutura, raio-x e comparação respondem sobre ela, com os
-mesmos números da base completa; lista nominal de escolas da cidade,
-ficha completa da escola, pressão por vagas e caminho do aluno
-exigem a base completa, com recusa declarada. Asset leve antigo, sem
-o diretório de busca, continua válido para as consultas de cidade e a
-busca por nome nele recusa com instrução. Toda resposta declara em
+etapas, matrículas, docentes, turmas, infraestrutura declarada e IDEB
+mais recente por etapa) para a busca por nome e para a comparação de
+escolas da família; nenhum microdado de aluno. Resumo de escolas por
+rede/etapa, busca por nome com ficha simples, comparação de escolas
+da família, IDEB, evolução, taxas de rendimento, infraestrutura,
+raio-x e comparação entre cidades respondem sobre ela, com os mesmos
+números da base completa; lista nominal de escolas da cidade, ficha
+completa da escola, pressão por vagas e caminho do aluno exigem a
+base completa, com recusa declarada. Asset leve antigo, sem o
+diretório de busca, continua válido para as consultas de cidade e a
+busca por nome nele recusa com instrução; asset com o diretório, mas
+anterior à comparação de escolas, responde a comparação declarando
+infraestrutura e pressão por escola indisponíveis nessa base, sem
+estimar nada do agregado. Toda resposta declara em
 `fonte.base`
 qual base respondeu e a edição dos dados; falha de download é erro
 claro com o caminho manual, nunca número inventado.
@@ -314,7 +339,7 @@ MCP_TRANSPORT=http escola-da-minha-cidade-mcp
 
 Por padrão ele escuta só em `127.0.0.1:8000`, com o endpoint MCP em
 `/mcp` e a rota aberta `GET /health` (status, versão e se a base está no
-lugar — nunca caminho nem credencial). As doze ferramentas respondem
+lugar — nunca caminho nem credencial). As treze ferramentas respondem
 igual ao stdio, sobre a base local de quem opera, e são só de leitura:
 quem chama não escreve nada.
 
@@ -347,7 +372,7 @@ protege de outro jeito, como uma rede privada):
   endpoint e a audiência exigida no token; `MCP_OAUTH_SCOPES` pode
   exigir escopos de todo token. Não há servidor de autorização, contas
   nem cobrança aqui: OAuth é só autenticação, quem entra chama as
-  mesmas doze ferramentas, e o modo local/stdio continua gratuito e
+  mesmas treze ferramentas, e o modo local/stdio continua gratuito e
   completo, sem OAuth nenhum. Exemplo:
 
   ```bash

@@ -65,6 +65,34 @@ def como_esta_a_educacao_da_minha_cidade(cidade: str, uf: str = "") -> str:
     )
 
 
+def comparar_escolas_da_familia(
+    escola_a: str, escola_b: str, cidade: str = "", uf: str = ""
+) -> str:
+    onde = f" em {cidade}, {uf}" if cidade and uf else ""
+    return (
+        f"Compare as escolas {escola_a} e {escola_b}{onde} com "
+        "comparar_escolas_da_familia, informando a cidade/UF em cada "
+        "entrada quando o nome se repetir. Se a resposta disser que "
+        "um nome é ambíguo, apresente as candidatas com cidade/UF e "
+        "rede e pergunte qual é a escola — não escolha sozinho. "
+        "Apresente o quadro lado a lado na ordem informada, sem "
+        "ranking e sem recomendar matrícula: rede, etapas, "
+        "matrículas, IDEB por etapa com ano e cobertura, rendimento "
+        "do município/rede rotulado como agregado, infraestrutura "
+        "declarada e alunos por turma/docente com o método. "
+        "Diferença recusada (comparavel=false) é dita com o motivo, "
+        "nunca calculada por fora. Termine com as perguntas para a "
+        "visita de cada escola, separando fato da fonte, lacuna da "
+        "fonte e pergunta sugerida, e ofereça o cartão textual "
+        "compartilhável como veio, com anos, limites e links. Se a "
+        "pessoa pedir relatório ou planilha, chame com "
+        "formato='markdown' ou 'csv' e apresente o campo conteudo "
+        "como veio. "
+        + _GUARDA
+        + _RESSALVAS
+    )
+
+
 def comparar_educacao_entre_cidades(
     cidade_a: str, cidade_b: str, uf: str = ""
 ) -> str:

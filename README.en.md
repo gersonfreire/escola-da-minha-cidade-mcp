@@ -93,6 +93,9 @@ help.
    cities?
 10. Where is the school with this name — without my knowing the city —
     and what is it like (network, stages, IDEB)?
+11. I am choosing between two (or up to five) schools for my child:
+    how do they compare side by side, with no ranking, and what
+    should I ask on each visit?
 
 Tools: `escolas_da_cidade`, `ficha_da_escola`,
 `buscar_escola_por_nome` (nationwide search by school name, without
@@ -103,7 +106,24 @@ stages, declared enrollments, most recent published IDEB per stage and
 municipality/network performance rates labeled as an aggregate; missing
 data never becomes zero and ordering is by name similarity, never by
 quality; answers from the light database
-with the search directory and from the full one), `ideb_da_cidade`,
+with the search directory and from the full one),
+`comparar_escolas_da_familia` (compares 2 to 5 schools by name, with
+city/state in each entry — `"Escola Municipal Alfa, Vitória/ES"` — or
+the INEP code to disambiguate; an ambiguous name returns the
+candidates and no school is picked alone. Side-by-side table in the
+order given, with no ranking and no enrollment recommendation:
+network, stages, enrollments, IDEB per stage with year and
+municipality coverage, municipality/network performance rates
+labeled as an aggregate, declared infrastructure, students per
+class/teacher and network context, every indicator with year,
+coverage and missing data — missing never becomes zero. Differences
+against the first school only when comparable, with the refusal
+declared. Ends with practical questions for visiting each school
+(source fact, source gap and suggested question: library, labs,
+accessibility, classes and seats, transport, meals and what the
+source does not show) plus a shareable text card with years, limits
+and links; answers from the light and the full database),
+`ideb_da_cidade`,
 `infraestrutura_escolar`, `raio_x_educacao_cidade` (combined: schools
 by network and stage, enrollments/teachers/classes, IDEB by stage and
 network with school coverage, and infrastructure with explicit
@@ -133,7 +153,7 @@ duration-adjusted ratios between stages, continuity within the same
 school and network, IDEB and performance rates with coverage, and a
 comparison with similar-sized cities in the local database, with no
 ranking; enrollment by stage is neither a tracked cohort nor an open
-seat) and `cobertura_e_metodologia`, plus 3
+seat) and `cobertura_e_metodologia`, plus 4
 ready-made prompts and the siblings' generic package wired in:
 Markdown/CSV export (`formato`), a star request once per session, and
 `cruzamento_sugerido` on answers mentioning a municipality. Tool names
@@ -148,16 +168,21 @@ directory in 0.11.0, about 24.9 MB measured in the same edition,
 versus about 840 MB for the full pipeline), with its SHA-256 checked
 against the manifest — and caches it at `dados/escolas-leve.db`.
 Municipality aggregates plus a light directory of schools in activity
-in the most recent Census (name, city/state, network, stages and most
-recent IDEB per stage) for name search; no student microdata. School
-summary by network/stage, name search with the simple record, IDEB,
-evolution, performance rates, infrastructure, city x-ray and city
-comparison answer from it with the same numbers as the full database;
-the nominal city school list, the full school record, seat-pressure
-and student-path tools require the full database, with the refusal
-declared. An older light asset without the search directory stays
-valid for city queries, and name search on it refuses with
-instructions. Every answer
+in the most recent Census (name, city/state, network, stages,
+enrollments, teachers, classes, declared infrastructure and most
+recent IDEB per stage) for name search and for the family school
+comparison; no student microdata. School summary by network/stage,
+name search with the simple record, the family school comparison,
+IDEB, evolution, performance rates, infrastructure, city x-ray and
+city comparison answer from it with the same numbers as the full
+database; the nominal city school list, the full school record,
+seat-pressure and student-path tools require the full database, with
+the refusal declared. An older light asset without the search
+directory stays valid for city queries, and name search on it refuses
+with instructions; an asset with the directory but older than the
+school comparison answers the comparison declaring per-school
+infrastructure and pressure unavailable in that database, estimating
+nothing from the aggregate. Every answer
 states in `fonte.base` which database answered and the data edition; a
 download failure is a clear error with the manual path, never an
 invented number. `ESCOLA_DA_MINHA_CIDADE_BASE_LEVE=0` turns the
@@ -312,7 +337,7 @@ MCP_TRANSPORT=http escola-da-minha-cidade-mcp
 
 By default it listens only on `127.0.0.1:8000`, with the MCP endpoint at
 `/mcp` and an open `GET /health` route (status, version and whether the
-database is in place — never a path or a credential). All twelve tools
+database is in place — never a path or a credential). All thirteen tools
 answer exactly as over stdio, on the operator's local database, and they
 are read-only: callers write nothing.
 
@@ -344,7 +369,7 @@ another way, such as a private network):
   canonical public URL and the audience required in the token;
   `MCP_OAUTH_SCOPES` can require scopes on every token. There is no
   authorization server, no accounts and no charging here: OAuth is
-  authentication only, whoever gets in calls the same twelve tools, and
+  authentication only, whoever gets in calls the same thirteen tools, and
   local/stdio mode stays free and complete, with no OAuth at all.
 
 Token and secret path can be combined; then both are required. OAuth

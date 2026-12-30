@@ -12,7 +12,10 @@ Fila vazia.
 
 Pressão por vagas (#5) e caminho do aluno (#6) foram publicados na
 0.9.0, a base leve (#7) na 0.10.0 e a busca nacional por nome da
-escola (#8) na 0.11.0, com `escolas-leve.db.gz` +
+escola (#8) na 0.11.0. A comparação de escolas para a família (#9)
+está implementada na main, ainda sem release, com o diretório leve
+ampliado (docentes, turmas e infraestrutura por escola) para
+acompanhar o asset da próxima versão, com `escolas-leve.db.gz` +
 `escolas-leve.json` anexados a cada release (ver "Já feito"). O
 workflow "Base leve da release" (`.github/workflows/base-leve.yml`,
 desenhado em `docs/base-leve.md`) está no repositório e automatiza a
@@ -31,6 +34,25 @@ versão, pelo workflow ou pelo passo manual equivalente.
   2025 não traz endereço, bairro nem CEP.
 
 ## Já feito
+
+- Comparar escolas pelo nome com roteiro de visita para famílias
+  (#9), implementado na main e ainda sem release: ferramenta
+  `comparar_escolas_da_familia` (2 a 5 escolas pelo nome, com
+  cidade/UF na entrada ou código INEP para desambiguar; nome ambíguo
+  devolve candidatas e nenhuma escola é escolhida sozinha), quadro
+  lado a lado na ordem informada e sem ranking — IDEB por etapa com
+  ano e cobertura do município, rendimento do município/rede
+  rotulado como agregado, infraestrutura declarada, pressão por
+  totais da escola e contexto da rede, cada indicador com ano,
+  cobertura e faltantes, diferença só quando comparável —, perguntas
+  práticas para a visita de cada escola separando fato da fonte,
+  lacuna da fonte e pergunta sugerida, e cartão textual
+  compartilhável com anos, limites e links. Diretório leve
+  `escolas_busca` ampliado com docentes, turmas e infraestrutura por
+  escola para a comparação responder na base leve; asset anterior
+  declara infraestrutura e pressão indisponíveis nessa base, sem
+  estimar nada. Limite honesto: o asset ampliado só chega ao cliente
+  com a próxima release, e a issue fecha na publicação.
 
 - Busca nacional por nome da escola (#8), publicada na 0.11.0:
   ferramenta `buscar_escola_por_nome` (todos os termos do nome sem

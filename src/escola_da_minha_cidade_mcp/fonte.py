@@ -33,10 +33,13 @@ LIMITACOES = [
     "A base leve (primeira consulta, sem baixar o INEP) tem "
     "agregados por município/rede/etapa e o diretório leve de busca "
     "por nome das escolas em atividade do Censo mais recente: a busca "
-    "por nome e a ficha simples respondem sobre ela, mas a lista "
-    "nominal da cidade, a ficha completa, pressão por vagas e "
-    "caminho do aluno exigem a base completa do pipeline. Toda "
-    "resposta declara qual base respondeu e a edição dos dados.",
+    "por nome, a ficha simples e a comparação de escolas da família "
+    "respondem sobre ela (asset anterior à comparação declara "
+    "infraestrutura e pressão por escola indisponíveis nessa base, "
+    "sem estimar nada), mas a lista nominal da cidade, a ficha "
+    "completa, pressão por vagas e caminho do aluno exigem a base "
+    "completa do pipeline. Toda resposta declara qual base respondeu "
+    "e a edição dos dados.",
 ]
 
 PROJETOS_IRMAOS = [
