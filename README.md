@@ -13,19 +13,30 @@ Servidor MCP (Model Context Protocol) sobre os dados abertos do INEP: Censo
 Escolar e IDEB por escola, rede e município. Projeto independente e não
 oficial, sem vínculo com o INEP.
 
-> **Versão 0.10.0 (29/12/2026)** — publicação no GitHub, no
+> **Versão 0.11.0 (29/12/2026)** — publicação no GitHub, no
 > PyPI (`escola-da-minha-cidade-mcp`) e no registro oficial de
-> servidores MCP, com a base leve pré-agregada (#7) anexada à
-> release para a primeira consulta sem baixar o INEP (~16,5 MB,
-> só agregados por município/rede/etapa, SHA-256 conferido
-> contra o manifesto), as ferramentas `pressao_por_vagas_cidade`
+> servidores MCP, com a ferramenta `buscar_escola_por_nome` (#8):
+> busca nacional pelo nome da escola, sem precisar saber a
+> cidade, com desambiguação por cidade/UF/rede e ficha simples
+> (rede, etapas, matrículas declaradas, IDEB mais recente
+> divulgado por etapa e rendimento do município/rede rotulado
+> como agregado; faltante nunca vira zero, ordem por semelhança
+> do nome, nunca por qualidade) — doze ferramentas no total. A
+> base leve pré-agregada (#7) anexada à release para a primeira
+> consulta sem baixar o INEP ganha o diretório leve de busca
+> `escolas_busca` (escolas em atividade do Censo mais recente;
+> ~24,9 MB medidos na edição de 2025, contra ~16,5 MB sem o
+> diretório, SHA-256 conferido contra o manifesto; asset antigo
+> sem o diretório continua válido para as consultas de cidade e
+> a busca nele recusa com instrução), ao lado das ferramentas
+> `pressao_por_vagas_cidade`
 > (onde a rede está mais pressionada, por rede e etapa, sem
 > promessa de vaga) e `caminho_do_aluno_cidade` (onde a trajetória
 > aperta ao trocar de etapa ou de rede, com comparação a cidades
-> do mesmo porte) — onze ferramentas no total —, o OAuth 2.1 como
+> do mesmo porte), o OAuth 2.1 como
 > *resource server* no modo HTTP
 > (sem cobrança: o modo local/stdio continua gratuito e completo,
-> com as onze ferramentas), o download automático das taxas de
+> com as doze ferramentas), o download automático das taxas de
 > rendimento ligado e conferido contra o arquivo real da edição de
 > 2025, a validação real do Censo Escolar e do IDEB registrada, a
 > ferramenta `rendimento_escolar_cidade` (aprovação, reprovação e
@@ -86,7 +97,7 @@ desambiguação por cidade/UF/rede e ficha simples com rede, etapas,
 matrículas declaradas, IDEB mais recente divulgado por etapa e
 rendimento do município/rede rotulado como agregado; faltante nunca
 vira zero e a ordem é por semelhança do nome, nunca por qualidade —
-na `main`, ainda não lançada; responde sobre a base leve com o
+responde sobre a base leve com o
 diretório de busca e sobre a completa),
 `ideb_da_cidade`, `infraestrutura_escolar`, `raio_x_educacao_cidade`
 (combinada: escolas por rede e etapa, matrículas/docentes/turmas, IDEB
@@ -128,7 +139,7 @@ município.
 Sem base local, a primeira consulta baixa **uma única vez** a base
 leve por município/rede/etapa — asset da release (~16,5 MB na edição
 de 2025 publicada na 0.10.0; com o diretório de busca por nome da
-`main`, ~24,9 MB medidos na mesma edição, contra ~840 MB do pipeline
+0.11.0, ~24,9 MB medidos na mesma edição, contra ~840 MB do pipeline
 completo), com SHA-256 conferido contra o manifesto — e guarda em
 `dados/escolas-leve.db`. Agregados por município e o diretório leve
 das escolas em atividade do Censo mais recente (nome, cidade/UF, rede,

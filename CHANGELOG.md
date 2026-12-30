@@ -4,7 +4,7 @@ Todas as mudanças relevantes deste projeto são registradas aqui, no
 formato [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e o
 versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
 
-## [Não lançado]
+## [0.11.0] - 2026-12-29
 
 ### Adicionado
 
@@ -29,8 +29,12 @@ versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
   diretório; 180.540 escolas). A tabela é opcional na validação:
   asset antigo do formato 1 continua válido para as consultas de
   cidade e a busca por nome nele recusa com instrução, sem estimar
-  resultado dos agregados. O asset com o diretório vai anexado à
-  próxima release, pelo mesmo processo da base leve.
+  resultado dos agregados. O asset com o diretório vai anexado a
+  esta release, pelo mesmo processo da base leve (workflow
+  "Base leve da release" ou passo manual equivalente): como o
+  cliente baixa da release mais recente, os dois assets
+  (`escolas-leve.db.gz` e `escolas-leve.json`) precisam acompanhar
+  cada release nova.
 
 ## [0.10.0] - 2026-12-29
 
@@ -336,7 +340,8 @@ versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
   Dependabot semanal e OpenSSF Scorecard. Primeira publicação no
   GitHub, no PyPI e no registro oficial de servidores MCP.
 
-[Não lançado]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/compare/v0.10.0...HEAD
+[Não lançado]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/releases/tag/v0.11.0
 [0.10.0]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/releases/tag/v0.10.0
 [0.9.0]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/releases/tag/v0.9.0
 [0.8.0]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/releases/tag/v0.8.0

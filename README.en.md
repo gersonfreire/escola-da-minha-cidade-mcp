@@ -14,18 +14,30 @@ School Census (Censo Escolar) and IDEB results by school, school network
 and municipality. An independent, unofficial project, not affiliated with
 INEP.
 
-> **Version 0.10.0 (2026-12-29)** — release on GitHub, PyPI
+> **Version 0.11.0 (2026-12-29)** — release on GitHub, PyPI
 > (`escola-da-minha-cidade-mcp`) and the official MCP server registry,
-> with the pre-aggregated light database (#7) attached to the
-> release so the first query answers without downloading INEP
-> (~16.5 MB, municipality/network/stage aggregates only, SHA-256
-> checked against the manifest), the `pressao_por_vagas_cidade` tool (where the network is
+> with the `buscar_escola_por_nome` tool (#8): nationwide search
+> by school name, without needing to know the city, with
+> disambiguation by city/state/network and a simple record
+> (network, stages, declared enrollments, most recent published
+> IDEB per stage and municipality/network performance rates
+> labeled as an aggregate; missing data never becomes zero and
+> ordering is by name similarity, never by quality) — twelve
+> tools in total. The pre-aggregated light database (#7)
+> attached to the release so the first query answers without
+> downloading INEP gains the light name-search directory
+> `escolas_busca` (schools in activity in the most recent
+> Census; about 24.9 MB measured in the 2025 edition, versus
+> about 16.5 MB without the directory, SHA-256 checked against
+> the manifest; an older asset without the directory stays valid
+> for city queries and name search on it refuses with
+> instructions), alongside the `pressao_por_vagas_cidade` tool (where the network is
 > under the most pressure, by network and stage, without promising
 > an open seat) and the `caminho_do_aluno_cidade` tool (where the
 > student's path tightens when changing stage or network, compared
-> with similar-sized cities) — eleven tools in total —, OAuth 2.1 as
+> with similar-sized cities), OAuth 2.1 as
 > a *resource server* in HTTP mode (no charging:
-> the local/stdio mode stays free and complete, with all eleven
+> the local/stdio mode stays free and complete, with all twelve
 > tools), automatic download of the performance rates wired up and
 > checked against the real 2025 edition file, the real School
 > Census and IDEB validation recorded, the
@@ -90,7 +102,7 @@ disambiguation by city/state/network and a simple record with network,
 stages, declared enrollments, most recent published IDEB per stage and
 municipality/network performance rates labeled as an aggregate; missing
 data never becomes zero and ordering is by name similarity, never by
-quality — on `main`, not yet released; answers from the light database
+quality; answers from the light database
 with the search directory and from the full one), `ideb_da_cidade`,
 `infraestrutura_escolar`, `raio_x_educacao_cidade` (combined: schools
 by network and stage, enrollments/teachers/classes, IDEB by stage and
@@ -132,7 +144,7 @@ and answers are in Portuguese, like the sibling projects.
 With no local database, the first query downloads **once** the light
 database by municipality/network/stage — a release asset (about
 16.5 MB in the 2025 edition published in 0.10.0; with the name-search
-directory on `main`, about 24.9 MB measured in the same edition,
+directory in 0.11.0, about 24.9 MB measured in the same edition,
 versus about 840 MB for the full pipeline), with its SHA-256 checked
 against the manifest — and caches it at `dados/escolas-leve.db`.
 Municipality aggregates plus a light directory of schools in activity

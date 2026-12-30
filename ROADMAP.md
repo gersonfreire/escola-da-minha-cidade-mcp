@@ -8,20 +8,17 @@ projetos irmãos. A fila é renumerada conforme os itens concluem.
 | Prioridade | Item | Tipo | Valor | Complexidade |
 |---|---|---|---|---|
 
-| 1 | Workflow "Base leve da release" no repositório (#7) — asset anexado à 0.10.0, falta adicionar o workflow para automatizar nas próximas | feat | 5 | 4 |
+Fila vazia.
 
 Pressão por vagas (#5) e caminho do aluno (#6) foram publicados na
-0.9.0 e a base leve (#7) na 0.10.0, com `escolas-leve.db.gz` +
-`escolas-leve.json` anexados à release (ver "Já feito"). A busca
-nacional por nome da escola (#8) está na `main`, ainda não lançada,
-com o diretório leve de busca na base leve — o asset com o diretório
-(~24,9 MB medidos na edição de 2025) vai anexado à próxima release.
-O que segue
-pendente é adicionar ao repositório o workflow "Base leve da release"
-(desenhado em `docs/base-leve.md`) para automatizar a geração e o
-anexo do asset a cada release nova — o cliente baixa da release mais
-recente, então o anexo precisa se repetir a cada versão, pelo
-workflow ou pelo passo manual equivalente.
+0.9.0, a base leve (#7) na 0.10.0 e a busca nacional por nome da
+escola (#8) na 0.11.0, com `escolas-leve.db.gz` +
+`escolas-leve.json` anexados a cada release (ver "Já feito"). O
+workflow "Base leve da release" (`.github/workflows/base-leve.yml`,
+desenhado em `docs/base-leve.md`) está no repositório e automatiza a
+geração e o anexo do asset a cada release nova — o cliente baixa da
+release mais recente, então o anexo precisa se repetir a cada
+versão, pelo workflow ou pelo passo manual equivalente.
 
 ## Fora do MVP, com motivo
 
@@ -35,7 +32,7 @@ workflow ou pelo passo manual equivalente.
 
 ## Já feito
 
-- Busca nacional por nome da escola (#8), na `main` ainda não lançada:
+- Busca nacional por nome da escola (#8), publicada na 0.11.0:
   ferramenta `buscar_escola_por_nome` (todos os termos do nome sem
   acento nem caixa, só escolas em atividade no Censo mais recente,
   desambiguação por cidade/UF/rede, ficha simples com rede, etapas,
@@ -44,10 +41,10 @@ workflow ou pelo passo manual equivalente.
   ordem por semelhança do nome, nunca por qualidade) e diretório leve
   `escolas_busca` na base leve (180.540 escolas em atividade na edição
   de 2025, asset medido em ~24,9 MB), com asset antigo sem o diretório
-  seguindo válido para as consultas de cidade. Limite honesto: o asset
-  com o diretório só chega a quem instala na próxima release; até lá,
-  a busca sobre o asset publicado recusa com instrução e a base
-  completa responde.
+  seguindo válido para as consultas de cidade. Limite honesto: a
+  busca sobre um asset antigo, sem o diretório, recusa com instrução
+  e a base completa responde; o asset com o diretório acompanha a
+  release da 0.11.0 pelo processo da base leve.
 
 - Pressão por vagas (#5) e caminho do aluno (#6), publicados na
   0.9.0: ferramentas `pressao_por_vagas_cidade` (alunos
@@ -210,3 +207,15 @@ workflow ou pelo passo manual equivalente.
   em `fonte.base`. Limite honesto: o workflow de geração do asset
   ainda não está no repositório; o anexo é repetido a cada release,
   pelo workflow quando entrar ou pelo passo manual.
+- 0.11.0 (29/12/2026): publicação no GitHub, no PyPI e no registro
+  oficial de servidores MCP, com a ferramenta
+  `buscar_escola_por_nome` (#8) — doze ferramentas no total, fila
+  vazia — e o diretório leve de busca `escolas_busca` na base leve
+  (180.540 escolas em atividade na edição de 2025, asset medido em
+  ~24,9 MB), com `escolas-leve.db.gz` + `escolas-leve.json`
+  acompanhando a release pelo workflow "Base leve da release", já
+  no repositório, ou pelo passo manual equivalente. Limites
+  honestos: asset antigo sem o diretório segue válido para as
+  consultas de cidade e a busca nele recusa com instrução; faltante
+  nunca vira zero e a ordem é por semelhança do nome, nunca por
+  qualidade.
