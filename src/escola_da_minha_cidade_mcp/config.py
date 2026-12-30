@@ -37,9 +37,10 @@ def _ligado(nome: str, padrao: bool = True) -> bool:
 @dataclass(frozen=True)
 class Config:
     # Arquivo SQLite com a base tratada do Censo Escolar e do IDEB.
-    # None = procura a base no caminho padrão do pipeline (dados/escolas.db);
-    # sem base, as ferramentas explicam como gerar com
-    # escola-da-minha-cidade-atualizar.
+    # None = base completa no caminho padrão do pipeline
+    # (dados/escolas.db), senão cache/download da base leve
+    # pré-agregada (base_leve.py); sem nenhuma, as ferramentas explicam
+    # como gerar com escola-da-minha-cidade-atualizar.
     caminho_base: Path | None = None
     transporte: str = "stdio"
     # Modo HTTP (só com transporte http): endereço, porta e caminho do

@@ -6,6 +6,29 @@ versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Não lançado]
 
+### Adicionado
+
+- Base leve pré-agregada para a primeira consulta sem baixar o INEP
+  (#7): sem base completa local, a primeira consulta de cidade baixa
+  uma única vez o asset da release (`escolas-leve.db.gz`, ~16,5 MB na
+  edição de 2025, contra ~840 MB do pipeline), confere o SHA-256
+  contra o manifesto (`escolas-leve.json`), valida o SQLite e guarda
+  em cache (`dados/escolas-leve.db`). Só agregados por
+  município/rede/etapa — escolas em atividade agregadas, IDEB e taxas
+  de rendimento por município e cobertura do IDEB agregada; nenhuma
+  linha de escola nem microdado, faltante nunca vira zero. Resumo de
+  escolas, IDEB, evolução, rendimento, infraestrutura, raio-x e
+  comparação respondem com os mesmos números da base completa; lista
+  nominal, ficha da escola, pressão por vagas e caminho do aluno
+  exigem a base completa, com recusa declarada. A base completa tem
+  precedência, toda resposta declara em `fonte.base` qual base
+  respondeu e a edição dos dados, e falha de download é erro claro com
+  o caminho manual. `ESCOLA_DA_MINHA_CIDADE_BASE_LEVE=0` desliga o
+  download; comando `escola-da-minha-cidade-base-leve`
+  (`gerar`/`baixar`) e workflow manual de release geram e anexam o
+  asset de forma reproduzível. Desenho em `docs/base-leve.md`. O asset
+  passa a responder de verdade quando anexado à release publicada.
+
 ## [0.9.0] - 2026-12-29
 
 ### Adicionado

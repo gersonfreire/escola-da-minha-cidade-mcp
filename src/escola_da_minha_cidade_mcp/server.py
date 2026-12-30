@@ -1,7 +1,9 @@
 """Servidor MCP das escolas e do IDEB da cidade (dados abertos do INEP).
 
-Onze ferramentas sobre a base local gerada pelo pipeline de
-ingestão (`escola-da-minha-cidade-atualizar`): escolas da cidade, ficha
+Onze ferramentas sobre a base local — completa, gerada pelo pipeline
+de ingestão (`escola-da-minha-cidade-atualizar`), ou leve
+pré-agregada por município, baixada uma única vez na primeira consulta
+sem base completa (`base_leve.py`, docs/base-leve.md): escolas da cidade, ficha
 da escola, IDEB da cidade, evolução do IDEB entre ciclos, rendimento
 escolar da cidade, infraestrutura escolar, raio-x da educação da cidade, comparar a
 educação entre cidades, pressão por vagas da cidade, caminho do aluno
@@ -9,7 +11,8 @@ na cidade e cobertura/metodologia. Transportes: stdio (padrão, clientes
 locais) e HTTP protegido opcional (`servidor_http.py`, com token por
 usuário, token compartilhado, caminho secreto e/ou OAuth 2.1 como
 resource server de um emissor externo, sem contas nem cobrança). Nada aqui inventa
-dado: sem base gerada, a resposta diz isso e instrui como gerar.
+dado: sem base e sem download da leve, a resposta diz isso e instrui
+como gerar; toda resposta declara qual base respondeu.
 """
 
 from __future__ import annotations
@@ -213,9 +216,11 @@ def _com_formato(ferramenta: str):
     title="Escolas da cidade",
     description=(
         "Escolas em atividade do município (nome+UF ou código IBGE), por "
-        "rede e etapa, com matrículas, docentes, turmas e infraestrutura "
-        "resumida; resumo por rede e etapa e ordem neutra por nome, sem "
-        "ranking. Ano do Censo declarado. Aceita formato='markdown' ou 'csv'."
+        "rede e etapa, com matrículas, docentes e turmas; resumo por rede "
+        "e etapa, ordem neutra, sem ranking, ano do Censo declarado. Sem "
+        "base completa, a primeira consulta baixa a base leve agregada "
+        "por município (sem lista nominal). Aceita formato='markdown' "
+        "ou 'csv'."
     ),
     annotations=LEITURA,
 )
@@ -241,7 +246,9 @@ def escolas_da_cidade(
         "Uma escola pelo código INEP ou por nome+cidade: rede, situação, "
         "etapas, matrículas, turmas, docentes, alunos por turma, "
         "infraestrutura e série do IDEB quando divulgada. Nome ambíguo "
-        "devolve candidatos. Aceita formato='markdown' ou 'csv'."
+        "devolve candidatos. Exige a base completa do pipeline; na base "
+        "leve pré-agregada a recusa é declarada. Aceita "
+        "formato='markdown' ou 'csv'."
     ),
     annotations=LEITURA,
 )
@@ -406,11 +413,11 @@ def rendimento_escolar_cidade(
     title="Pressão por vagas na cidade",
     description=(
         "Onde a rede escolar da cidade está mais pressionada, por rede "
-        "e etapa no mesmo ano do Censo: alunos por turma e por docente "
-        "(razão pareada), tamanho médio/mediano, percentual acima da "
-        "mediana da cidade, concentração e infraestrutura do grupo "
-        "mais pressionado, com denominador explícito. Não promete vaga "
-        "livre nem ordena por qualidade. Aceita formato='markdown' ou 'csv'."
+        "e etapa: alunos por turma/docente (razão pareada), tamanho "
+        "médio/mediano, concentração e infraestrutura do grupo mais "
+        "pressionado, com denominador explícito. Não promete vaga nem "
+        "ordena por qualidade. Exige a base completa. Aceita "
+        "formato='markdown' ou 'csv'."
     ),
     annotations=LEITURA,
 )
@@ -433,11 +440,11 @@ def pressao_por_vagas_cidade(
     title="Caminho do aluno na cidade",
     description=(
         "Onde a trajetória escolar aperta na cidade: funil de "
-        "matrículas por etapa e rede, escolas que oferecem cada etapa, "
-        "razão entre etapas bruta e ajustada pela duração, continuidade "
-        "na mesma escola/rede, IDEB e rendimento com cobertura e "
-        "comparação com cidades do mesmo porte, sem ranking. Não é "
-        "coorte nem promessa de vaga. Aceita formato='markdown' ou 'csv'."
+        "matrículas por etapa e rede, razão entre etapas bruta e "
+        "ajustada pela duração, continuidade na mesma escola/rede, IDEB "
+        "e rendimento com cobertura e cidades do mesmo porte, sem "
+        "ranking. Não é coorte nem promessa de vaga. Exige a base "
+        "completa. Aceita formato='markdown' ou 'csv'."
     ),
     annotations=LEITURA,
 )
@@ -523,6 +530,7 @@ async def saude(request: Any) -> Any:
         configurada.is_file()
         if configurada is not None
         else consultas.DESTINO_PADRAO.is_file()
+        or consultas.base_leve.cache_valido() is not None
     )
     return JSONResponse(
         {

@@ -136,6 +136,12 @@ def _linhas_fonte(fonte: dict[str, Any] | None) -> list[str]:
         linhas.append(f"Ano do IDEB: {fonte['ano_ideb']}")
     if fonte.get("ano_rendimento") is not None:
         linhas.append(f"Ano das taxas de rendimento: {fonte['ano_rendimento']}")
+    base = fonte.get("base")
+    if isinstance(base, dict) and base.get("tipo"):
+        linhas.append(
+            f"Base utilizada: {base['tipo']}"
+            + (f" ({base['rotulo']})" if base.get("rotulo") else "")
+        )
     if fonte.get("amostra") is not None:
         linhas.append(f"Amostra: {fonte['amostra']} registro(s)")
     if fonte.get("metodo"):

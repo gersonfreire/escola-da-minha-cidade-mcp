@@ -35,8 +35,10 @@ oficial, sem vínculo com o INEP.
 > pipeline de ingestão com as ferramentas do MVP, o raio-x da
 > educação da cidade, a comparação entre cidades e a evolução do
 > IDEB entre ciclos funciona sobre a base local. Instalação:
-> `uvx escola-da-minha-cidade-mcp` (transporte stdio), gerando a base
-> antes com `escola-da-minha-cidade-atualizar`.
+> `uvx escola-da-minha-cidade-mcp` (transporte stdio); sem base local,
+> a primeira consulta baixa a base leve pré-agregada (seção abaixo) e
+> a base completa continua disponível com
+> `escola-da-minha-cidade-atualizar`.
 > Veja o [ROADMAP.md](ROADMAP.md).
 
 Se este projeto for útil para você, **dê uma estrela no repositório**:
@@ -107,10 +109,29 @@ genérico dos irmãos ligado: exportação Markdown/CSV (`formato`), pedido
 de estrela uma vez por sessão e `cruzamento_sugerido` nas respostas com
 município.
 
-## Como gerar a base local
+## Primeira consulta: base leve pré-agregada
+
+Sem base local, a primeira consulta de cidade baixa **uma única vez** a
+base leve pré-agregada por município/rede/etapa — asset da release
+(~16,5 MB na edição de 2025, contra ~840 MB do pipeline completo), com
+SHA-256 conferido contra o manifesto — e guarda em
+`dados/escolas-leve.db`. Só agregados: nenhuma linha de escola, nenhum
+microdado. Resumo de escolas por rede/etapa, IDEB, evolução, taxas de
+rendimento, infraestrutura, raio-x e comparação respondem sobre ela,
+com os mesmos números da base completa; lista nominal de escolas,
+ficha da escola, pressão por vagas e caminho do aluno exigem a base
+completa, com recusa declarada. Toda resposta declara em `fonte.base`
+qual base respondeu e a edição dos dados; falha de download é erro
+claro com o caminho manual, nunca número inventado.
+`ESCOLA_DA_MINHA_CIDADE_BASE_LEVE=0` desliga o download automático.
+Desenho, conteúdo, integridade e processo de release:
+[docs/base-leve.md](docs/base-leve.md).
+
+## Como gerar a base completa local
 
 Não há API de consulta por escola nem chave: os dados vêm dos arquivos
-anuais oficiais do INEP, baixados uma vez para a sua máquina.
+anuais oficiais do INEP, baixados uma vez para a sua máquina. A base
+completa, quando presente, tem precedência sobre a base leve.
 
 ```bash
 escola-da-minha-cidade-atualizar
@@ -130,7 +151,8 @@ arquivos já baixados, `--sem-censo`/`--sem-ideb`/`--sem-rendimento` e
 da edição de 2025 (32,9 MB, 5.571 municípios, 76.605 registros; o
 arquivo não traz a taxa de não resposta, e a ausência é declarada):
 [docs/validacao-taxas-rendimento.md](docs/validacao-taxas-rendimento.md).
-Sem a base gerada,
+Sem a base completa gerada, a primeira consulta usa a base leve
+(seção acima); sem nenhuma das duas — download desligado ou falhado —,
 as ferramentas explicam como gerar em vez de inventar número. Para
 apontar outra base: `ESCOLA_DA_MINHA_CIDADE_BASE=/caminho/escolas.db`.
 
@@ -140,7 +162,8 @@ infraestrutura por escola. Microdados de aluno nunca são baixados.
 
 ## Instalação e clientes
 
-Primeiro gere a base local (seção acima). Nas configurações abaixo, troque
+Sem base local, a primeira consulta baixa a base leve (seção acima);
+para a base completa, gere antes e, nas configurações abaixo, troque
 `/caminho/para/escolas.db` pelo caminho da base gerada e garanta o `uvx` no
 PATH que o cliente enxerga. Na primeira execução o `uvx` baixa o pacote do
 PyPI; depois usa o cache local.
@@ -236,7 +259,10 @@ docker run --rm -i -v escola-da-minha-cidade-dados:/dados \
 ```
 
 A imagem já define
-`ESCOLA_DA_MINHA_CIDADE_BASE=/dados/escolas.db`, e os ZIPs baixados do
+`ESCOLA_DA_MINHA_CIDADE_BASE=/dados/escolas.db` (por isso o download
+automático da base leve não dispara nela: caminho configurado tem
+precedência e, se a base completa não estiver no volume, o erro aponta
+o caminho manual), e os ZIPs baixados do
 INEP ficam em cache no volume (`/dados/cache-inep`), para a próxima
 atualização não baixar tudo de novo. Quem preferir montar uma pasta do
 hospedeiro no lugar do volume nomeado
@@ -368,10 +394,13 @@ Variáveis do modo HTTP: `MCP_TRANSPORT` (`stdio`, padrão, ou `http`),
 - **Sem endereço, bairro ou CEP** na tabela de escola do Censo 2025:
   filtro por bairro e "perto de mim" são inviáveis com esta fonte.
 - **Só agregados por escola/município.** Nenhum dado de aluno é ingerido
-  ou redistribuído. A base bruta fica fora do repositório e nenhuma base
-  derivada é publicada pelo projeto; os dados abertos do INEP estão sob
-  CC BY 4.0 (Portaria INEP nº 496/2021), com citação da fonte nas
-  respostas ([docs/validacao-real-inep.md](docs/validacao-real-inep.md)).
+  ou redistribuído. A base bruta e a completa ficam fora do
+  repositório; a única base derivada publicada é a leve pré-agregada
+  por município/rede/etapa (asset da release, sem linha de escola).
+  Os dados abertos do INEP estão sob CC BY 4.0 (Portaria INEP
+  nº 496/2021), com citação da fonte nas respostas
+  ([docs/validacao-real-inep.md](docs/validacao-real-inep.md),
+  [docs/base-leve.md](docs/base-leve.md)).
 - **Escola paralisada/extinta não é escola aberta.** As consultas filtram
   pela situação de funcionamento e declaram o filtro.
 

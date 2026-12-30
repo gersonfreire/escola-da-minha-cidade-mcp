@@ -3,14 +3,18 @@
 Cada roteiro orienta a consulta pelas ferramentas do MVP e fixa as
 ressalvas da fonte: ano do dado declarado, IDEB com contexto e sem
 ranking de escolas, escola sem IDEB divulgado dita assim (nunca zero) e
-nenhum número inventado quando a base local ainda não foi gerada.
+nenhum número inventado quando não há base local nem download da
+base leve pré-agregada.
 """
 
 from __future__ import annotations
 
 _GUARDA = (
-    "Se a resposta disser que a base local ainda não foi gerada, chame "
-    "cobertura_e_metodologia, repasse a instrução de gerar a base com "
+    "Declare qual base respondeu (fonte.base: completa ou leve "
+    "pré-agregada por município, sem lista nominal de escolas). Se a "
+    "resposta disser que não há base local e o download da base leve "
+    "falhou ou está desligado, chame cobertura_e_metodologia, repasse "
+    "a instrução de gerar a base completa com "
     "escola-da-minha-cidade-atualizar e não invente escola, IDEB nem "
     "número nenhum. "
 )

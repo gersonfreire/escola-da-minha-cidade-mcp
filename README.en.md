@@ -36,8 +36,10 @@ INEP.
 > Portuguese) and the ingestion pipeline with the MVP tools, the city
 > education x-ray, the city comparison and the IDEB evolution across
 > cycles works over the local database. Install with
-> `uvx escola-da-minha-cidade-mcp` (stdio transport), building the
-> database first with `escola-da-minha-cidade-atualizar`. See
+> `uvx escola-da-minha-cidade-mcp` (stdio transport); with no local
+> database, the first query downloads the pre-aggregated light
+> database (section below), and the full database remains available
+> with `escola-da-minha-cidade-atualizar`. See
 > [ROADMAP.md](ROADMAP.md).
 
 If this project is useful to you, **please star the repository**:
@@ -111,10 +113,29 @@ Markdown/CSV export (`formato`), a star request once per session, and
 `cruzamento_sugerido` on answers mentioning a municipality. Tool names
 and answers are in Portuguese, like the sibling projects.
 
-## Building the local database
+## First query: pre-aggregated light database
+
+With no local database, the first city query downloads **once** the
+light database pre-aggregated by municipality/network/stage — a
+release asset (about 16.5 MB in the 2025 edition, versus about 840 MB
+for the full pipeline), with its SHA-256 checked against the manifest —
+and caches it at `dados/escolas-leve.db`. Aggregates only: no school
+rows, no microdata. School summary by network/stage, IDEB, evolution,
+performance rates, infrastructure, city x-ray and city comparison
+answer from it with the same numbers as the full database; the nominal
+school list, school record, seat-pressure and student-path tools
+require the full database, with the refusal declared. Every answer
+states in `fonte.base` which database answered and the data edition; a
+download failure is a clear error with the manual path, never an
+invented number. `ESCOLA_DA_MINHA_CIDADE_BASE_LEVE=0` turns the
+automatic download off. Design, contents, integrity and release
+process: [docs/base-leve.md](docs/base-leve.md) (in Portuguese).
+
+## Building the full local database
 
 There is no per-school query API and no key: data comes from INEP's
-official annual files, downloaded once to your machine.
+official annual files, downloaded once to your machine. The full
+database, when present, takes precedence over the light one.
 
 ```bash
 escola-da-minha-cidade-atualizar
@@ -132,15 +153,17 @@ rates download was checked against the real 2025 edition file
 (32.9 MB, 5,571 municipalities, 76,605 records; the file carries no
 non-response rate, and that absence is declared):
 [docs/validacao-taxas-rendimento.md](docs/validacao-taxas-rendimento.md)
-(in Portuguese). Without a generated database, tools
-explain how to build one instead of inventing numbers. Point to
+(in Portuguese). Without the full database, the first query uses the
+light database (section above); with neither — download off or failed —
+tools explain how to build one instead of inventing numbers. Point to
 another database with `ESCOLA_DA_MINHA_CIDADE_BASE=/path/escolas.db`.
 Only aggregates by school/municipality enter the database; student
 microdata is never downloaded.
 
 ## Installation and clients
 
-Build the local database first (section above). In the configurations
+With no local database, the first query downloads the light database
+(section above); for the full database, build it first and, in the configurations
 below, replace `/path/to/escolas.db` with the path of the generated
 database and make sure `uvx` is on the PATH the client sees. On first run
 `uvx` downloads the package from PyPI; afterwards it uses the local cache.

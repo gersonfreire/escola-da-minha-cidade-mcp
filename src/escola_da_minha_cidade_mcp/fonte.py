@@ -30,6 +30,11 @@ LIMITACOES = [
     "coorte acompanhada: a fonte não informa fila de espera nem vaga "
     "aberta, e turmas/docentes são totais da escola, não por etapa.",
     "Só agregados por escola/município; nenhum dado de aluno é usado.",
+    "A base leve pré-agregada (primeira consulta, sem baixar o INEP) "
+    "só tem agregados por município/rede/etapa: lista nominal de "
+    "escolas, ficha da escola, pressão por vagas e caminho do aluno "
+    "exigem a base completa do pipeline. Toda resposta declara qual "
+    "base respondeu e a edição dos dados.",
 ]
 
 PROJETOS_IRMAOS = [
@@ -46,13 +51,20 @@ def montar_fonte(
     ano_rendimento: int | None = None,
     amostra: int | None = None,
     metodo: str | None = None,
+    base: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Bloco de proveniência que acompanha toda resposta de consulta."""
+    """Bloco de proveniência que acompanha toda resposta de consulta.
+
+    `base` declara qual base respondeu (completa do pipeline ou leve
+    pré-agregada) e as edições nela — ver `consultas._Base.descricao`.
+    """
     fonte: dict[str, Any] = {
         "fonte_oficial": FONTE_OFICIAL,
         "url_fonte": URL_FONTE_OFICIAL,
         "limitacoes": list(LIMITACOES),
     }
+    if base is not None:
+        fonte["base"] = base
     if ano_censo is not None:
         fonte["ano_censo"] = ano_censo
     if ano_ideb is not None:

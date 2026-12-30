@@ -8,9 +8,18 @@ projetos irmãos. A fila é renumerada conforme os itens concluem.
 | Prioridade | Item | Tipo | Valor | Complexidade |
 |---|---|---|---|---|
 
-Fila vazia no momento: pressão por vagas (#5) e caminho do aluno
-(#6) foram publicados na 0.9.0 (ver "Já feito"); novos itens entram
-aqui priorizados por valor × complexidade.
+| 1 | Base leve pré-agregada na primeira consulta (#7) — núcleo pronto, falta anexar o asset à próxima release | feat | 5 | 4 |
+
+Pressão por vagas (#5) e caminho do aluno (#6) foram publicados na
+0.9.0 (ver "Já feito"). A base leve (#7) está implementada e testada
+(geração reproduzível do asset a partir da base completa, download
+único com manifesto e SHA-256 conferidos, cache, precedência da base
+completa, declaração em `fonte.base` e recusa declarada do que exige
+linha por escola; desenho em `docs/base-leve.md`): o que falta para a
+primeira consulta responder de verdade é o passo de release — rodar o
+workflow "Base leve da release" para a tag da próxima versão e anexar
+`escolas-leve.db.gz` + `escolas-leve.json`, repetindo a cada release
+nova, porque o cliente baixa da release mais recente.
 
 ## Fora do MVP, com motivo
 
