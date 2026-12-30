@@ -75,8 +75,19 @@ imediata de ajudar.
    por turma e por professor, por rede e etapa, sem prometer vaga?
 9. Onde a trajetória do aluno aperta na minha cidade ao trocar de
    etapa ou de rede, e como isso se compara a cidades do mesmo porte?
+10. Onde fica a escola com este nome — sem eu saber a cidade — e como
+    ela é (rede, etapas, IDEB)?
 
 Ferramentas: `escolas_da_cidade`, `ficha_da_escola`,
+`buscar_escola_por_nome` (busca nacional pelo nome da escola, sem
+precisar saber a cidade: todos os termos do nome presentes sem acento
+nem caixa, só escolas em atividade no Censo mais recente,
+desambiguação por cidade/UF/rede e ficha simples com rede, etapas,
+matrículas declaradas, IDEB mais recente divulgado por etapa e
+rendimento do município/rede rotulado como agregado; faltante nunca
+vira zero e a ordem é por semelhança do nome, nunca por qualidade —
+na `main`, ainda não lançada; responde sobre a base leve com o
+diretório de busca e sobre a completa),
 `ideb_da_cidade`, `infraestrutura_escolar`, `raio_x_educacao_cidade`
 (combinada: escolas por rede e etapa, matrículas/docentes/turmas, IDEB
 por etapa e rede com cobertura de escolas e infraestrutura com
@@ -112,18 +123,25 @@ genérico dos irmãos ligado: exportação Markdown/CSV (`formato`), pedido
 de estrela uma vez por sessão e `cruzamento_sugerido` nas respostas com
 município.
 
-## Primeira consulta: base leve pré-agregada
+## Primeira consulta: base leve
 
-Sem base local, a primeira consulta de cidade baixa **uma única vez** a
-base leve pré-agregada por município/rede/etapa — asset da release
-(~16,5 MB na edição de 2025, contra ~840 MB do pipeline completo), com
-SHA-256 conferido contra o manifesto — e guarda em
-`dados/escolas-leve.db`. Só agregados: nenhuma linha de escola, nenhum
-microdado. Resumo de escolas por rede/etapa, IDEB, evolução, taxas de
-rendimento, infraestrutura, raio-x e comparação respondem sobre ela,
-com os mesmos números da base completa; lista nominal de escolas,
-ficha da escola, pressão por vagas e caminho do aluno exigem a base
-completa, com recusa declarada. Toda resposta declara em `fonte.base`
+Sem base local, a primeira consulta baixa **uma única vez** a base
+leve por município/rede/etapa — asset da release (~16,5 MB na edição
+de 2025 publicada na 0.10.0; com o diretório de busca por nome da
+`main`, ~24,9 MB medidos na mesma edição, contra ~840 MB do pipeline
+completo), com SHA-256 conferido contra o manifesto — e guarda em
+`dados/escolas-leve.db`. Agregados por município e o diretório leve
+das escolas em atividade do Censo mais recente (nome, cidade/UF, rede,
+etapas e IDEB mais recente por etapa) para a busca por nome; nenhum
+microdado de aluno. Resumo de escolas por rede/etapa, busca por nome
+com ficha simples, IDEB, evolução, taxas de rendimento,
+infraestrutura, raio-x e comparação respondem sobre ela, com os
+mesmos números da base completa; lista nominal de escolas da cidade,
+ficha completa da escola, pressão por vagas e caminho do aluno
+exigem a base completa, com recusa declarada. Asset leve antigo, sem
+o diretório de busca, continua válido para as consultas de cidade e a
+busca por nome nele recusa com instrução. Toda resposta declara em
+`fonte.base`
 qual base respondeu e a edição dos dados; falha de download é erro
 claro com o caminho manual, nunca número inventado.
 `ESCOLA_DA_MINHA_CIDADE_BASE_LEVE=0` desliga o download automático.
@@ -285,7 +303,7 @@ MCP_TRANSPORT=http escola-da-minha-cidade-mcp
 
 Por padrão ele escuta só em `127.0.0.1:8000`, com o endpoint MCP em
 `/mcp` e a rota aberta `GET /health` (status, versão e se a base está no
-lugar — nunca caminho nem credencial). As onze ferramentas respondem
+lugar — nunca caminho nem credencial). As doze ferramentas respondem
 igual ao stdio, sobre a base local de quem opera, e são só de leitura:
 quem chama não escreve nada.
 
@@ -318,7 +336,7 @@ protege de outro jeito, como uma rede privada):
   endpoint e a audiência exigida no token; `MCP_OAUTH_SCOPES` pode
   exigir escopos de todo token. Não há servidor de autorização, contas
   nem cobrança aqui: OAuth é só autenticação, quem entra chama as
-  mesmas onze ferramentas, e o modo local/stdio continua gratuito e
+  mesmas doze ferramentas, e o modo local/stdio continua gratuito e
   completo, sem OAuth nenhum. Exemplo:
 
   ```bash
@@ -398,8 +416,9 @@ Variáveis do modo HTTP: `MCP_TRANSPORT` (`stdio`, padrão, ou `http`),
   filtro por bairro e "perto de mim" são inviáveis com esta fonte.
 - **Só agregados por escola/município.** Nenhum dado de aluno é ingerido
   ou redistribuído. A base bruta e a completa ficam fora do
-  repositório; a única base derivada publicada é a leve pré-agregada
-  por município/rede/etapa (asset da release, sem linha de escola).
+  repositório; a única base derivada publicada é a leve por
+  município/rede/etapa com o diretório de busca por nome (asset da
+  release, sem microdado de aluno).
   Os dados abertos do INEP estão sob CC BY 4.0 (Portaria INEP
   nº 496/2021), com citação da fonte nas respostas
   ([docs/validacao-real-inep.md](docs/validacao-real-inep.md),

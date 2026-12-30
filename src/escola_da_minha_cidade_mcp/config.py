@@ -39,7 +39,7 @@ class Config:
     # Arquivo SQLite com a base tratada do Censo Escolar e do IDEB.
     # None = base completa no caminho padrão do pipeline
     # (dados/escolas.db), senão cache/download da base leve
-    # pré-agregada (base_leve.py); sem nenhuma, as ferramentas explicam
+    # (base_leve.py); sem nenhuma, as ferramentas explicam
     # como gerar com escola-da-minha-cidade-atualizar.
     caminho_base: Path | None = None
     transporte: str = "stdio"

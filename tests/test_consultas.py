@@ -173,7 +173,8 @@ def test_cobertura_com_e_sem_base(base, tmp_path):
     assert com_base["estado"] == "mvp_disponivel"
     assert com_base["base_local"]["anos_censo"] == [2025]
     assert com_base["ferramentas_disponiveis"] == [
-        "escolas_da_cidade", "ficha_da_escola", "ideb_da_cidade",
+        "escolas_da_cidade", "ficha_da_escola",
+        "buscar_escola_por_nome", "ideb_da_cidade",
         "infraestrutura_escolar", "raio_x_educacao_cidade",
         "comparar_educacao_cidades", "evolucao_ideb_cidade",
         "rendimento_escolar_cidade",

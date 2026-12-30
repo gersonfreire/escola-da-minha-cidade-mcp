@@ -1,10 +1,11 @@
 """Servidor MCP das escolas e do IDEB da cidade (dados abertos do INEP).
 
-Onze ferramentas sobre a base local — completa, gerada pelo pipeline
-de ingestão (`escola-da-minha-cidade-atualizar`), ou leve
-pré-agregada por município, baixada uma única vez na primeira consulta
-sem base completa (`base_leve.py`, docs/base-leve.md): escolas da cidade, ficha
-da escola, IDEB da cidade, evolução do IDEB entre ciclos, rendimento
+Doze ferramentas sobre a base local — completa, gerada pelo pipeline
+de ingestão (`escola-da-minha-cidade-atualizar`), ou leve por
+município com diretório de busca por nome, baixada uma única vez na
+primeira consulta sem base completa (`base_leve.py`, docs/base-leve.md):
+escolas da cidade, ficha da escola, busca nacional por nome da
+escola, IDEB da cidade, evolução do IDEB entre ciclos, rendimento
 escolar da cidade, infraestrutura escolar, raio-x da educação da cidade, comparar a
 educação entre cidades, pressão por vagas da cidade, caminho do aluno
 na cidade e cobertura/metodologia. Transportes: stdio (padrão, clientes
@@ -36,7 +37,8 @@ INSTRUCOES = """\
 Consulta as escolas e o IDEB da cidade nos dados abertos do INEP (Censo
 Escolar e IDEB por escola, rede e município).
 
-Ferramentas: escolas_da_cidade, ficha_da_escola, ideb_da_cidade,
+Ferramentas: escolas_da_cidade, ficha_da_escola,
+buscar_escola_por_nome, ideb_da_cidade,
 evolucao_ideb_cidade, rendimento_escolar_cidade, infraestrutura_escolar,
 raio_x_educacao_cidade, comparar_educacao_cidades,
 pressao_por_vagas_cidade, caminho_do_aluno_cidade e
@@ -45,6 +47,9 @@ gerada por escola-da-minha-cidade-atualizar. Se uma consulta responder
 que a base ainda não foi gerada, repasse a instrução da resposta e não
 invente escola, IDEB nem número nenhum. Cidade pode ser nome+UF ou
 código IBGE; nome repetido em várias UFs devolve candidatos, peça a UF.
+Quem procura pelo nome da escola, sem saber a cidade, usa
+buscar_escola_por_nome: desambigue pelos resultados cidade/UF e não
+escolha uma escola no escuro quando o nome se repete.
 
 Limitações que valem desde já:
 - ENEM por escola/cidade não existe como divulgação oficial desde 2015 e
@@ -218,8 +223,9 @@ def _com_formato(ferramenta: str):
         "Escolas em atividade do município (nome+UF ou código IBGE), por "
         "rede e etapa, com matrículas, docentes e turmas; resumo por rede "
         "e etapa, ordem neutra, sem ranking, ano do Censo declarado. Sem "
-        "base completa, a primeira consulta baixa a base leve agregada "
-        "por município (sem lista nominal). Aceita formato='markdown' "
+        "base completa, a primeira consulta baixa a base leve por "
+        "município (sem lista nominal da cidade). Aceita "
+        "formato='markdown' "
         "ou 'csv'."
     ),
     annotations=LEITURA,
@@ -247,7 +253,8 @@ def escolas_da_cidade(
         "etapas, matrículas, turmas, docentes, alunos por turma, "
         "infraestrutura e série do IDEB quando divulgada. Nome ambíguo "
         "devolve candidatos. Exige a base completa do pipeline; na base "
-        "leve pré-agregada a recusa é declarada. Aceita "
+        "leve a recusa é declarada (a ficha simples é a da busca por "
+        "nome). Aceita "
         "formato='markdown' ou 'csv'."
     ),
     annotations=LEITURA,
@@ -264,6 +271,33 @@ def ficha_da_escola(
     """Ficha da escola, com bloco `fonte`."""
     return consultas.ficha_da_escola(
         codigo_inep, nome, cidade, uf, codigo_ibge, ano_censo
+    )
+
+
+@mcp.tool(
+    title="Buscar escola pelo nome",
+    description=(
+        "Busca nacional pelo nome da escola, sem precisar saber a "
+        "cidade: escolas em atividade com todos os termos do nome, "
+        "desambiguação por cidade/UF/rede e ficha simples (rede, "
+        "etapas, matrículas, IDEB mais recente por etapa e rendimento "
+        "do município/rede). Responde na base leve e na completa; "
+        "faltante nunca é zero. Aceita formato='markdown' ou 'csv'."
+    ),
+    annotations=LEITURA,
+)
+@_com_formato("buscar_escola_por_nome")
+def buscar_escola_por_nome(
+    nome: str = "",
+    uf: str = "",
+    cidade: str = "",
+    codigo_ibge: str = "",
+    rede: str = "",
+    limite: int = 20,
+) -> dict[str, Any]:
+    """Busca nacional de escola pelo nome, com bloco `fonte`."""
+    return consultas.buscar_escola_por_nome(
+        nome, uf, cidade, codigo_ibge, rede, limite
     )
 
 

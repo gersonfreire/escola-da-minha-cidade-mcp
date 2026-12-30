@@ -53,6 +53,7 @@ def test_cobertura_declara_estado_e_limitacoes(monkeypatch, tmp_path):
     assert resposta["ferramentas_disponiveis"] == [
         "escolas_da_cidade",
         "ficha_da_escola",
+        "buscar_escola_por_nome",
         "ideb_da_cidade",
         "infraestrutura_escolar",
         "raio_x_educacao_cidade",
@@ -100,6 +101,7 @@ def test_ferramentas_registradas_e_teto_de_descricoes():
     assert [f.name for f in ferramentas] == [
         "escolas_da_cidade",
         "ficha_da_escola",
+        "buscar_escola_por_nome",
         "ideb_da_cidade",
         "infraestrutura_escolar",
         "raio_x_educacao_cidade",

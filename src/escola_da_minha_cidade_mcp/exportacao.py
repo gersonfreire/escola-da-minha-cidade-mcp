@@ -30,6 +30,7 @@ TITULOS = {
     "cobertura_e_metodologia": "Escola da Minha Cidade — cobertura e metodologia",
     "escolas_da_cidade": "Escola da Minha Cidade — escolas da cidade",
     "ficha_da_escola": "Escola da Minha Cidade — ficha da escola",
+    "buscar_escola_por_nome": "Escola da Minha Cidade — busca de escola por nome",
     "ideb_da_cidade": "Escola da Minha Cidade — IDEB da cidade",
     "infraestrutura_escolar": "Escola da Minha Cidade — infraestrutura escolar",
     "raio_x_educacao_cidade": "Escola da Minha Cidade — raio-x da educação da cidade",

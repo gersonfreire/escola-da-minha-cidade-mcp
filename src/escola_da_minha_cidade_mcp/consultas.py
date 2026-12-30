@@ -1,6 +1,7 @@
-"""Consultas sobre a base local: completa do pipeline ou leve pré-agregada.
+"""Consultas sobre a base local: completa do pipeline ou leve.
 
-Onze ferramentas: escolas da cidade, ficha da escola, IDEB da cidade,
+Doze ferramentas: escolas da cidade, ficha da escola, busca nacional
+por nome da escola, IDEB da cidade,
 evolução do IDEB entre ciclos, rendimento escolar da cidade
 (aprovação, reprovação e abandono), infraestrutura escolar, raio-x da
 educação da cidade (combinada), comparar a educação entre cidades,
@@ -24,7 +25,13 @@ from . import __version__, base_leve
 from .config import Config
 from .fonte import LIMITACOES, cruzamento_sugerido, montar_fonte
 from .ingestao import COLUNAS_INFRAESTRUTURA, DESTINO_PADRAO
-from .municipios import Municipio, candidatos_por_nome, municipio_por_codigo, normalizar_nome
+from .municipios import (
+    UFS,
+    Municipio,
+    candidatos_por_nome,
+    municipio_por_codigo,
+    normalizar_nome,
+)
 
 ETAPAS = {
     "creche": ("Creche", "matriculas_creche"),
@@ -79,7 +86,8 @@ def _instrucao_atualizar() -> str:
         "uma base já gerada. O download é grande (Censo, IDEB e taxas "
         "somam cerca de 840 MB na edição de 2025) e retomável. Sem a "
         "base completa, a primeira consulta de cidade baixa uma única "
-        "vez a base leve pré-agregada por município (asset da release, "
+        "vez a base leve por município com diretório de busca por "
+        "nome (asset da release, "
         "com SHA-256 conferido) para o cache local; "
         "ESCOLA_DA_MINHA_CIDADE_BASE_LEVE=0 desliga esse download."
     )
@@ -89,8 +97,9 @@ class _Base:
     """Conexão somente leitura com a base local e seus metadados.
 
     Dois tipos: `completa` (pipeline, com linha por escola) e `leve`
-    (pré-agregada por município/rede/etapa, baixada na primeira
-    consulta). O tipo é detectado pelas tabelas/metadados e declarado
+    (agregados por município/rede/etapa e diretório leve de busca por
+    nome, baixada na primeira consulta). O tipo é detectado pelas
+    tabelas/metadados e declarado
     em toda resposta, no bloco `fonte.base`.
     """
 
@@ -174,8 +183,8 @@ class _Base:
         descricao: dict[str, Any] = {
             "tipo": self.tipo,
             "rotulo": (
-                "base leve pré-agregada por município/rede/etapa "
-                "(asset da release, cache local)"
+                "base leve por município/rede/etapa com diretório de "
+                "busca por nome (asset da release, cache local)"
                 if self.leve
                 else "base completa local do pipeline "
                 "(escola-da-minha-cidade-atualizar)"
@@ -195,9 +204,10 @@ class _Base:
         if self.leve:
             raise _ErroConsulta(
                 f"{ferramenta} exige a base completa: {motivo}. A base "
-                "leve pré-agregada só tem agregados por "
-                "município/rede/etapa e não guarda nenhuma escola; "
-                "nenhum número é estimado a partir dela.",
+                "leve tem agregados por município/rede/etapa e o "
+                "diretório leve de busca por nome, mas não a linha "
+                "completa de cada escola; nenhum número é estimado a "
+                "partir dela.",
                 instrucao=_instrucao_atualizar(),
             )
 
@@ -274,7 +284,7 @@ def _resolver_caminho(caminho_base: Path | None) -> Path | None:
         return base_leve.garantir_base_leve()
     except base_leve.ErroBaseLeve as erro:
         raise _ErroConsulta(
-            "A primeira consulta tentou baixar a base leve pré-agregada "
+            "A primeira consulta tentou baixar a base leve "
             f"e não conseguiu: {erro.mensagem}",
             instrucao=erro.instrucao,
             base_leve={
@@ -506,8 +516,9 @@ def _escolas_da_cidade_leve(
 ) -> dict[str, Any]:
     """Resumo da cidade a partir dos agregados da base leve.
 
-    Mesmo resumo da base completa, sem a lista nominal de escolas: a
-    base leve não guarda nenhuma escola, e isso vai declarado.
+    Mesmo resumo da base completa, sem a lista nominal de escolas da
+    cidade — o diretório leve serve à busca por nome, não à listagem —
+    e isso vai declarado.
     """
     ano = base.ano_censo(ano_censo)
     linhas = _linhas_agregado(
@@ -539,10 +550,11 @@ def _escolas_da_cidade_leve(
         linha["matriculas_total_escolas_sem"] or 0 for linha in linhas
     )
     alertas = [
-        "Resposta da base leve pré-agregada por município/rede/etapa: "
-        "o resumo é o mesmo da base completa, mas a lista nominal de "
-        "escolas e a ficha de cada escola exigem a base completa do "
-        "pipeline (`escola-da-minha-cidade-atualizar`)."
+        "Resposta da base leve por município/rede/etapa: o resumo é "
+        "o mesmo da base completa, mas a lista nominal de escolas da "
+        "cidade e a ficha completa de cada escola exigem a base "
+        "completa do pipeline (`escola-da-minha-cidade-atualizar`); "
+        "para achar uma escola pelo nome, use buscar_escola_por_nome."
     ]
     if sem_matriculas:
         alertas.append(
@@ -579,7 +591,7 @@ def _escolas_da_cidade_leve(
         "alertas": alertas,
         "parcial": True,
         "parcial_motivos": [
-            "base leve pré-agregada: sem lista nominal de escolas "
+            "base leve: sem lista nominal de escolas da cidade "
             "(resumo completo por rede e etapa)"
         ],
         "fonte": montar_fonte(
@@ -886,6 +898,433 @@ def ficha_da_escola(
                 ),
             ),
         }
+
+    return _com_base(
+        caminho_base if caminho_base is not None else _caminho_da_config(),
+        consultar,
+    )
+
+
+# ---------------------------------------------------------------- busca por nome
+
+_ETAPAS_FICHA_SIMPLES = ("anos_iniciais", "anos_finais", "ensino_medio")
+_LIMITE_BUSCA_PADRAO = 20
+
+
+def _candidatas_busca(
+    base: _Base,
+    ano: int,
+    termos: list[str],
+    municipio: Municipio | None,
+    uf_ok: str,
+    rede_ok: str | None,
+) -> list[dict[str, Any]]:
+    """Escolas em atividade com todos os termos do nome, nas duas bases.
+
+    Mesmo formato dos dois lados, para a ficha simples sair idêntica:
+    identificação, município/UF, rede, localização, matrículas como
+    declaradas e IDEB mais recente divulgado por etapa (com o ano).
+    Na leve, o diretório já guarda o nome normalizado e o pré-filtro é
+    SQL; na completa, a varredura normaliza o nome de cada escola em
+    atividade (a fonte não guarda nome normalizado) e o IDEB recente
+    só é buscado depois, para as escolas retornadas.
+    """
+    condicoes: list[str] = []
+    parametros: list[Any] = []
+    if municipio is not None:
+        condicoes.append("codigo_ibge = ?")
+        parametros.append(municipio.codigo_ibge)
+    elif uf_ok:
+        condicoes.append("uf = ?")
+        parametros.append(uf_ok)
+    if rede_ok == "publica":
+        condicoes.append("rede IN ('federal', 'estadual', 'municipal')")
+    elif rede_ok:
+        condicoes.append("rede = ?")
+        parametros.append(rede_ok)
+    onde = (" AND " + " AND ".join(condicoes)) if condicoes else ""
+
+    if base.leve:
+        if base_leve.TABELA_BUSCA not in base.tabelas:
+            raise _ErroConsulta(
+                "A base leve em cache é antiga e ainda não tem o "
+                "diretório de busca por nome, então não há como achar "
+                "a escola pelo nome a partir dela; nenhum resultado é "
+                "estimado dos agregados por município.",
+                instrucao=(
+                    "Apague o cache da base leve "
+                    f"({base_leve.caminho_cache()}) para baixar o asset "
+                    "mais recente na próxima consulta — se o asset "
+                    "publicado ainda for o antigo, a busca por nome só "
+                    "vem com o asset da próxima release. Enquanto isso, "
+                    + _instrucao_atualizar()
+                ),
+            )
+        # Termos normalizados são alfanuméricos: LIKE sem curinga do
+        # usuário, um por termo, todos precisam aparecer.
+        filtro_nome = "".join(
+            " AND nome_normalizado LIKE ?" for _termo in termos
+        )
+        linhas = [
+            dict(linha)
+            for linha in base.conexao.execute(
+                "SELECT * FROM escolas_busca WHERE ano_censo = ?"
+                + onde
+                + filtro_nome,
+                [ano, *parametros, *[f"%{termo}%" for termo in termos]],
+            )
+        ]
+        for linha in linhas:
+            linha["ideb_recente"] = {
+                etapa: (
+                    (linha[f"ideb_{etapa}_ano"], linha[f"ideb_{etapa}"])
+                    if linha[f"ideb_{etapa}"] is not None
+                    else None
+                )
+                for etapa in _ETAPAS_FICHA_SIMPLES
+            }
+        return linhas
+
+    campos_matricula = ["matriculas_total"] + [
+        campo for _rotulo, campo in ETAPAS.values()
+    ]
+    colunas = [
+        "codigo_inep", "nome", "codigo_ibge", "municipio", "uf", "rede",
+        "localizacao", *campos_matricula,
+    ]
+    achadas: list[dict[str, Any]] = []
+    for linha in base.conexao.execute(
+        f"SELECT {', '.join(colunas)} FROM escolas "
+        "WHERE ano_censo = ? AND situacao = 'em_atividade'" + onde,
+        [ano, *parametros],
+    ):
+        normalizado = normalizar_nome(linha[1] or "")
+        if all(termo in normalizado for termo in termos):
+            escola = dict(zip(colunas, linha))
+            escola["nome_normalizado"] = normalizado
+            escola["ideb_recente"] = {
+                etapa: None for etapa in _ETAPAS_FICHA_SIMPLES
+            }
+            achadas.append(escola)
+    return achadas
+
+
+def _preencher_ideb_recente(
+    base: _Base, escolas: list[dict[str, Any]]
+) -> None:
+    """IDEB mais recente divulgado das escolas retornadas (base completa).
+
+    Na leve o diretório já traz o IDEB recente; aqui a busca é só para
+    as escolas da página retornada, não para o país inteiro.
+    """
+    if base.leve or not escolas or "ideb_escola" not in base.tabelas:
+        return
+    codigos = [escola["codigo_inep"] for escola in escolas]
+    marcadores = ", ".join("?" for _codigo in codigos)
+    recente: dict[str, dict[str, tuple[int, float]]] = {}
+    for linha in base.conexao.execute(
+        "SELECT codigo_inep, etapa, ano, ideb FROM ideb_escola "
+        f"WHERE ideb IS NOT NULL AND codigo_inep IN ({marcadores}) "
+        "ORDER BY codigo_inep, etapa, ano",
+        codigos,
+    ):
+        # Ordenado por ano: a última linha de cada etapa é a mais
+        # recente com IDEB divulgado.
+        recente.setdefault(linha[0], {})[linha[1]] = (linha[2], linha[3])
+    for escola in escolas:
+        da_escola = recente.get(escola["codigo_inep"], {})
+        escola["ideb_recente"] = {
+            etapa: da_escola.get(etapa) for etapa in _ETAPAS_FICHA_SIMPLES
+        }
+
+
+def _rendimento_da_ficha(
+    base: _Base, escola: dict[str, Any], etapas: list[str]
+) -> dict[str, Any]:
+    """Rendimento do município/rede/etapa, rotulado como agregado.
+
+    A fonte das taxas é por município, não por escola: a ficha simples
+    mostra a taxa da rede da escola no município dela, dizendo isso —
+    nunca como se fosse a taxa da escola. Taxa faltante sai sem o
+    campo e com o motivo, nunca zero.
+    """
+    etapas_rendimento = [e for e in etapas if e in _ETAPAS_FICHA_SIMPLES]
+    if not etapas_rendimento:
+        return {
+            "motivo": (
+                "taxas de rendimento só existem para anos iniciais, "
+                "anos finais e ensino médio; a(s) etapa(s) desta "
+                "escola ficam fora do cálculo da fonte"
+            )
+        }
+    anos = base.anos_rendimento()
+    if not anos or "rendimento_municipio" not in base.tabelas:
+        return {
+            "motivo": (
+                "a base local ainda não tem as taxas de rendimento "
+                "carregadas; ausência não é zero"
+            )
+        }
+    ano = anos[-1]
+    rede = escola.get("rede")
+    resultado: dict[str, Any] = {
+        "escopo": (
+            "município e rede da escola (agregado oficial do INEP; "
+            "não é a taxa desta escola)"
+        ),
+        "ano": ano,
+        "rede": rede,
+        "denominador": (
+            "matrículas com situação informada "
+            "(aprovado + reprovado + abandono)"
+        ),
+        "etapas": {},
+    }
+    for etapa in etapas_rendimento:
+        linha = None
+        if rede:
+            linha = base.conexao.execute(
+                "SELECT taxa_aprovacao, taxa_reprovacao, taxa_abandono, "
+                "taxa_nao_resposta FROM rendimento_municipio "
+                "WHERE ano = ? AND codigo_ibge = ? AND rede = ? "
+                "AND etapa = ?",
+                (ano, escola["codigo_ibge"], rede, etapa),
+            ).fetchone()
+        if linha is None:
+            resultado["etapas"][etapa] = {
+                "motivo": (
+                    "sem taxa de rendimento divulgada para esta rede "
+                    "neste município e etapa; ausência não é zero"
+                )
+            }
+            continue
+        registro: dict[str, Any] = {}
+        faltantes = []
+        for campo in (
+            "taxa_aprovacao",
+            "taxa_reprovacao",
+            "taxa_abandono",
+            "taxa_nao_resposta",
+        ):
+            if linha[campo] is None:
+                faltantes.append(campo)
+            else:
+                registro[campo] = linha[campo]
+        if faltantes:
+            registro["faltantes"] = faltantes
+            registro["motivo_faltante"] = (
+                "taxa não divulgada para esta etapa/rede na fonte; "
+                "ausência não é zero e o campo da taxa não é devolvido"
+            )
+        resultado["etapas"][etapa] = registro
+    return resultado
+
+
+def _ficha_simples(base: _Base, escola: dict[str, Any]) -> dict[str, Any]:
+    """Ficha simples da escola achada pelo nome, em linguagem comum."""
+    municipio = municipio_por_codigo(escola["codigo_ibge"]) or Municipio(
+        codigo_ibge=escola["codigo_ibge"],
+        nome=escola.get("municipio") or "",
+        uf=escola.get("uf") or "",
+    )
+    etapas = _etapas_da_escola(escola)
+    ficha: dict[str, Any] = {
+        "codigo_inep": escola["codigo_inep"],
+        "nome": escola["nome"],
+        "municipio": _bloco_municipio(municipio),
+        "rede": escola.get("rede"),
+        "localizacao": escola.get("localizacao"),
+        "etapas": etapas,
+        "etapas_rotulos": [ETAPAS[etapa][0] for etapa in etapas],
+        "matriculas_total": escola.get("matriculas_total"),
+    }
+    if not etapas:
+        ficha["etapas_motivo"] = (
+            "sem matrícula por etapa declarada maior que zero no "
+            "Censo; etapa faltante não é ausência de etapa"
+        )
+    ideb: dict[str, Any] = {}
+    for etapa in _ETAPAS_FICHA_SIMPLES:
+        recente = escola["ideb_recente"].get(etapa)
+        if recente is not None:
+            ideb[etapa] = {
+                "rotulo": ETAPAS[etapa][0],
+                "ano": recente[0],
+                "ideb": recente[1],
+            }
+        elif etapa in etapas:
+            ideb[etapa] = {
+                "rotulo": ETAPAS[etapa][0],
+                "ideb": None,
+                "motivo": (
+                    "sem IDEB divulgado para esta escola nesta etapa; "
+                    "ausência de IDEB não é zero nem nota baixa"
+                ),
+            }
+    ficha["ideb"] = ideb
+    if not ideb:
+        ficha["ideb_motivo"] = (
+            "IDEB só existe para anos iniciais, anos finais e ensino "
+            "médio; a(s) etapa(s) desta escola não têm IDEB"
+        )
+    ficha["rendimento_municipio_rede"] = _rendimento_da_ficha(
+        base, escola, etapas
+    )
+    return ficha
+
+
+def buscar_escola_por_nome(
+    nome: str = "",
+    uf: str = "",
+    cidade: str = "",
+    codigo_ibge: str = "",
+    rede: str = "",
+    limite: int = _LIMITE_BUSCA_PADRAO,
+    caminho_base: Path | None = None,
+) -> dict[str, Any]:
+    """Busca nacional de escola pelo nome, com desambiguação cidade/UF.
+
+    Entrada é o nome que a família conhece, sem precisar saber a
+    cidade: todos os termos do nome precisam aparecer no nome da
+    escola (sem acento nem caixa). Cidade, UF e rede são filtros
+    opcionais de desambiguação. Responde sobre a base leve (diretório
+    de busca) e sobre a completa, com a mesma ficha simples: rede,
+    etapas, matrículas declaradas, IDEB mais recente divulgado por
+    etapa e rendimento do município/rede. Só escolas em atividade no
+    Censo mais recente da base; faltante nunca vira zero e a ordem é
+    por semelhança do nome e depois alfabética — nunca por qualidade.
+    """
+    alvo = normalizar_nome(nome or "")
+    termos = alvo.split()
+    if len(alvo) < 3 or not termos:
+        return {
+            "erro": (
+                "Informe o nome da escola (pelo menos 3 letras), por "
+                "exemplo o nome que aparece na placa ou no boletim."
+            ),
+            "fonte": montar_fonte(),
+        }
+    uf_ok = (uf or "").strip().upper()
+    try:
+        if uf_ok and uf_ok not in UFS:
+            raise _ErroConsulta(
+                f"UF desconhecida: {uf!r}. Use a sigla de 2 letras, "
+                "por exemplo ES ou SP."
+            )
+        rede_ok = _resolver_rede(rede)
+        municipio = (
+            _resolver_municipio(cidade, uf, codigo_ibge)
+            if (cidade or "").strip() or (codigo_ibge or "").strip()
+            else None
+        )
+    except _ErroConsulta as erro:
+        return {"erro": erro.mensagem, **erro.extras, "fonte": montar_fonte()}
+    limite_ok = max(1, min(int(limite or _LIMITE_BUSCA_PADRAO), LIMITE_MAXIMO))
+
+    def consultar(base: _Base) -> dict[str, Any]:
+        ano = base.ano_censo(0)
+        achadas = _candidatas_busca(
+            base, ano, termos, municipio, uf_ok, rede_ok
+        )
+
+        def ordem(escola: dict[str, Any]) -> tuple[int, str, str, str, str]:
+            normalizado = escola["nome_normalizado"]
+            if normalizado == alvo:
+                relevancia = 0
+            elif normalizado.startswith(alvo):
+                relevancia = 1
+            elif alvo in normalizado:
+                relevancia = 2
+            else:
+                relevancia = 3
+            return (
+                relevancia,
+                normalizado,
+                escola.get("uf") or "",
+                normalizar_nome(escola.get("municipio") or ""),
+                escola["codigo_inep"],
+            )
+
+        achadas.sort(key=ordem)
+        total = len(achadas)
+        retornadas = achadas[:limite_ok]
+        _preencher_ideb_recente(base, retornadas)
+        cidades = sorted(
+            {
+                f"{escola.get('municipio') or ''}/{escola.get('uf') or ''}"
+                for escola in achadas
+            }
+        )
+        alertas = [
+            "Só escolas em atividade no Censo mais recente da base; "
+            "escola paralisada ou extinta não aparece. Sem endereço, "
+            "bairro ou CEP na fonte: confira a cidade/UF de cada "
+            "resultado antes de concluir que é a escola procurada."
+        ]
+        if total > limite_ok:
+            alertas.append(
+                f"Busca truncada em {limite_ok} de {total} escolas; "
+                "refine o nome ou informe a cidade/UF para desambiguar."
+            )
+        if total > 1 and municipio is None and not uf_ok:
+            alertas.append(
+                f"O nome aparece em {len(cidades)} cidade(s)/UF; "
+                "informe a cidade ou a UF para desambiguar — nenhuma "
+                "escola foi escolhida no escuro."
+            )
+        if not total:
+            alertas.append(
+                "Nenhuma escola em atividade com esse nome no recorte "
+                "pedido; confira a grafia, tente menos termos do nome "
+                "ou retire o filtro de cidade/UF/rede."
+            )
+        resposta: dict[str, Any] = {
+            "busca": {
+                "nome": nome,
+                "nome_normalizado": alvo,
+                "uf": uf_ok or None,
+                "cidade": (
+                    _bloco_municipio(municipio) if municipio else None
+                ),
+                "rede": rede_ok,
+                "situacao": "em_atividade",
+            },
+            "ano_censo": ano,
+            "total_encontradas": total,
+            "escolas_retornadas": len(retornadas),
+            "pode_haver_mais": total > limite_ok,
+            "total_cidades_com_resultado": len(cidades),
+            "cidades_com_resultado": cidades[:LIMITE_MAXIMO],
+            "escolas": [
+                _ficha_simples(base, escola) for escola in retornadas
+            ],
+            "alertas": alertas,
+            "fonte": montar_fonte(
+                ano_censo=ano,
+                ano_ideb=base.ano_ideb(),
+                amostra=total,
+                metodo=(
+                    "Busca nacional pelo nome no Censo Escolar mais "
+                    "recente da base (base leve: diretório de busca; "
+                    "base completa: tabela de escolas), só escolas em "
+                    "atividade, com todos os termos do nome presentes "
+                    "sem acento nem caixa. Ordem por semelhança do "
+                    "nome e depois alfabética, com cidade/UF para "
+                    "desambiguar — nunca por qualidade. Etapa derivada "
+                    "de matrículas declaradas maiores que zero; IDEB é "
+                    "o mais recente divulgado por etapa, com o ano, e "
+                    "sem divulgação sai faltante, nunca zero. "
+                    "Rendimento é o agregado do município e da rede da "
+                    "escola, rotulado como tal, não a taxa da escola."
+                ),
+            ),
+        }
+        if total > limite_ok:
+            resposta["parcial"] = True
+            resposta["parcial_motivos"] = [
+                f"busca truncada em {limite_ok} de {total} escolas"
+            ]
+        return resposta
 
     return _com_base(
         caminho_base if caminho_base is not None else _caminho_da_config(),
@@ -3313,9 +3752,10 @@ def cobertura_e_metodologia(
             "url_asset": base_leve.url_asset(),
             "cache": str(base_leve.caminho_cache()),
             "conteudo": (
-                "só agregados por município/rede/etapa; lista nominal, "
-                "ficha, pressão por vagas e caminho do aluno exigem a "
-                "base completa"
+                "agregados por município/rede/etapa e diretório leve "
+                "de busca por nome; lista nominal da cidade, ficha "
+                "completa, pressão por vagas e caminho do aluno "
+                "exigem a base completa"
             ),
         },
     }
@@ -3333,7 +3773,7 @@ def cobertura_e_metodologia(
             anos_rendimento = base.anos_rendimento()
             ano_rendimento = anos_rendimento[-1] if anos_rendimento else None
             tabelas_contagem = (
-                base_leve.TABELAS_LEVE
+                (*base_leve.TABELAS_LEVE, base_leve.TABELA_BUSCA)
                 if base.leve
                 else ("escolas", "ideb_municipio", "ideb_escola")
             )
@@ -3373,6 +3813,9 @@ def cobertura_e_metodologia(
                     "pressao_por_vagas_cidade",
                     "caminho_do_aluno_cidade",
                 ]
+                base_local["busca_por_nome_na_base_leve"] = (
+                    base_leve.TABELA_BUSCA in base.tabelas
+                )
         finally:
             base.fechar()
     return {
@@ -3381,6 +3824,7 @@ def cobertura_e_metodologia(
         "ferramentas_disponiveis": [
             "escolas_da_cidade",
             "ficha_da_escola",
+            "buscar_escola_por_nome",
             "ideb_da_cidade",
             "infraestrutura_escolar",
             "raio_x_educacao_cidade",
@@ -3436,13 +3880,22 @@ def cobertura_e_metodologia(
             "duração regular e continuidade na mesma escola/rede. "
             "Matrícula não é vaga livre nem coorte acompanhada.",
             "Ordenação neutra por nome; nenhum ranking de qualidade.",
-            "Base leve pré-agregada (primeira consulta sem baixar o "
-            "INEP): asset da release só com agregados por "
-            "município/rede/etapa, baixado uma única vez com SHA-256 "
-            "conferido contra o manifesto e guardado em cache; a base "
-            "completa do pipeline, quando presente, tem precedência. "
-            "Toda resposta declara em fonte.base qual base respondeu e "
-            "a edição dos dados (docs/base-leve.md).",
+            "Base leve (primeira consulta sem baixar o INEP): asset "
+            "da release com agregados por município/rede/etapa e o "
+            "diretório leve de busca por nome das escolas em "
+            "atividade do Censo mais recente, baixado uma única vez "
+            "com SHA-256 conferido contra o manifesto e guardado em "
+            "cache; a base completa do pipeline, quando presente, tem "
+            "precedência. Toda resposta declara em fonte.base qual "
+            "base respondeu e a edição dos dados (docs/base-leve.md).",
+            "Busca nacional por nome da escola: todos os termos do "
+            "nome presentes sem acento nem caixa, só escolas em "
+            "atividade no Censo mais recente, desambiguação por "
+            "cidade/UF/rede e ficha simples (rede, etapas, IDEB mais "
+            "recente divulgado por etapa e rendimento do "
+            "município/rede, rotulado como agregado); faltante nunca "
+            "vira zero e a ordem é por semelhança do nome, nunca por "
+            "qualidade.",
         ],
         "limitacoes": list(LIMITACOES),
         "proximo_passo": (

@@ -1,10 +1,11 @@
-"""Base leve pré-agregada para a primeira consulta (issue #7).
+"""Base leve para a primeira consulta (issues #7 e #8).
 
 A base completa exige baixar os arquivos pesados do INEP pelo pipeline
 (`escola-da-minha-cidade-atualizar`). A base leve é um SQLite pequeno,
-publicado como asset da release, só com agregados por
-município/rede/etapa — nenhuma linha de escola, nenhum código INEP de
-escola, nenhum microdado:
+publicado como asset da release, com agregados por
+município/rede/etapa e um diretório leve das escolas em atividade do
+Censo mais recente para a busca nacional por nome — nenhum microdado
+de aluno:
 
 - `escolas_municipio`: escolas em atividade agregadas por ano do Censo,
   município, rede e recorte de etapa (`todas` ou uma etapa, contando as
@@ -17,6 +18,14 @@ escola, nenhum microdado:
 - `ideb_cobertura_municipio`: contagens de escolas com/sem IDEB
   divulgado por município/etapa/ano, agregadas do arquivo de escolas
   sem guardar nenhuma escola.
+- `escolas_busca`: diretório leve das escolas em atividade do ano de
+  Censo mais recente (código INEP, nome e nome normalizado sem acento,
+  município/UF, rede, localização, matrículas total e por etapa como
+  declaradas — faltante continua NULL — e o IDEB mais recente divulgado
+  por etapa, com o ano; sem IDEB divulgado, NULL, nunca zero). É o que
+  permite `buscar_escola_por_nome` sem a base completa. Assets antigos
+  do formato 1, sem esta tabela, continuam válidos para as consultas
+  de cidade; a busca por nome neles recusa com instrução, sem inventar.
 - `metadados`: tipo da base, edições e proveniência, sem caminho local.
 
 Na primeira consulta sem base completa local, o servidor baixa o
@@ -56,6 +65,7 @@ from typing import Any, BinaryIO, Callable
 
 from .config import URL_FONTE_OFICIAL
 from .ingestao import COLUNAS_INFRAESTRUTURA
+from .municipios import normalizar_nome
 
 FORMATO_BASE_LEVE = 1
 NOME_ASSET = "escolas-leve.db.gz"
@@ -139,16 +149,37 @@ CREATE TABLE rendimento_municipio (
     taxa_nao_resposta REAL,
     PRIMARY KEY (ano, codigo_ibge, rede, etapa)
 );
+CREATE TABLE escolas_busca (
+    ano_censo INTEGER NOT NULL,
+    codigo_inep TEXT NOT NULL,
+    nome TEXT, nome_normalizado TEXT NOT NULL,
+    codigo_ibge TEXT NOT NULL, municipio TEXT, uf TEXT,
+    rede TEXT, localizacao TEXT,
+    matriculas_total INTEGER,
+    matriculas_creche INTEGER, matriculas_pre_escola INTEGER,
+    matriculas_anos_iniciais INTEGER, matriculas_anos_finais INTEGER,
+    matriculas_ensino_medio INTEGER, matriculas_eja INTEGER,
+    ideb_anos_iniciais REAL, ideb_anos_iniciais_ano INTEGER,
+    ideb_anos_finais REAL, ideb_anos_finais_ano INTEGER,
+    ideb_ensino_medio REAL, ideb_ensino_medio_ano INTEGER,
+    PRIMARY KEY (ano_censo, codigo_inep)
+);
 """.format(
     agregados=", ".join(f"{coluna} INTEGER" for coluna in COLUNAS_AGREGADO_ESCOLAS)
 )
 
+# Tabelas obrigatórias de qualquer asset do formato 1. `escolas_busca`
+# (issue #8) é gerada sempre, mas opcional na validação: asset antigo,
+# publicado antes da busca por nome, segue válido para as consultas de
+# cidade em vez de quebrar o download inteiro.
 TABELAS_LEVE = (
     "escolas_municipio",
     "ideb_municipio",
     "ideb_cobertura_municipio",
     "rendimento_municipio",
 )
+TABELA_BUSCA = "escolas_busca"
+ETAPAS_IDEB_BUSCA = ("anos_iniciais", "anos_finais", "ensino_medio")
 
 
 class ErroBaseLeve(Exception):
@@ -296,6 +327,73 @@ def _copiar_tabela(
     return len(linhas)
 
 
+def _gerar_diretorio_busca(
+    origem: sqlite3.Connection,
+    destino: sqlite3.Connection,
+    ano_censo: int,
+    tabelas: set[str],
+) -> int:
+    """Diretório leve das escolas em atividade do Censo mais recente.
+
+    Só o necessário para achar a escola pelo nome e montar a ficha
+    simples: identificação, município/UF, rede, localização, matrículas
+    como declaradas (faltante continua NULL) e o IDEB mais recente
+    divulgado por etapa, com o ano dele. Escola paralisada/extinta não
+    entra: a busca é pela escola aberta. Sem IDEB divulgado, os campos
+    ficam NULL — ausência nunca vira zero.
+    """
+    ideb_por_escola: dict[tuple[str, str], tuple[int, float]] = {}
+    if "ideb_escola" in tabelas:
+        for codigo_inep, etapa, ano, ideb in origem.execute(
+            "SELECT codigo_inep, etapa, ano, ideb FROM ideb_escola "
+            "WHERE ideb IS NOT NULL ORDER BY codigo_inep, etapa, ano"
+        ):
+            # Ordenado por ano: a última linha de cada etapa é a mais
+            # recente com IDEB divulgado.
+            ideb_por_escola[(codigo_inep, etapa)] = (ano, ideb)
+    campos_matricula = ["matriculas_total"] + [
+        _CAMPOS_ETAPA[etapa] for etapa in ETAPAS_RECORTE
+    ]
+    linhas = origem.execute(
+        "SELECT codigo_inep, nome, codigo_ibge, municipio, uf, rede, "
+        f"localizacao, {', '.join(campos_matricula)} FROM escolas "
+        "WHERE ano_censo = ? AND situacao = 'em_atividade' "
+        "ORDER BY codigo_inep",
+        (ano_censo,),
+    ).fetchall()
+    registros = []
+    for linha in linhas:
+        codigo_inep, nome = linha[0], linha[1]
+        ideb_campos: list[Any] = []
+        for etapa in ETAPAS_IDEB_BUSCA:
+            ano_ideb, ideb = ideb_por_escola.get(
+                (codigo_inep, etapa), (None, None)
+            )
+            ideb_campos += [ideb, ano_ideb]
+        registros.append(
+            (
+                ano_censo,
+                codigo_inep,
+                nome,
+                normalizar_nome(nome or ""),
+                *linha[2:],
+                *ideb_campos,
+            )
+        )
+    marcadores = ", ".join("?" for _ in range(4 + 5 + len(campos_matricula) + 6))
+    destino.executemany(
+        "INSERT INTO escolas_busca (ano_censo, codigo_inep, nome, "
+        "nome_normalizado, codigo_ibge, municipio, uf, rede, "
+        f"localizacao, {', '.join(campos_matricula)}, "
+        "ideb_anos_iniciais, ideb_anos_iniciais_ano, "
+        "ideb_anos_finais, ideb_anos_finais_ano, "
+        "ideb_ensino_medio, ideb_ensino_medio_ano) "
+        f"VALUES ({marcadores})",
+        registros,
+    )
+    return len(registros)
+
+
 def gerar_base_leve(
     caminho_base_completa: Path,
     caminho_asset: Path,
@@ -303,7 +401,8 @@ def gerar_base_leve(
 ) -> dict[str, Any]:
     """Gera asset + manifesto da base leve a partir da base completa.
 
-    Só agregados entram: nenhuma linha de escola é copiada. O manifesto
+    Entram os agregados por município e o diretório leve de busca por
+    nome das escolas em atividade do Censo mais recente. O manifesto
     declara edições, contagens, tamanhos e o SHA-256 do asset, para o
     download conferir a integridade antes de usar.
     """
@@ -374,6 +473,9 @@ def gerar_base_leve(
                     ),
                     "ideb_cobertura_municipio": 0,
                     "rendimento_municipio": 0,
+                    "escolas_busca": _gerar_diretorio_busca(
+                        origem, destino, anos_censo[-1], tabelas
+                    ),
                 }
                 if "ideb_escola" in tabelas:
                     linhas = origem.execute(
@@ -409,6 +511,7 @@ def gerar_base_leve(
                     "anos_censo": anos_censo,
                     "anos_ideb": anos_ideb,
                     "anos_rendimento": anos_rendimento,
+                    "ano_censo_busca": anos_censo[-1],
                     # Data da base de origem, sem caminho local: a
                     # proveniência declara a edição, não a máquina.
                     "gerada_em": metadados_origem.get("gerada_em"),
@@ -421,7 +524,9 @@ def gerar_base_leve(
                         "agregacao": (
                             "escolas em atividade agregadas por "
                             "município/rede/etapa; IDEB e rendimento por "
-                            "município; sem linha de escola nem microdado"
+                            "município; diretório leve de busca por nome "
+                            "das escolas em atividade do Censo mais "
+                            "recente; sem microdado de aluno"
                         ),
                         "municipios_com_escola_em_atividade": municipios,
                         "registros": contagens,
@@ -473,8 +578,9 @@ def gerar_base_leve(
                 ),
                 "url_fonte": URL_FONTE_OFICIAL,
                 "conteudo": (
-                    "só agregados por município/rede/etapa; sem linha de "
-                    "escola, sem microdado, sem dado pessoal"
+                    "agregados por município/rede/etapa e diretório leve "
+                    "de busca por nome das escolas em atividade do Censo "
+                    "mais recente; sem microdado, sem dado pessoal"
                 ),
             }
             os.replace(asset_temporario, caminho_asset)
@@ -508,8 +614,9 @@ def validar_base_leve(caminho: Path) -> dict[str, Any]:
             tabelas = _tabelas(conexao)
             if "escolas" in tabelas or "ideb_escola" in tabelas:
                 raise ErroBaseLeve(
-                    f"O arquivo em {caminho} tem tabela por escola; a "
-                    "base leve só pode ter agregados por município."
+                    f"O arquivo em {caminho} tem tabela da base "
+                    "completa; a base leve só pode ter os agregados "
+                    "por município e o diretório leve de busca."
                 )
             faltando = set(TABELAS_LEVE) - tabelas
             if faltando:
@@ -717,7 +824,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="escola-da-minha-cidade-base-leve",
         description=(
-            "Base leve pré-agregada por município: gerar o asset da "
+            "Base leve por município com diretório de busca por nome: "
+            "gerar o asset da "
             "release a partir da base completa, ou pré-baixar o asset "
             "publicado para o cache local."
         ),

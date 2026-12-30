@@ -12,7 +12,11 @@ projetos irmãos. A fila é renumerada conforme os itens concluem.
 
 Pressão por vagas (#5) e caminho do aluno (#6) foram publicados na
 0.9.0 e a base leve (#7) na 0.10.0, com `escolas-leve.db.gz` +
-`escolas-leve.json` anexados à release (ver "Já feito"). O que segue
+`escolas-leve.json` anexados à release (ver "Já feito"). A busca
+nacional por nome da escola (#8) está na `main`, ainda não lançada,
+com o diretório leve de busca na base leve — o asset com o diretório
+(~24,9 MB medidos na edição de 2025) vai anexado à próxima release.
+O que segue
 pendente é adicionar ao repositório o workflow "Base leve da release"
 (desenhado em `docs/base-leve.md`) para automatizar a geração e o
 anexo do asset a cada release nova — o cliente baixa da release mais
@@ -30,6 +34,20 @@ workflow ou pelo passo manual equivalente.
   2025 não traz endereço, bairro nem CEP.
 
 ## Já feito
+
+- Busca nacional por nome da escola (#8), na `main` ainda não lançada:
+  ferramenta `buscar_escola_por_nome` (todos os termos do nome sem
+  acento nem caixa, só escolas em atividade no Censo mais recente,
+  desambiguação por cidade/UF/rede, ficha simples com rede, etapas,
+  IDEB mais recente divulgado por etapa e rendimento do
+  município/rede rotulado como agregado; faltante nunca vira zero,
+  ordem por semelhança do nome, nunca por qualidade) e diretório leve
+  `escolas_busca` na base leve (180.540 escolas em atividade na edição
+  de 2025, asset medido em ~24,9 MB), com asset antigo sem o diretório
+  seguindo válido para as consultas de cidade. Limite honesto: o asset
+  com o diretório só chega a quem instala na próxima release; até lá,
+  a busca sobre o asset publicado recusa com instrução e a base
+  completa responde.
 
 - Pressão por vagas (#5) e caminho do aluno (#6), publicados na
   0.9.0: ferramentas `pressao_por_vagas_cidade` (alunos

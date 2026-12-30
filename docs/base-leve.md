@@ -1,4 +1,4 @@
-# Base leve pré-agregada — primeira consulta sem baixar o INEP (issue #7)
+# Base leve — primeira consulta sem baixar o INEP (issues #7 e #8)
 
 ## Problema
 
@@ -10,7 +10,7 @@ a primeira consulta.
 
 ## Desenho
 
-Uma **base leve pré-agregada por município** é publicada como asset da
+Uma **base leve por município** é publicada como asset da
 release (`escolas-leve.db.gz` + manifesto `escolas-leve.json`) e baixada
 automaticamente, uma única vez, na primeira consulta que precisa de
 base e não encontra a base completa local. O pipeline completo continua
@@ -33,10 +33,11 @@ Toda resposta declara em `fonte.base` qual base respondeu (`completa`
 ou `leve`) e as edições nela (anos do Censo, ano mais recente do IDEB,
 anos das taxas de rendimento).
 
-## Conteúdo: só agregados
+## Conteúdo: agregados e diretório de busca por nome
 
-A base leve é um SQLite com quatro tabelas de dados, nenhuma com linha
-de escola, código INEP de escola ou microdado:
+A base leve é um SQLite com os agregados por município e, desde a
+issue #8, um diretório leve das escolas em atividade do Censo mais
+recente para a busca nacional por nome — nenhum microdado de aluno:
 
 | Tabela | Conteúdo |
 |---|---|
@@ -44,30 +45,55 @@ de escola, código INEP de escola ou microdado:
 | `ideb_municipio` | IDEB por município/rede/etapa/ano, copiado da base completa (já é agregado municipal, com a série histórica). |
 | `ideb_cobertura_municipio` | Contagens de escolas com/sem IDEB divulgado por município/etapa/ano, agregadas do arquivo de escolas sem guardar nenhuma escola. |
 | `rendimento_municipio` | Taxas de aprovação/reprovação/abandono por município/rede/etapa, copiadas da base completa. |
+| `escolas_busca` | Diretório leve das escolas em atividade do ano de Censo mais recente: código INEP, nome e nome normalizado sem acento, município/UF, rede, localização, matrículas total e por etapa como declaradas e o IDEB mais recente divulgado por etapa, com o ano. Escola paralisada/extinta não entra; faltante continua `NULL`, nunca zero. |
 
 Mais `metadados` (tipo da base, formato, edições, proveniência), sem
 caminho local de quem gerou. Faltante continua faltante também na base
-leve: soma sem nenhum valor declarado é `NULL`, nunca zero, e as
-escolas sem o campo declarado são contadas à parte.
+leve: soma sem nenhum valor declarado é `NULL`, nunca zero, as
+escolas sem o campo declarado são contadas à parte e escola sem IDEB
+divulgado fica sem IDEB no diretório, com o motivo na resposta da
+busca.
+
+A tabela `escolas_busca` é gerada sempre, mas **opcional na
+validação**: asset antigo do formato 1, publicado antes da busca por
+nome, continua válido para as consultas de cidade em vez de quebrar o
+download inteiro; `buscar_escola_por_nome` sobre ele recusa com
+instrução (apagar o cache para baixar o asset mais recente ou gerar a
+base completa), sem estimar resultado dos agregados.
 
 ### O que a base leve responde — e o que exige a completa
 
 Respondem sobre a base leve, com os mesmos números da base completa:
-`escolas_da_cidade` (resumo por rede e etapa; **sem a lista nominal**,
-declarado em `lista_escolas_disponivel: false` e no alerta),
-`ideb_da_cidade`, `evolucao_ideb_cidade`, `rendimento_escolar_cidade`,
+`escolas_da_cidade` (resumo por rede e etapa; **sem a lista nominal da
+cidade**, declarado em `lista_escolas_disponivel: false` e no alerta),
+`buscar_escola_por_nome` (busca nacional pelo nome, desambiguação por
+cidade/UF/rede e ficha simples com rede, etapas, matrículas
+declaradas, IDEB mais recente divulgado por etapa e rendimento do
+município/rede rotulado como agregado), `ideb_da_cidade`,
+`evolucao_ideb_cidade`, `rendimento_escolar_cidade`,
 `infraestrutura_escolar`, `raio_x_educacao_cidade`,
 `comparar_educacao_cidades` e `cobertura_e_metodologia`.
 
 Exigem a base completa, com recusa declarada na base leve (nada é
-estimado a partir do agregado): `ficha_da_escola` (escola nomeada),
+estimado a partir do agregado): `ficha_da_escola` (ficha completa da
+escola nomeada),
 `pressao_por_vagas_cidade` e `caminho_do_aluno_cidade` (mediana,
 razão pareada, concentração e continuidade são distribuições entre
 escolas, que o agregado por município não guarda).
 
 ## Tamanho medido (edição de 2025)
 
-Gerada da base completa real (Censo 2025, IDEB 2005–2025, taxas 2025):
+Com o diretório de busca por nome (issue #8), gerada da base completa
+real (Censo 2025, IDEB 2005–2025, taxas 2025) e conferida na busca
+nacional contra a base completa (mesmas fichas simples; "sao jose"
+acha 1.024 escolas em 676 cidades/UF nas duas bases):
+
+- asset `escolas-leve.db.gz`: **24.866.453 bytes (~24,9 MB)**;
+- SQLite descomprimido: 107.036.672 bytes (~107 MB);
+- 180.540 escolas em atividade no diretório `escolas_busca`, além das
+  linhas de agregados abaixo.
+
+Sem o diretório, como publicada na 0.10.0:
 
 - asset `escolas-leve.db.gz`: **16.554.015 bytes (~16,5 MB)** — contra
   ~840 MB de download do pipeline completo;
@@ -94,10 +120,10 @@ base completa; raio-x e comparação respondem declarando
   e `.../escolas-leve.db.gz`. Só `https` é aceito (ou `file`, para
   espelho local configurado pelo próprio usuário).
 - O manifesto declara formato, SHA-256, tamanho do asset, edições e
-  contagens. O cliente recusa manifesto sem SHA-256 válido, asset com
-  tamanho ou soma divergente, gzip corrompido, SQLite inválido, base
-  com tabela por escola e formato não suportado — sempre com erro
-  claro e a instrução manual.
+  contagens (incluindo `escolas_busca`). O cliente recusa manifesto
+  sem SHA-256 válido, asset com tamanho ou soma divergente, gzip
+  corrompido, SQLite inválido, base com tabela da base completa e
+  formato não suportado — sempre com erro claro e a instrução manual.
 - Tetos de segurança: manifesto ≤ 1 MB, asset ≤ 64 MB, SQLite
   descomprimido ≤ 256 MB.
 - O cache só aparece depois de baixar, conferir, descomprimir e
@@ -151,7 +177,8 @@ lado da publicação no PyPI e no registro MCP.
 Os dados são os dados abertos do INEP (Censo Escolar, IDEB e Taxas de
 Rendimento Escolar), sob CC BY 4.0 (Portaria INEP nº 496/2021) — ver
 [validacao-real-inep.md](validacao-real-inep.md). A base leve redistribui
-só agregados derivados, com a fonte e a edição declaradas no manifesto,
+agregados e o diretório leve de busca derivados, com a fonte e a
+edição declaradas no manifesto,
 nos metadados e em toda resposta (`fonte`). Microdados de aluno nunca
 são baixados, lidos ou redistribuídos; a base bruta e a base completa
 continuam fora do repositório.

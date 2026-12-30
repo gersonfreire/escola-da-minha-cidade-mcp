@@ -6,6 +6,32 @@ versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Não lançado]
 
+### Adicionado
+
+- Ferramenta `buscar_escola_por_nome` (#8): busca nacional pelo nome
+  da escola, sem precisar saber a cidade — todos os termos do nome
+  presentes sem acento nem caixa, só escolas em atividade no Censo
+  mais recente da base, desambiguação por cidade/UF/rede e ficha
+  simples em linguagem comum (rede, etapas derivadas de matrículas
+  declaradas, matrículas, IDEB mais recente divulgado por etapa com o
+  ano e rendimento do município/rede rotulado como agregado, nunca
+  como taxa da escola). Faltante nunca vira zero: sem IDEB divulgado
+  sai faltante com o motivo, taxa faltante sai sem o campo e matrícula
+  não declarada continua faltante. Ordem por semelhança do nome e
+  depois alfabética, com cidade/UF de cada resultado — nunca por
+  qualidade e nenhuma escola escolhida no escuro quando o nome se
+  repete. Doze ferramentas no total.
+- Diretório leve de busca por nome na base leve (`escolas_busca`):
+  escolas em atividade do Censo mais recente com nome normalizado,
+  município/UF, rede, etapas e IDEB mais recente por etapa, para a
+  busca responder na primeira consulta sem baixar o INEP (asset
+  medido em ~24,9 MB na edição de 2025, contra ~16,5 MB sem o
+  diretório; 180.540 escolas). A tabela é opcional na validação:
+  asset antigo do formato 1 continua válido para as consultas de
+  cidade e a busca por nome nele recusa com instrução, sem estimar
+  resultado dos agregados. O asset com o diretório vai anexado à
+  próxima release, pelo mesmo processo da base leve.
+
 ## [0.10.0] - 2026-12-29
 
 ### Adicionado

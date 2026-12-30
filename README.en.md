@@ -79,8 +79,19 @@ help.
 9. Where does a student's path tighten in my city when moving between
    stages or networks, and how does that compare with similar-sized
    cities?
+10. Where is the school with this name — without my knowing the city —
+    and what is it like (network, stages, IDEB)?
 
-Tools: `escolas_da_cidade`, `ficha_da_escola`, `ideb_da_cidade`,
+Tools: `escolas_da_cidade`, `ficha_da_escola`,
+`buscar_escola_por_nome` (nationwide search by school name, without
+needing to know the city: every term of the name present, accent- and
+case-insensitive, only schools in activity in the most recent Census,
+disambiguation by city/state/network and a simple record with network,
+stages, declared enrollments, most recent published IDEB per stage and
+municipality/network performance rates labeled as an aggregate; missing
+data never becomes zero and ordering is by name similarity, never by
+quality — on `main`, not yet released; answers from the light database
+with the search directory and from the full one), `ideb_da_cidade`,
 `infraestrutura_escolar`, `raio_x_educacao_cidade` (combined: schools
 by network and stage, enrollments/teachers/classes, IDEB by stage and
 network with school coverage, and infrastructure with explicit
@@ -116,18 +127,25 @@ Markdown/CSV export (`formato`), a star request once per session, and
 `cruzamento_sugerido` on answers mentioning a municipality. Tool names
 and answers are in Portuguese, like the sibling projects.
 
-## First query: pre-aggregated light database
+## First query: light database
 
-With no local database, the first city query downloads **once** the
-light database pre-aggregated by municipality/network/stage — a
-release asset (about 16.5 MB in the 2025 edition, versus about 840 MB
-for the full pipeline), with its SHA-256 checked against the manifest —
-and caches it at `dados/escolas-leve.db`. Aggregates only: no school
-rows, no microdata. School summary by network/stage, IDEB, evolution,
-performance rates, infrastructure, city x-ray and city comparison
-answer from it with the same numbers as the full database; the nominal
-school list, school record, seat-pressure and student-path tools
-require the full database, with the refusal declared. Every answer
+With no local database, the first query downloads **once** the light
+database by municipality/network/stage — a release asset (about
+16.5 MB in the 2025 edition published in 0.10.0; with the name-search
+directory on `main`, about 24.9 MB measured in the same edition,
+versus about 840 MB for the full pipeline), with its SHA-256 checked
+against the manifest — and caches it at `dados/escolas-leve.db`.
+Municipality aggregates plus a light directory of schools in activity
+in the most recent Census (name, city/state, network, stages and most
+recent IDEB per stage) for name search; no student microdata. School
+summary by network/stage, name search with the simple record, IDEB,
+evolution, performance rates, infrastructure, city x-ray and city
+comparison answer from it with the same numbers as the full database;
+the nominal city school list, the full school record, seat-pressure
+and student-path tools require the full database, with the refusal
+declared. An older light asset without the search directory stays
+valid for city queries, and name search on it refuses with
+instructions. Every answer
 states in `fonte.base` which database answered and the data edition; a
 download failure is a clear error with the manual path, never an
 invented number. `ESCOLA_DA_MINHA_CIDADE_BASE_LEVE=0` turns the
@@ -282,7 +300,7 @@ MCP_TRANSPORT=http escola-da-minha-cidade-mcp
 
 By default it listens only on `127.0.0.1:8000`, with the MCP endpoint at
 `/mcp` and an open `GET /health` route (status, version and whether the
-database is in place — never a path or a credential). All eleven tools
+database is in place — never a path or a credential). All twelve tools
 answer exactly as over stdio, on the operator's local database, and they
 are read-only: callers write nothing.
 
@@ -314,7 +332,7 @@ another way, such as a private network):
   canonical public URL and the audience required in the token;
   `MCP_OAUTH_SCOPES` can require scopes on every token. There is no
   authorization server, no accounts and no charging here: OAuth is
-  authentication only, whoever gets in calls the same eleven tools, and
+  authentication only, whoever gets in calls the same twelve tools, and
   local/stdio mode stays free and complete, with no OAuth at all.
 
 Token and secret path can be combined; then both are required. OAuth

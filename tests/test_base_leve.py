@@ -1,4 +1,4 @@
-"""Testes offline da base leve pré-agregada (issue #7).
+"""Testes offline da base leve (issues #7 e #8).
 
 Geração a partir da base-fixture completa, download com manifesto e
 SHA-256 conferidos (abridor injetado, sem internet), cache, precedência
@@ -106,7 +106,7 @@ def _ambiente_download(monkeypatch, tmp_path, asset, chamadas=None):
 # ---------------------------------------------------------------- geração
 
 
-def test_geracao_so_agregados_e_manifesto_confere(asset, tmp_path):
+def test_geracao_agregados_e_diretorio_de_busca(asset, tmp_path):
     caminho_asset, manifesto = asset
     assert manifesto["formato_base_leve"] == base_leve.FORMATO_BASE_LEVE
     assert manifesto["sha256"] == hashlib.sha256(
@@ -134,17 +134,25 @@ def test_geracao_so_agregados_e_manifesto_confere(asset, tmp_path):
             "SELECT name FROM sqlite_master WHERE type = 'table'"
         )
     }
-    # Nenhuma tabela por escola: sem nome, sem código INEP de escola.
+    # Sem as tabelas da base completa; com os agregados e o diretório
+    # leve de busca por nome (só escolas em atividade).
     assert "escolas" not in tabelas
     assert "ideb_escola" not in tabelas
     assert set(base_leve.TABELAS_LEVE) <= tabelas
-    colunas = [
-        linha[1]
-        for tabela in tabelas
-        for linha in conexao.execute(f"PRAGMA table_info({tabela})")
+    assert base_leve.TABELA_BUSCA in tabelas
+    busca = conexao.execute(
+        "SELECT codigo_inep, nome_normalizado, ideb_anos_iniciais, "
+        "ideb_anos_iniciais_ano FROM escolas_busca ORDER BY codigo_inep"
+    ).fetchall()
+    # A filial paralisada (32000003) não entra no diretório.
+    assert [linha[0] for linha in busca] == [
+        "32000001", "32000002", "32000004"
     ]
-    assert "codigo_inep" not in colunas
-    assert "nome" not in colunas
+    assert busca[0][1] == "ESCOLA MUNICIPAL ALFA"
+    assert busca[0][2:] == (6.8, 2025)
+    # Creche sem IDEB divulgado: faltante continua NULL, nunca zero.
+    assert busca[2][2:] == (None, None)
+    assert manifesto["registros"]["escolas_busca"] == 3
     metadados = dict(conexao.execute("SELECT chave, valor FROM metadados"))
     assert json.loads(metadados["tipo_base"]) == "leve"
     # Proveniência sem caminho da máquina que gerou.
