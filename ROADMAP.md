@@ -7,9 +7,13 @@ projetos irmãos. A fila é renumerada conforme os itens concluem.
 
 | Prioridade | Item | Tipo | Valor | Complexidade |
 |---|---|---|---|---|
-| 1 | Endpoint hospedado de demonstração, somente leitura (#13): código do modo demonstração pronto e testado na main (sem chave, base leve pré-provisionada, limite de 30/min por origem, teto de 50.000/mês, decisão em `docs/demonstracao.md`), **sem hospedagem nem custo contratado**; falta a decisão de hospedar (provedor, valor e teto mensal em reais) e a release que leve o modo | decisão/operação | 5/5 | 4/5 |
+| 1 | Endpoint hospedado de demonstração, somente leitura (#13): código do modo demonstração pronto, testado e publicado na 0.15.0 (sem chave, base leve pré-provisionada, limite de 30/min por origem, teto de 50.000/mês, decisão em `docs/demonstracao.md`), **sem hospedagem nem custo contratado**; falta só a decisão de hospedar (provedor, valor e teto mensal em reais) | decisão/operação | 5/5 | 4/5 |
 
-Escolas sem itens essenciais na cidade (#11, valor
+O modo demonstração pública somente leitura (#13, valor
+5/5, complexidade 4/5) foi publicado na 0.15.0 — código pronto e
+testado, nenhum endpoint hospedado e nenhum custo contratado; a
+hospedagem segue como decisão pendente na fila acima. Escolas sem
+itens essenciais na cidade (#11, valor
 5/5, complexidade 2/5) foram publicadas na 0.14.0 — quinze
 ferramentas e seis roteiros, sem coluna nova na base leve (a
 infraestrutura por escola do diretório já bastava) — ver
@@ -42,6 +46,32 @@ versão, pelo workflow ou pelo passo manual equivalente.
   2025 não traz endereço, bairro nem CEP.
 
 ## Já feito
+
+- Modo demonstração pública somente leitura (#13), publicado na
+  0.15.0: código pronto e testado, **nenhum endpoint hospedado e
+  nenhum custo contratado** — hospedar exige decisão nova, com
+  provedor, valor e teto mensal aprovados antes (teto autorizado
+  nesta etapa: R$ 0/mês), decisão registrada em
+  `docs/demonstracao.md`. Com `MCP_DEMONSTRACAO=1` no transporte
+  HTTP, o endpoint fica sem chave, conta ou cadastro
+  (incompatível com token, caminho secreto e OAuth, combinação
+  recusada na inicialização), somente leitura sobre a base leve
+  pré-provisionada — recusa iniciar sem ela ou sobre a base
+  completa, e nenhuma chamada de visitante baixa base nem escreve
+  em disco —, com limite de 30 requisições/minuto por origem e
+  teto de 50.000 requisições/mês no próprio processo (`429` com
+  `Retry-After`; configuráveis, nunca ilimitados), corpo de até
+  256 KiB, no máximo 100 sessões, `/health` aberto fora dos tetos
+  declarando o modo, origem só como resumo em memória e sem log
+  de acesso do processo. Ferramenta que exige a base completa
+  declara a parcialidade e toda resposta traz o campo
+  `demonstracao` com os limites e o caminho para a instalação
+  local completa, sem disponibilidade garantida e sem pedido de
+  estrela. Quinze ferramentas e seis roteiros, sem ferramenta
+  nova e sem coluna nova na base leve; o stdio local continua
+  gratuito, completo e sem tetos. Limite honesto: não há URL
+  pública para colar hoje — a primeira experiência continua sendo
+  a instalação local com a base leve da release.
 
 - Escolas sem itens essenciais na cidade (#11), publicado na
   0.14.0: ferramenta
@@ -340,3 +370,18 @@ versão, pelo workflow ou pelo passo manual equivalente.
   com alerta abaixo do limiar declarado; asset anterior sem
   diretório declara a parcialidade, mantém o denominador do
   agregado e não nomeia escola nenhuma a partir dele.
+- 0.15.0 (31/12/2026): publicação no GitHub, no PyPI e no registro
+  oficial de servidores MCP, com o modo demonstração pública
+  somente leitura (#13) — código pronto e testado, nenhum
+  endpoint hospedado e nenhum custo contratado, hospedagem como
+  decisão pendente —, quinze ferramentas e seis roteiros prontos,
+  sem coluna nova na base leve: `escolas-leve.db.gz` +
+  `escolas-leve.json` acompanham a release pelo workflow "Base
+  leve da release" ou pelo passo manual equivalente, e o asset é
+  também o que pré-provisiona uma futura demonstração. Limites
+  honestos: sem chave, conta ou cadastro só no modo demonstração,
+  somente leitura sobre a base leve pré-provisionada, limite de
+  30 requisições/minuto por origem e teto de 50.000/mês no
+  próprio processo, parcialidade declarada e campo `demonstracao`
+  em toda resposta, sem disponibilidade garantida; o stdio local
+  segue gratuito, completo e sem tetos.

@@ -148,7 +148,12 @@ As escolas sem itens essenciais (issue #11, publicada na
 por escola que ele já traz desde a issue #9, então o asset gerado
 da mesma base completa real tem o mesmo tamanho acima e foi
 conferido em Vitória/ES, Serra/ES e São Paulo/SP (itens e escolas
-listadas idênticos aos da base completa). No asset antigo sem
+listadas idênticos aos da base completa). O modo demonstração
+pública somente leitura (issue #13, publicado na 0.15.0) também
+não amplia o diretório nem muda o formato: roda somente leitura
+sobre esta mesma base leve pré-provisionada — o asset da release
+é o arquivo que pré-provisiona uma futura demonstração — e
+recusa iniciar sem ela ou sobre a base completa. No asset antigo sem
 diretório, da 0.10.0, o denominador dos itens essenciais de
 Vitória/ES a partir do agregado conferiu com o da base completa,
 com a lista nominal declarada indisponível.

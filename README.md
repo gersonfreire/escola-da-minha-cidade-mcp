@@ -13,10 +13,30 @@ Servidor MCP (Model Context Protocol) sobre os dados abertos do INEP: Censo
 Escolar e IDEB por escola, rede e município. Projeto independente e não
 oficial, sem vínculo com o INEP.
 
-> **Versão 0.14.0 (31/12/2026)** — publicação no GitHub, no
+> **Versão 0.15.0 (31/12/2026)** — publicação no GitHub, no
 > PyPI (`escola-da-minha-cidade-mcp`) e no registro oficial de
-> servidores MCP, com a ferramenta
-> `escolas_sem_itens_essenciais_cidade` (#11): lista citável das
+> servidores MCP, com o modo demonstração pública somente
+> leitura (#13): código pronto e testado, **nenhum endpoint
+> hospedado e nenhum custo contratado** — hospedar exige decisão
+> nova, com provedor, valor e teto mensal aprovados antes (teto
+> autorizado nesta etapa: R$ 0/mês). Com `MCP_DEMONSTRACAO=1` no
+> transporte HTTP, o endpoint fica sem chave, conta ou cadastro
+> (incompatível com token, caminho secreto e OAuth), somente
+> leitura sobre a base leve pré-provisionada — recusa iniciar sem
+> ela ou sobre a base completa, e nenhuma chamada de visitante
+> baixa base nem escreve em disco —, com limite de 30
+> requisições/minuto por origem e teto de 50.000 requisições/mês
+> no próprio processo (`429` com `Retry-After`; configuráveis,
+> nunca ilimitados), corpo de até 256 KiB, no máximo 100 sessões,
+> `/health` aberto fora dos tetos declarando o modo e campo
+> `demonstracao` em toda resposta, com os limites e o caminho
+> para a instalação local completa, sem disponibilidade
+> garantida e sem pedido de estrela; decisão registrada em
+> [docs/demonstracao.md](docs/demonstracao.md). O modo
+> local/stdio continua gratuito, completo e sem tetos, com as
+> quinze ferramentas e os seis roteiros prontos, ao lado da
+> ferramenta `escolas_sem_itens_essenciais_cidade` (#11): lista
+> citável das
 > escolas em atividade sem itens essenciais declarados no Censo
 > (biblioteca, laboratórios, quadra, internet, banda larga, água
 > potável, banheiro acessível e acessibilidade), por rede e etapa,

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "escola-da-minha-cidade-mcp"
-version = "0.14.0"
+version = "0.15.0"
 description = "MCP server for Brazil's INEP open data: schools, IDEB results and school performance rates by city."
 readme = "README.md"
 requires-python = ">=3.10"

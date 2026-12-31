@@ -14,10 +14,30 @@ School Census (Censo Escolar) and IDEB results by school, school network
 and municipality. An independent, unofficial project, not affiliated with
 INEP.
 
-> **Version 0.14.0 (2026-12-31)** — release on GitHub, PyPI
+> **Version 0.15.0 (2026-12-31)** — release on GitHub, PyPI
 > (`escola-da-minha-cidade-mcp`) and the official MCP server
-> registry, with the `escolas_sem_itens_essenciais_cidade` tool
-> (#11): a citable list of schools in activity without essential
+> registry, with the read-only public demonstration mode (#13):
+> code ready and tested, **no endpoint hosted and no cost
+> contracted** — hosting requires a new decision, with provider,
+> price and monthly cap approved beforehand (cap authorized at
+> this stage: R$ 0/month). With `MCP_DEMONSTRACAO=1` on the HTTP
+> transport, the endpoint needs no key, account or sign-up
+> (incompatible with token, secret path and OAuth), read-only
+> over the pre-provisioned light database — it refuses to start
+> without it or over the full database, and no visitor call
+> downloads a database or writes to disk —, with a limit of 30
+> requests/minute per origin and a cap of 50,000 requests/month
+> in the process itself (`429` with `Retry-After`; configurable,
+> never unlimited), body up to 256 KiB, at most 100 sessions,
+> `/health` open outside the caps declaring the mode, and a
+> `demonstracao` field in every answer, with the limits and the
+> path to the complete local installation, with no guaranteed
+> availability and no star request; decision recorded in
+> [docs/demonstracao.md](docs/demonstracao.md) (in Portuguese).
+> The local/stdio mode stays free, complete and uncapped, with
+> the fifteen tools and six ready-made prompts, alongside the
+> `escolas_sem_itens_essenciais_cidade` tool (#11): a citable
+> list of schools in activity without essential
 > items declared in the Census (library, labs, sports court,
 > internet, broadband, drinking water, accessible bathroom and
 > accessibility), by network and stage, always with a denominator
