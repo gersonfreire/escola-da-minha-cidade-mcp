@@ -1,6 +1,6 @@
 """Servidor MCP das escolas e do IDEB da cidade (dados abertos do INEP).
 
-Quatorze ferramentas sobre a base local — completa, gerada pelo pipeline
+Quinze ferramentas sobre a base local — completa, gerada pelo pipeline
 de ingestão (`escola-da-minha-cidade-atualizar`), ou leve por
 município com diretório de busca por nome, baixada uma única vez na
 primeira consulta sem base completa (`base_leve.py`, docs/base-leve.md):
@@ -8,7 +8,9 @@ escolas da cidade, ficha da escola, busca nacional por nome da
 escola, comparar escolas pelo nome com roteiro de visita para
 famílias, escolas que mais avançaram na cidade entre os dois
 ciclos mais recentes do IDEB (cobertura, denominador e contexto,
-sem ranking), IDEB da cidade, evolução do IDEB entre ciclos, rendimento
+sem ranking), escolas sem itens essenciais declarados na cidade
+(lista citável com denominador, sem declaração separada de
+'não tem'), IDEB da cidade, evolução do IDEB entre ciclos, rendimento
 escolar da cidade, infraestrutura escolar, raio-x da educação da cidade, comparar a
 educação entre cidades, pressão por vagas da cidade, caminho do aluno
 na cidade e cobertura/metodologia. Transportes: stdio (padrão, clientes
@@ -42,7 +44,8 @@ Escolar e IDEB por escola, rede e município).
 
 Ferramentas: escolas_da_cidade, ficha_da_escola,
 buscar_escola_por_nome, comparar_escolas_da_familia,
-escolas_que_avancaram_cidade, ideb_da_cidade,
+escolas_que_avancaram_cidade,
+escolas_sem_itens_essenciais_cidade, ideb_da_cidade,
 evolucao_ideb_cidade, rendimento_escolar_cidade, infraestrutura_escolar,
 raio_x_educacao_cidade, comparar_educacao_cidades,
 pressao_por_vagas_cidade, caminho_do_aluno_cidade e
@@ -70,7 +73,16 @@ com rendimento do município/rede, infraestrutura e movimento da
 rede ao lado; termine com o roteiro do conselho escolar e o cartão
 compartilhável como vieram. Parcialidade declarada (asset leve
 anterior) é dita com o motivo, nunca contornada calculando avanço
-do agregado.
+do agregado. Quem quer cobrar itens essenciais usa
+escolas_sem_itens_essenciais_cidade: apresente item a item quantas
+declararam não ter de quantas declararam (denominador e cobertura
+de declaração, com o alerta abaixo do limiar) e quantas ficaram
+sem declaração, listas separadas e em ordem alfabética neutra,
+sem ranking nem recomendação de matrícula; sem declaração nunca
+é "não tem". Termine com o roteiro de cobrança para
+secretaria/conselho (fato, lacuna, documento a pedir) e o cartão
+compartilhável como vieram; parcialidade de asset leve anterior
+é dita com o motivo, sem nomear escola do agregado.
 
 Limitações que valem desde já:
 - ENEM por escola/cidade não existe como divulgação oficial desde 2015 e
@@ -377,6 +389,35 @@ def escolas_que_avancaram_cidade(
 
 
 @mcp.tool(
+    title="Escolas sem itens essenciais na cidade",
+    description=(
+        "Lista citável das escolas em atividade sem itens "
+        "essenciais declarados (biblioteca, laboratórios, quadra, "
+        "internet, água potável e acessibilidade), separadas das "
+        "sem declaração, por rede e etapa: universo, declararam, "
+        "sem o item e cobertura, sem ranking, cartão e roteiro "
+        "de cobrança. Sem declaração nunca é 'não tem'. Aceita "
+        "formato='markdown' ou 'csv'."
+    ),
+    annotations=LEITURA,
+)
+@_com_formato("escolas_sem_itens_essenciais_cidade")
+def escolas_sem_itens_essenciais_cidade(
+    cidade: str = "",
+    uf: str = "",
+    codigo_ibge: str = "",
+    rede: str = "",
+    etapa: str = "",
+    item: str = "",
+    limite: int = 20,
+) -> dict[str, Any]:
+    """Escolas sem itens essenciais na cidade, com bloco `fonte`."""
+    return consultas.escolas_sem_itens_essenciais_cidade(
+        cidade, uf, codigo_ibge, rede, etapa, item, limite
+    )
+
+
+@mcp.tool(
     title="IDEB da cidade",
     description=(
         "IDEB das redes do município (municipal, estadual, pública) por "
@@ -634,6 +675,20 @@ def roteiro_comparar_escolas_familia(
 )
 def roteiro_escolas_que_avancaram(cidade: str, uf: str = "") -> str:
     return roteiros.escolas_que_avancaram_na_cidade(cidade, uf)
+
+
+@mcp.prompt(
+    name="escolas_sem_itens_essenciais_na_cidade",
+    title="Escolas sem itens essenciais na cidade",
+    description=(
+        "Lista citável de escolas sem itens essenciais declarados, "
+        "com denominador, cartão e roteiro de cobrança."
+    ),
+)
+def roteiro_escolas_sem_itens_essenciais(
+    cidade: str, uf: str = ""
+) -> str:
+    return roteiros.escolas_sem_itens_essenciais_na_cidade(cidade, uf)
 
 
 @mcp.prompt(

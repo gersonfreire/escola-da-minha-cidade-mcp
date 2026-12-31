@@ -1,10 +1,12 @@
 """Consultas sobre a base local: completa do pipeline ou leve.
 
-Quatorze ferramentas: escolas da cidade, ficha da escola, busca
+Quinze ferramentas: escolas da cidade, ficha da escola, busca
 nacional por nome da escola, comparar escolas pelo nome com roteiro
 de visita para famílias, escolas que mais avançaram na cidade entre
 os dois ciclos mais recentes do IDEB (com cobertura, denominador e
-contexto, sem ranking), IDEB da cidade,
+contexto, sem ranking), escolas sem itens essenciais declarados na
+cidade (lista citável com denominador, sem declaração separada de
+'não tem'), IDEB da cidade,
 evolução do IDEB entre ciclos, rendimento escolar da cidade
 (aprovação, reprovação e abandono), infraestrutura escolar, raio-x da
 educação da cidade (combinada), comparar a educação entre cidades,
@@ -3833,6 +3835,984 @@ def escolas_que_avancaram_cidade(
     )
 
 
+# ---------------------------------------------------------------- itens essenciais
+
+# Lista declarada de itens essenciais (issue #11): recorte citável da
+# infraestrutura declarada no Censo, não juízo de qualidade. Cada item
+# aponta para a coluna da base; o de acessibilidade é derivado do campo
+# "sem nenhum recurso de acessibilidade listado" invertido — declarou
+# que não tem nenhum recurso é "não tem declarado", campo vazio é sem
+# declaração, e os dois nunca se misturam.
+_LIMITE_ESSENCIAIS_PADRAO = 20
+_LIMITE_ESSENCIAIS_MAXIMO = 100
+_LIMIAR_COBERTURA_ESSENCIAIS = 50.0
+_ITENS_ESSENCIAIS: tuple[dict[str, Any], ...] = (
+    {
+        "item": "biblioteca",
+        "rotulo": "Biblioteca",
+        "coluna": "infra_biblioteca",
+        "invertido": False,
+        "definicao": (
+            "biblioteca declarada no Censo Escolar; sala de leitura "
+            "não consta nesta base e não é estimada"
+        ),
+    },
+    {
+        "item": "laboratorio_informatica",
+        "rotulo": "Laboratório de informática",
+        "coluna": "infra_laboratorio_informatica",
+        "invertido": False,
+        "definicao": (
+            "laboratório de informática declarado no Censo Escolar; "
+            "existência declarada não diz equipamento, uso nem equipe"
+        ),
+    },
+    {
+        "item": "laboratorio_ciencias",
+        "rotulo": "Laboratório de ciências",
+        "coluna": "infra_laboratorio_ciencias",
+        "invertido": False,
+        "definicao": (
+            "laboratório de ciências declarado no Censo Escolar; "
+            "existência declarada não diz equipamento, uso nem equipe"
+        ),
+    },
+    {
+        "item": "quadra_esportes",
+        "rotulo": "Quadra de esportes",
+        "coluna": "infra_quadra_esportes",
+        "invertido": False,
+        "definicao": (
+            "quadra de esportes declarada no Censo Escolar; "
+            "existência declarada não diz estado nem cobertura"
+        ),
+    },
+    {
+        "item": "internet",
+        "rotulo": "Acesso à internet",
+        "coluna": "infra_internet",
+        "invertido": False,
+        "definicao": (
+            "acesso à internet declarado no Censo Escolar; a fonte "
+            "nesta base não diz se é internet para alunos nem o uso "
+            "pedagógico"
+        ),
+    },
+    {
+        "item": "banda_larga",
+        "rotulo": "Internet banda larga",
+        "coluna": "infra_banda_larga",
+        "invertido": False,
+        "definicao": (
+            "internet banda larga declarada no Censo Escolar; "
+            "velocidade e uso por alunos não constam nesta base"
+        ),
+    },
+    {
+        "item": "agua_potavel",
+        "rotulo": "Água potável",
+        "coluna": "infra_agua_potavel",
+        "invertido": False,
+        "definicao": "água potável declarada no Censo Escolar",
+    },
+    {
+        "item": "banheiro_acessivel",
+        "rotulo": "Banheiro acessível",
+        "coluna": "infra_banheiro_acessivel",
+        "invertido": False,
+        "definicao": (
+            "banheiro acessível declarado no Censo Escolar; "
+            "existência declarada não diz estado nem adequação"
+        ),
+    },
+    {
+        "item": "acessibilidade_algum_recurso",
+        "rotulo": "Acessibilidade — algum recurso listado",
+        "coluna": "infra_acessibilidade_inexistente",
+        "invertido": True,
+        "definicao": (
+            "derivado do campo do Censo 'sem nenhum recurso de "
+            "acessibilidade listado': declarou esse campo é não ter "
+            "nenhum recurso listado; não declarou é ter algum "
+            "recurso listado, sem dizer qual nem a adequação"
+        ),
+    },
+)
+_APELIDOS_ITEM_ESSENCIAL = {
+    "acessibilidade": "acessibilidade_algum_recurso",
+    "lab_informatica": "laboratorio_informatica",
+    "lab_ciencias": "laboratorio_ciencias",
+    "quadra": "quadra_esportes",
+}
+
+
+def _resolver_item_essencial(item: str) -> str | None:
+    texto = normalizar_nome(item or "").lower().replace(" ", "_")
+    if not texto:
+        return None
+    texto = _APELIDOS_ITEM_ESSENCIAL.get(texto, texto)
+    if texto in {definicao["item"] for definicao in _ITENS_ESSENCIAIS}:
+        return texto
+    raise _ErroConsulta(
+        f"Item essencial desconhecido: {item!r}. Use um da lista "
+        "declarada: "
+        + ", ".join(d["item"] for d in _ITENS_ESSENCIAIS)
+        + " (ou deixe vazio para todos)."
+    )
+
+
+def _situacao_item_essencial(
+    escola: dict[str, Any], definicao: dict[str, Any]
+) -> str:
+    """'tem', 'nao_tem_declarado' ou 'sem_declaracao' — nunca misturar."""
+    valor = escola.get(definicao["coluna"])
+    if valor is None:
+        return "sem_declaracao"
+    tem = not valor if definicao["invertido"] else bool(valor)
+    return "tem" if tem else "nao_tem_declarado"
+
+
+def _resumo_denominador_essencial(
+    universo: int, com: int, sem: int, sem_declaracao: int
+) -> dict[str, Any]:
+    """Denominador explícito de um item: universo, declararam, cobertura."""
+    declararam = com + sem
+    cobertura = (
+        round(100 * declararam / universo, 1) if universo else None
+    )
+    resumo: dict[str, Any] = {
+        "universo_escolas": universo,
+        "escolas_que_declararam": declararam,
+        "escolas_com_o_item": com,
+        "escolas_sem_o_item_declarado": sem,
+        "escolas_sem_declaracao": sem_declaracao,
+        "cobertura_declaracao_percentual": cobertura,
+        "percentual_sem_o_item_entre_as_que_declararam": (
+            round(100 * sem / declararam, 1) if declararam else None
+        ),
+        "percentual_com_o_item_entre_as_que_declararam": (
+            round(100 * com / declararam, 1) if declararam else None
+        ),
+        "abaixo_do_limiar_cobertura": bool(
+            cobertura is not None
+            and cobertura < _LIMIAR_COBERTURA_ESSENCIAIS
+        ),
+    }
+    if not universo:
+        resumo["percentuais_motivo"] = (
+            "nenhuma escola em atividade neste recorte; percentual "
+            "indisponível, nunca zero"
+        )
+    elif not declararam:
+        resumo["percentuais_motivo"] = (
+            "nenhuma escola do recorte declarou o item; percentual "
+            "entre as que declararam indisponível, nunca zero, e "
+            "sem declaração não é 'não tem'"
+        )
+    return resumo
+
+
+def _contagens_essencial_linhas(
+    linhas: list[dict[str, Any]], definicao: dict[str, Any]
+) -> tuple[int, int, int, int]:
+    com = sem = sem_declaracao = 0
+    for escola in linhas:
+        situacao = _situacao_item_essencial(escola, definicao)
+        if situacao == "tem":
+            com += 1
+        elif situacao == "nao_tem_declarado":
+            sem += 1
+        else:
+            sem_declaracao += 1
+    return len(linhas), com, sem, sem_declaracao
+
+
+def _contagens_essencial_agregado(
+    linhas_agregado: list[dict[str, Any]], definicao: dict[str, Any]
+) -> tuple[int, int, int, int]:
+    """Denominador a partir dos agregados da base leve, sem lista nominal."""
+    fonte = definicao["coluna"].removeprefix("infra_")
+    com = sum(
+        linha[f"infra_{fonte}_{'sem' if definicao['invertido'] else 'com'}"]
+        or 0
+        for linha in linhas_agregado
+    )
+    sem = sum(
+        linha[f"infra_{fonte}_{'com' if definicao['invertido'] else 'sem'}"]
+        or 0
+        for linha in linhas_agregado
+    )
+    sem_declaracao = sum(
+        linha[f"infra_{fonte}_sem_informacao"] or 0
+        for linha in linhas_agregado
+    )
+    universo = sum(linha["escolas"] for linha in linhas_agregado)
+    return universo, com, sem, sem_declaracao
+
+
+def _escola_essencial(
+    escola: dict[str, Any],
+    definicao: dict[str, Any],
+    situacao: str,
+    ano_censo: int,
+) -> dict[str, Any]:
+    etapas = _etapas_da_escola(escola)
+    return {
+        "codigo_inep": escola["codigo_inep"],
+        "nome": escola["nome"],
+        "rede": escola.get("rede"),
+        "localizacao": escola.get("localizacao"),
+        "etapas": etapas,
+        "etapas_rotulos": [ETAPAS[etapa][0] for etapa in etapas],
+        "matriculas_total": escola.get("matriculas_total"),
+        "item": definicao["item"],
+        "situacao_item": situacao,
+        "ano_censo": ano_censo,
+    }
+
+
+def _secao_item_essencial(
+    definicao: dict[str, Any],
+    *,
+    linhas: list[dict[str, Any]] | None,
+    base: _Base,
+    municipio: Municipio,
+    rede_ok: str | None,
+    etapa_ok: str | None,
+    ano_censo: int,
+    limite: int,
+) -> dict[str, Any]:
+    """Um item essencial: denominador, por rede/etapa e listas separadas.
+
+    Com linha por escola (base completa ou diretório leve com
+    infraestrutura), as listas nomeiam quem declarou não ter e, à
+    parte, quem não declarou — ordem alfabética neutra. Sem linha por
+    escola (asset leve anterior), o denominador vem do agregado por
+    município/rede/etapa e a lista nominal sai indisponível declarada,
+    sem nome estimado do agregado.
+    """
+    recorte = etapa_ok or "todas"
+    if linhas is not None:
+        universo, com, sem, sem_declaracao = _contagens_essencial_linhas(
+            linhas, definicao
+        )
+        por_rede = []
+        for rede in sorted({e.get("rede") or "" for e in linhas}):
+            do_grupo = [
+                e for e in linhas if (e.get("rede") or "") == rede
+            ]
+            por_rede.append(
+                {
+                    "rede": rede or None,
+                    **_resumo_denominador_essencial(
+                        *_contagens_essencial_linhas(do_grupo, definicao)
+                    ),
+                }
+            )
+        etapas_breakdown = [etapa_ok] if etapa_ok else list(ETAPAS)
+        por_etapa = []
+        for etapa in etapas_breakdown:
+            campo = ETAPAS[etapa][1]
+            do_grupo = [
+                e for e in linhas if (e.get(campo) or 0) > 0
+            ]
+            por_etapa.append(
+                {
+                    "etapa": etapa,
+                    "rotulo": ETAPAS[etapa][0],
+                    **_resumo_denominador_essencial(
+                        *_contagens_essencial_linhas(do_grupo, definicao)
+                    ),
+                }
+            )
+        ordenadas = sorted(
+            linhas,
+            key=lambda e: (e.get("nome") or "", e["codigo_inep"]),
+        )
+        sem_item = [
+            _escola_essencial(e, definicao, "nao_tem_declarado", ano_censo)
+            for e in ordenadas
+            if _situacao_item_essencial(e, definicao)
+            == "nao_tem_declarado"
+        ]
+        sem_decl = [
+            _escola_essencial(e, definicao, "sem_declaracao", ano_censo)
+            for e in ordenadas
+            if _situacao_item_essencial(e, definicao) == "sem_declaracao"
+        ]
+    else:
+        agregado = _linhas_agregado(
+            base, municipio, rede_ok, recorte, ano_censo
+        )
+        universo, com, sem, sem_declaracao = (
+            _contagens_essencial_agregado(agregado, definicao)
+        )
+        por_rede = [
+            {
+                "rede": linha["rede"] or None,
+                **_resumo_denominador_essencial(
+                    *_contagens_essencial_agregado([linha], definicao)
+                ),
+            }
+            for linha in agregado
+            if linha["escolas"]
+        ]
+        etapas_breakdown = [etapa_ok] if etapa_ok else list(ETAPAS)
+        por_etapa = []
+        for etapa in etapas_breakdown:
+            agregado_etapa = _linhas_agregado(
+                base, municipio, rede_ok, etapa, ano_censo
+            )
+            por_etapa.append(
+                {
+                    "etapa": etapa,
+                    "rotulo": ETAPAS[etapa][0],
+                    **_resumo_denominador_essencial(
+                        *_contagens_essencial_agregado(
+                            agregado_etapa, definicao
+                        )
+                    ),
+                }
+            )
+        sem_item = []
+        sem_decl = []
+    secao: dict[str, Any] = {
+        "item": definicao["item"],
+        "rotulo": definicao["rotulo"],
+        "definicao": definicao["definicao"],
+        "ano_censo": ano_censo,
+        **_resumo_denominador_essencial(
+            universo, com, sem, sem_declaracao
+        ),
+        "limiar_cobertura_percentual_declarado": (
+            _LIMIAR_COBERTURA_ESSENCIAIS
+        ),
+        "por_rede": por_rede,
+        "por_etapa": por_etapa,
+        "por_etapa_nota": (
+            "contagem por etapa derivada de matrículas declaradas "
+            "maiores que zero; uma escola pode contar em mais de uma "
+            "etapa, então as etapas não somam o universo"
+        ),
+        "lista_nominal_disponivel": linhas is not None,
+        "escolas_sem_o_item": sem_item[:limite],
+        "escolas_sem_declaracao_lista": sem_decl[:limite],
+        "retornadas": {
+            "sem_o_item": min(len(sem_item), limite),
+            "sem_declaracao": min(len(sem_decl), limite),
+            "limite_por_lista": limite,
+            "pode_haver_mais_sem_o_item": len(sem_item) > limite,
+            "pode_haver_mais_sem_declaracao": len(sem_decl) > limite,
+        },
+        "ordem": (
+            "listas em ordem alfabética pelo nome da escola, neutra; "
+            "não é ranking de qualidade, posição não é nota e nada "
+            "aqui recomenda matrícula"
+        ),
+    }
+    if linhas is None:
+        secao["lista_nominal_motivo"] = (
+            "a base que respondeu não traz infraestrutura por escola "
+            "(asset leve anterior à comparação de escolas ou sem o "
+            "diretório); denominador, por rede e por etapa vêm do "
+            "agregado por município e nenhuma escola é nomeada a "
+            "partir dele"
+        )
+    return secao
+
+
+def _cartao_compartilhavel_essenciais(
+    municipio: Municipio,
+    secoes: list[dict[str, Any]],
+    ano_censo: int,
+    base_tipo: str,
+    rede_ok: str | None,
+    etapa_ok: str | None,
+    lista_nominal: bool,
+) -> str:
+    """Cartão textual compartilhável, com denominador, limites e links."""
+    recorte = []
+    if rede_ok:
+        recorte.append(f"rede {rede_ok}")
+    if etapa_ok:
+        recorte.append(ETAPAS[etapa_ok][0])
+    linhas = [
+        f"Escolas sem itens essenciais declarados em "
+        f"{municipio.nome}/{municipio.uf} — lista citável para cobrar "
+        "a secretaria e o conselho, sem ranking de qualidade e sem "
+        "recomendação de matrícula",
+        f"Censo Escolar de {ano_censo} · escolas em atividade"
+        + (f" · {', '.join(recorte)}" if recorte else "")
+        + f" · base {base_tipo}",
+        "",
+    ]
+    if not lista_nominal:
+        linhas += [
+            "A base que respondeu ainda não traz infraestrutura por "
+            "escola, então nenhuma escola é nomeada aqui — só o "
+            "denominador do agregado, com parcialidade declarada.",
+            "",
+        ]
+    for secao in secoes:
+        universo = secao["universo_escolas"]
+        if not universo:
+            linhas.append(
+                f"{secao['rotulo']}: nenhuma escola em atividade "
+                "neste recorte no Censo declarado."
+            )
+            continue
+        percentual = secao[
+            "percentual_sem_o_item_entre_as_que_declararam"
+        ]
+        linhas.append(
+            f"{secao['rotulo']}: "
+            f"{secao['escolas_sem_o_item_declarado']} de "
+            f"{secao['escolas_que_declararam']} escolas que declararam "
+            "disseram não ter"
+            + (
+                f" ({_fmt_numero(percentual)}%)"
+                if percentual is not None
+                else ""
+            )
+            + f"; {secao['escolas_sem_declaracao']} sem declaração "
+            f"de {universo} no universo (cobertura de declaração "
+            f"{_fmt_numero(secao['cobertura_declaracao_percentual'])}"
+            "%; sem declaração não é 'não tem')."
+        )
+        if secao["abaixo_do_limiar_cobertura"]:
+            linhas.append(
+                "   Cobertura de declaração abaixo do limiar "
+                f"declarado de "
+                f"{_fmt_numero(_LIMIAR_COBERTURA_ESSENCIAIS, 0)}%: a "
+                "leitura é a das escolas que declararam, não a da "
+                "cidade inteira."
+            )
+        for escola in secao["escolas_sem_o_item"][:3]:
+            linhas.append(
+                f"   Declarou não ter: {escola['nome']} (rede "
+                f"{escola['rede'] or 'não declarada'})."
+            )
+    linhas += [
+        "",
+        "Limites: item é o declarado no Censo do ano citado — "
+        "existência declarada não diz estado, uso, acervo, manutenção "
+        "nem equipe, e ausência de declaração nunca vira 'não tem'. "
+        "Internet declarada não diz se é para alunos; sala de leitura "
+        "não consta nesta base. Sem endereço, bairro ou distância na "
+        "fonte; ENEM por escola não é divulgado pelo INEP desde "
+        "2015. Ordem alfabética neutra, sem ranking de qualidade nem "
+        "recomendação de matrícula, e sem juízo sobre gestão sem "
+        "documento.",
+        "Fonte: INEP — Censo Escolar, IDEB e Taxas de Rendimento "
+        "Escolar (dados abertos).",
+        f"Projeto: {_URL_PROJETO}",
+        f"Página dos projetos: {_URL_VITRINE}",
+    ]
+    return "\n".join(linhas)
+
+
+def _roteiro_cobranca_essenciais(
+    municipio: Municipio,
+    secoes: list[dict[str, Any]],
+    ano_censo: int,
+    lista_nominal: bool,
+) -> list[dict[str, str]]:
+    """Roteiro para secretaria/conselho: fato, lacuna e documento a pedir."""
+    por_item = {secao["item"]: secao for secao in secoes}
+
+    def fato(item: str, padrao: str) -> str:
+        secao = por_item.get(item)
+        if secao is None or not secao["universo_escolas"]:
+            return padrao
+        percentual = secao[
+            "percentual_sem_o_item_entre_as_que_declararam"
+        ]
+        return (
+            f"No Censo de {ano_censo}, em {municipio.nome}/"
+            f"{municipio.uf}, {secao['escolas_sem_o_item_declarado']} "
+            f"de {secao['escolas_que_declararam']} escolas que "
+            f"declararam disseram não ter {secao['rotulo'].lower()}"
+            + (
+                f" ({_fmt_numero(percentual)}% das que declararam)"
+                if percentual is not None
+                else ""
+            )
+            + f", e {secao['escolas_sem_declaracao']} ficaram sem "
+            f"declaração de {secao['universo_escolas']} no universo."
+        )
+
+    perguntas = [
+        {
+            "tema": "denominador_e_cobertura",
+            "fato_da_fonte": (
+                "Cada item desta resposta traz universo, escolas que "
+                "declararam, sem o item declarado, sem declaração e "
+                "cobertura de declaração do Censo de "
+                f"{ano_censo}, por rede e etapa."
+                if lista_nominal
+                else "A base que respondeu traz o denominador do "
+                "agregado por município, mas não nomeia escolas; a "
+                "lista nominal está indisponível nesta resposta, "
+                "declarada e nunca estimada."
+            ),
+            "lacuna_da_fonte": (
+                "A fonte não diz por que uma escola ficou sem "
+                "declaração nem confirma a declaração com vistoria; "
+                "sem declaração não é 'não tem' e declarado não é "
+                "conferido."
+            ),
+            "documento_a_pedir": (
+                "relação oficial da rede com a situação atual de cada "
+                "escola sem declaração, com data e responsável pela "
+                "conferência"
+            ),
+            "pergunta_sugerida": (
+                "Quais escolas sem declaração já foram conferidas "
+                "pela secretaria, e a declaração do próximo Censo "
+                "vai sair completa?"
+            ),
+        },
+        {
+            "tema": "biblioteca_e_leitura",
+            "fato_da_fonte": fato(
+                "biblioteca",
+                "Biblioteca não entrou neste recorte ou não há "
+                "escola em atividade nele no Censo declarado.",
+            ),
+            "lacuna_da_fonte": (
+                "Sala de leitura não consta nesta base, e biblioteca "
+                "declarada não diz acervo, horário, mediação de "
+                "leitura nem equipe."
+            ),
+            "documento_a_pedir": (
+                "inventário de biblioteca/sala de leitura por escola "
+                "(acervo, espaço, horário e responsável) e plano de "
+                "implantação onde falta"
+            ),
+            "pergunta_sugerida": (
+                "Onde não há biblioteca declarada, qual é o plano, "
+                "o prazo e a fonte de recurso — e o que existe hoje "
+                "para leitura dos alunos?"
+            ),
+        },
+        {
+            "tema": "internet_e_laboratorios",
+            "fato_da_fonte": fato(
+                "internet",
+                "Internet não entrou neste recorte ou não há escola "
+                "em atividade nele no Censo declarado.",
+            ),
+            "lacuna_da_fonte": (
+                "Internet e banda larga declaradas não dizem se o "
+                "acesso é para alunos, a velocidade, os equipamentos "
+                "nem o uso pedagógico; laboratório declarado não diz "
+                "uso nem manutenção."
+            ),
+            "documento_a_pedir": (
+                "contrato e relatório de conectividade por escola "
+                "(velocidade, pontos de acesso para alunos) e "
+                "inventário de laboratórios com estado de uso"
+            ),
+            "pergunta_sugerida": (
+                "Nas escolas sem internet ou laboratório declarados, "
+                "o que falta é contrato, equipamento, espaço ou "
+                "equipe — e qual é o cronograma de cada um?"
+            ),
+        },
+        {
+            "tema": "quadra_agua_e_estrutura",
+            "fato_da_fonte": fato(
+                "quadra_esportes",
+                "Quadra de esportes não entrou neste recorte ou não "
+                "há escola em atividade nele no Censo declarado.",
+            ),
+            "lacuna_da_fonte": (
+                "Quadra e água potável declaradas não dizem estado, "
+                "cobertura, manutenção nem regularidade do "
+                "abastecimento; a fonte não traz foto nem vistoria."
+            ),
+            "documento_a_pedir": (
+                "laudo ou relatório de manutenção predial por escola "
+                "e plano de obras/reparos com prioridade, prazo e "
+                "responsável"
+            ),
+            "pergunta_sugerida": (
+                "Qual é a ordem de prioridade das obras e reparos "
+                "entre as escolas sem o item, com que critério e "
+                "prazo público?"
+            ),
+        },
+        {
+            "tema": "acessibilidade",
+            "fato_da_fonte": fato(
+                "acessibilidade_algum_recurso",
+                "Acessibilidade não entrou neste recorte ou não há "
+                "escola em atividade nele no Censo declarado.",
+            ),
+            "lacuna_da_fonte": (
+                "Ter algum recurso listado não diz qual recurso nem "
+                "se ele atende quem precisa; banheiro acessível "
+                "declarado não diz estado nem adequação."
+            ),
+            "documento_a_pedir": (
+                "diagnóstico de acessibilidade por escola (rotas, "
+                "banheiros, sinalização) e plano de adequação com "
+                "prazo e responsável"
+            ),
+            "pergunta_sugerida": (
+                "Quais escolas declararam nenhum recurso de "
+                "acessibilidade e qual é o plano de adequação de "
+                "cada uma, ouvido o conselho e as famílias?"
+            ),
+        },
+        {
+            "tema": "plano_prazo_e_acompanhamento",
+            "fato_da_fonte": (
+                "A lista é do Censo de "
+                f"{ano_censo} e separa quem declarou não ter de quem "
+                "não declarou, por rede e etapa, sem ranking de "
+                "qualidade."
+            ),
+            "lacuna_da_fonte": (
+                "Plano, orçamento, obra em andamento e promessa de "
+                "gestão não constam nesta base; nenhum juízo sobre "
+                "gestão sai sem documento."
+            ),
+            "documento_a_pedir": (
+                "ata do conselho/secretaria com plano, responsáveis, "
+                "prazos, fonte de recurso e data de revisão pública "
+                "do andamento"
+            ),
+            "pergunta_sugerida": (
+                "A secretaria assume um plano público, item a item e "
+                "escola a escola, com prazo e revisão no conselho — "
+                "e como a sociedade civil acompanha?"
+            ),
+        },
+    ]
+    return perguntas
+
+
+def escolas_sem_itens_essenciais_cidade(
+    cidade: str = "",
+    uf: str = "",
+    codigo_ibge: str = "",
+    rede: str = "",
+    etapa: str = "",
+    item: str = "",
+    limite: int = _LIMITE_ESSENCIAIS_PADRAO,
+    caminho_base: Path | None = None,
+) -> dict[str, Any]:
+    """Escolas sem itens essenciais declarados na cidade, com denominador.
+
+    Lista citável para cobrar a secretaria e o conselho: para cada
+    item da lista declarada (biblioteca, laboratórios de informática
+    e de ciências, quadra, internet, banda larga, água potável,
+    banheiro acessível e acessibilidade — algum recurso listado),
+    escolas em atividade do Censo mais recente que declararam não
+    ter o item, separadas das que não declararam — ausência de
+    declaração nunca vira "não tem". Cada item traz universo,
+    escolas que declararam, com/sem o item, sem declaração,
+    cobertura de declaração percentual com limiar declarado e
+    percentual sem o item entre as que declararam, por rede e por
+    etapa (filtro de rede/etapa/item opcional), em ordem alfabética
+    neutra, sem ranking de qualidade nem recomendação de matrícula.
+    Termina com cartão compartilhável e roteiro de cobrança cidadã
+    (fato da fonte, lacuna da fonte, documento a pedir e pergunta
+    sugerida). Responde na base leve com o diretório com
+    infraestrutura e na completa com os mesmos números; asset leve
+    anterior declara a parcialidade, mantém o denominador do
+    agregado e não nomeia escola nenhuma a partir dele.
+    """
+    try:
+        municipio = _resolver_municipio(cidade, uf, codigo_ibge)
+        rede_ok = _resolver_rede(rede)
+        etapa_ok = _resolver_etapa(etapa)
+        item_ok = _resolver_item_essencial(item)
+    except _ErroConsulta as erro:
+        return {"erro": erro.mensagem, **erro.extras, "fonte": montar_fonte()}
+    limite_ok = max(
+        1, min(int(limite or _LIMITE_ESSENCIAIS_PADRAO),
+               _LIMITE_ESSENCIAIS_MAXIMO)
+    )
+    definicoes = [
+        definicao
+        for definicao in _ITENS_ESSENCIAIS
+        if item_ok is None or definicao["item"] == item_ok
+    ]
+
+    def consultar(base: _Base) -> dict[str, Any]:
+        ano_censo = base.ano_censo(0)
+        linhas: list[dict[str, Any]] | None = None
+        if base.leve:
+            colunas_busca = (
+                base.colunas(base_leve.TABELA_BUSCA)
+                if base_leve.TABELA_BUSCA in base.tabelas
+                else set()
+            )
+            infra_no_diretorio = all(
+                definicao["coluna"] in colunas_busca
+                for definicao in _ITENS_ESSENCIAIS
+            )
+            ano_diretorio = None
+            if base_leve.TABELA_BUSCA in base.tabelas:
+                linha_ano = base.conexao.execute(
+                    f"SELECT MAX(ano_censo) FROM {base_leve.TABELA_BUSCA}"
+                ).fetchone()
+                ano_diretorio = linha_ano[0] if linha_ano else None
+            if infra_no_diretorio and ano_diretorio == ano_censo:
+                condicoes = ["ano_censo = ?", "codigo_ibge = ?"]
+                parametros: list[Any] = [ano_censo, municipio.codigo_ibge]
+                if rede_ok == "publica":
+                    condicoes.append(
+                        "rede IN ('federal', 'estadual', 'municipal')"
+                    )
+                elif rede_ok:
+                    condicoes.append("rede = ?")
+                    parametros.append(rede_ok)
+                if etapa_ok:
+                    condicoes.append(f"{ETAPAS[etapa_ok][1]} > 0")
+                linhas = [
+                    dict(linha)
+                    for linha in base.conexao.execute(
+                        f"SELECT * FROM {base_leve.TABELA_BUSCA} WHERE "
+                        + " AND ".join(condicoes)
+                        + " ORDER BY nome, codigo_inep",
+                        parametros,
+                    )
+                ]
+        else:
+            colunas_escola = base.colunas("escolas")
+            faltando = [
+                definicao["coluna"]
+                for definicao in _ITENS_ESSENCIAIS
+                if definicao["coluna"] not in colunas_escola
+            ]
+            if faltando:
+                raise _ErroConsulta(
+                    "A base completa local é anterior aos itens de "
+                    "infraestrutura por escola e não traz "
+                    + ", ".join(faltando)
+                    + "; nenhum item é estimado.",
+                    instrucao=_instrucao_atualizar(),
+                )
+            condicoes = [
+                "ano_censo = ?",
+                "codigo_ibge = ?",
+                "situacao = 'em_atividade'",
+            ]
+            parametros = [ano_censo, municipio.codigo_ibge]
+            if rede_ok == "publica":
+                condicoes.append(
+                    "rede IN ('federal', 'estadual', 'municipal')"
+                )
+            elif rede_ok:
+                condicoes.append("rede = ?")
+                parametros.append(rede_ok)
+            if etapa_ok:
+                condicoes.append(f"{ETAPAS[etapa_ok][1]} > 0")
+            linhas = [
+                dict(linha)
+                for linha in base.conexao.execute(
+                    "SELECT * FROM escolas WHERE "
+                    + " AND ".join(condicoes)
+                    + " ORDER BY nome, codigo_inep",
+                    parametros,
+                )
+            ]
+        secoes = [
+            _secao_item_essencial(
+                definicao,
+                linhas=linhas,
+                base=base,
+                municipio=municipio,
+                rede_ok=rede_ok,
+                etapa_ok=etapa_ok,
+                ano_censo=ano_censo,
+                limite=limite_ok,
+            )
+            for definicao in definicoes
+        ]
+        lista_nominal = linhas is not None
+        universo = secoes[0]["universo_escolas"] if secoes else 0
+        # Resumo plano das escolas nomeadas, para a exportação
+        # CSV/Markdown sair em linhas limpas; o detalhe de cada item
+        # (denominador, por rede/etapa) vai nas seções.
+        escolas_listadas: list[dict[str, Any]] = []
+        for secao in secoes:
+            for lista, rotulo_lista in (
+                ("escolas_sem_o_item", "sem_o_item_declarado"),
+                ("escolas_sem_declaracao_lista", "sem_declaracao"),
+            ):
+                for escola in secao[lista]:
+                    escolas_listadas.append(
+                        {
+                            "item": secao["item"],
+                            "rotulo_item": secao["rotulo"],
+                            "lista": rotulo_lista,
+                            "codigo_inep": escola["codigo_inep"],
+                            "nome": escola["nome"],
+                            "rede": escola["rede"],
+                            "localizacao": escola["localizacao"],
+                            "etapas": ";".join(escola["etapas"]),
+                            "matriculas_total": escola[
+                                "matriculas_total"
+                            ],
+                            "ano_censo": ano_censo,
+                            "universo_escolas": secao[
+                                "universo_escolas"
+                            ],
+                            "escolas_que_declararam": secao[
+                                "escolas_que_declararam"
+                            ],
+                            "cobertura_declaracao_percentual": secao[
+                                "cobertura_declaracao_percentual"
+                            ],
+                        }
+                    )
+        alertas = [
+            "Lista citável sem ranking de qualidade: ordem "
+            "alfabética neutra, posição não é nota e nada aqui "
+            "recomenda matrícula nem julga gestão sem documento.",
+            "Quem declarou não ter o item vai separado de quem não "
+            "declarou: ausência de declaração nunca vira 'não tem', "
+            "e percentual sem o item é entre as escolas que "
+            "declararam, com o denominador ao lado.",
+            "Item é o declarado no Censo do ano citado: existência "
+            "declarada não diz estado, uso, acervo, manutenção nem "
+            "equipe; internet declarada não diz se é para alunos e "
+            "sala de leitura não consta nesta base. Sem endereço, "
+            "bairro ou distância na fonte, e ENEM por escola não é "
+            "divulgado pelo INEP desde 2015.",
+        ]
+        parcial_motivos: list[str] = []
+        if not lista_nominal:
+            parcial_motivos.append(
+                "base leve anterior à infraestrutura por escola: "
+                "lista nominal indisponível nessa base, declarada; "
+                "denominador, por rede e por etapa vêm do agregado "
+                "por município e nenhuma escola é nomeada a partir "
+                "dele"
+            )
+            alertas.append(
+                "A base que respondeu é anterior à infraestrutura "
+                "por escola no diretório leve: apague o cache da "
+                "base leve para baixar o asset mais recente na "
+                "próxima consulta ou gere a base completa com "
+                "`escola-da-minha-cidade-atualizar`. Enquanto isso, "
+                "denominador e limites respondem, sem lista nominal."
+            )
+        abaixo = [
+            secao["item"]
+            for secao in secoes
+            if secao["abaixo_do_limiar_cobertura"]
+        ]
+        if abaixo:
+            parcial_motivos.append(
+                "cobertura de declaração abaixo do limiar declarado "
+                f"de {_fmt_numero(_LIMIAR_COBERTURA_ESSENCIAIS, 0)}% "
+                "em: "
+                + ", ".join(abaixo)
+                + "; a leitura é a das escolas que declararam, não a "
+                "da cidade inteira"
+            )
+            alertas.append(
+                "Cobertura de declaração baixa em "
+                + ", ".join(abaixo)
+                + ": menos da metade do universo declarou o item; "
+                "cobrar a declaração completa faz parte do roteiro."
+            )
+        truncadas = [
+            secao["item"]
+            for secao in secoes
+            if secao["retornadas"]["pode_haver_mais_sem_o_item"]
+            or secao["retornadas"]["pode_haver_mais_sem_declaracao"]
+        ]
+        pode_haver_mais = bool(truncadas)
+        if pode_haver_mais:
+            parcial_motivos.append(
+                "lista nominal truncada pelo limite por lista em: "
+                + ", ".join(truncadas)
+                + "; as contagens do denominador são do recorte "
+                "inteiro, aumente o limite para nomear mais escolas"
+            )
+        if not universo:
+            alertas.append(
+                "Nenhuma escola em atividade neste município e "
+                f"recorte no Censo de {ano_censo} da base local; "
+                "percentuais indisponíveis, nunca zero."
+            )
+        resposta: dict[str, Any] = {
+            "municipio": _bloco_municipio(municipio),
+            "ano_censo": ano_censo,
+            "filtro": {
+                "situacao": "em_atividade",
+                "rede": rede_ok,
+                "etapa": etapa_ok,
+                "item": item_ok,
+                "limite_por_lista": limite_ok,
+            },
+            "itens_essenciais_declarados": [
+                {
+                    "item": definicao["item"],
+                    "rotulo": definicao["rotulo"],
+                    "definicao": definicao["definicao"],
+                }
+                for definicao in _ITENS_ESSENCIAIS
+            ],
+            "lista_nominal_disponivel": lista_nominal,
+            "limiar_cobertura_percentual": _LIMIAR_COBERTURA_ESSENCIAIS,
+            "universo_escolas": universo,
+            "itens": secoes,
+            "escolas_listadas": escolas_listadas,
+            "pode_haver_mais": pode_haver_mais,
+            "roteiro_cobranca_secretaria_conselho": (
+                _roteiro_cobranca_essenciais(
+                    municipio, secoes, ano_censo, lista_nominal
+                )
+            ),
+            "cartao_compartilhavel": _cartao_compartilhavel_essenciais(
+                municipio, secoes, ano_censo, base.tipo,
+                rede_ok, etapa_ok, lista_nominal,
+            ),
+            "alertas": alertas,
+            "cruzamento_sugerido": cruzamento_sugerido(
+                municipio.codigo_ibge
+            ),
+            "fonte": montar_fonte(
+                ano_censo=ano_censo,
+                amostra=universo,
+                metodo=(
+                    "Escolas em atividade no Censo mais recente da "
+                    "base, no município (e na rede/etapa pedidas; "
+                    "etapa derivada de matrículas declaradas maiores "
+                    "que zero), para cada item da lista declarada de "
+                    "itens essenciais. Quem declarou não ter vai "
+                    "separado de quem não declarou; ausência de "
+                    "declaração nunca vira 'não tem'. Denominador "
+                    "explícito em cada item (universo, declararam, "
+                    "com/sem o item e sem declaração), cobertura de "
+                    "declaração com limiar declarado, percentual sem "
+                    "o item entre as que declararam, por rede e por "
+                    "etapa, ordem alfabética neutra, sem ranking de "
+                    "qualidade nem recomendação de matrícula. Na "
+                    "base leve sem infraestrutura por escola, o "
+                    "denominador vem do agregado por município e a "
+                    "lista nominal sai indisponível declarada."
+                ),
+            ),
+        }
+        if parcial_motivos:
+            resposta["parcial"] = True
+            resposta["parcial_motivos"] = parcial_motivos
+        return resposta
+
+    return _com_base(
+        caminho_base if caminho_base is not None else _caminho_da_config(),
+        consultar,
+    )
+
+
 # ---------------------------------------------------------------- IDEB da cidade
 
 
@@ -6257,7 +7237,8 @@ def cobertura_e_metodologia(
                 "de busca por nome (com docentes, turmas, "
                 "infraestrutura e IDEB dos dois ciclos mais "
                 "recentes divulgados por escola, para a comparação "
-                "da família e as escolas que avançaram); lista "
+                "da família, as escolas que avançaram e as escolas "
+                "sem itens essenciais); lista "
                 "nominal da cidade, ficha completa, pressão por "
                 "vagas e caminho do aluno exigem a base completa"
             ),
@@ -6335,6 +7316,17 @@ def cobertura_e_metodologia(
                     and set(base_leve.COLUNAS_BUSCA_AVANCO)
                     <= base.colunas(base_leve.TABELA_BUSCA)
                 )
+                # Asset anterior à comparação também não nomeia
+                # escola sem item essencial: sem infraestrutura por
+                # escola no diretório, só o denominador do agregado.
+                base_local["itens_essenciais_completo_na_base_leve"] = (
+                    base_leve.TABELA_BUSCA in base.tabelas
+                    and {
+                        definicao["coluna"]
+                        for definicao in _ITENS_ESSENCIAIS
+                    }
+                    <= base.colunas(base_leve.TABELA_BUSCA)
+                )
         finally:
             base.fechar()
     return {
@@ -6346,6 +7338,7 @@ def cobertura_e_metodologia(
             "buscar_escola_por_nome",
             "comparar_escolas_da_familia",
             "escolas_que_avancaram_cidade",
+            "escolas_sem_itens_essenciais_cidade",
             "ideb_da_cidade",
             "infraestrutura_escolar",
             "raio_x_educacao_cidade",
@@ -6433,6 +7426,24 @@ def cobertura_e_metodologia(
             "conselho escolar acompanham. Asset leve anterior, "
             "sem o IDEB do ciclo anterior por escola, declara a "
             "parcialidade e não calcula avanço do agregado.",
+            "Escolas sem itens essenciais na cidade: lista "
+            "citável, por item da lista declarada (biblioteca, "
+            "laboratórios, quadra, internet, banda larga, água "
+            "potável, banheiro acessível e acessibilidade — algum "
+            "recurso listado), das escolas em atividade que "
+            "declararam não ter o item, separadas das sem "
+            "declaração — ausência de declaração nunca vira 'não "
+            "tem'. Denominador explícito em cada item (universo, "
+            "declararam, com/sem o item e sem declaração), "
+            "cobertura de declaração com limiar declarado, por "
+            "rede e etapa, ordem alfabética neutra, sem ranking "
+            "nem recomendação de matrícula, cartão "
+            "compartilhável e roteiro de cobrança para "
+            "secretaria/conselho (fato da fonte, lacuna da fonte "
+            "e documento a pedir). Asset leve anterior, sem "
+            "infraestrutura por escola, declara a parcialidade, "
+            "mantém o denominador do agregado e não nomeia "
+            "escola nenhuma a partir dele.",
             "Comparação de escolas para a família: 2 a 5 escolas "
             "pelo nome (cidade/UF na entrada ou código INEP para "
             "desambiguar; nome ambíguo devolve candidatas e nenhuma "

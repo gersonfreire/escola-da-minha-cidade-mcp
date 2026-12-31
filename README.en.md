@@ -14,6 +14,24 @@ School Census (Censo Escolar) and IDEB results by school, school network
 and municipality. An independent, unofficial project, not affiliated with
 INEP.
 
+> **On main, not yet released** — the
+> `escolas_sem_itens_essenciais_cidade` tool (#11): a citable list
+> of schools in activity without essential items declared in the
+> Census (library, labs, sports court, internet, broadband,
+> drinking water, accessible bathroom and accessibility), by
+> network and stage, always with a denominator — universe,
+> declared, without the item and declaration coverage —, schools
+> that declared not having the item kept separate from those with
+> no declaration (missing declaration never becomes "does not
+> have"), with no ranking and no enrollment recommendation, a
+> shareable card and an accountability guide for the education
+> office/council (source fact, source gap and document to ask
+> for). It answers from the light database's per-school declared
+> infrastructure and from the full one with the same numbers; an
+> older light asset declares the partiality and keeps the
+> aggregate denominator, naming no school. Fifteen tools and six
+> prompts on main; the published version remains 0.13.0 below.
+>
 > **Version 0.13.0 (2026-12-30)** — release on GitHub, PyPI
 > (`escola-da-minha-cidade-mcp`) and the official MCP server registry,
 > with the `escolas_que_avancaram_cidade` tool (#10): the city's
@@ -108,6 +126,9 @@ help.
 12. Which schools in my city improved most in IDEB between the two
     most recent cycles — with what coverage, and what should the
     school council ask about that improvement?
+13. Which schools in my city declared having no library, lab,
+    sports court, internet or accessibility — out of how many that
+    declared, and what do I ask the education office and council?
 
 Tools: `escolas_da_cidade`, `ficha_da_escola`,
 `buscar_escola_por_nome` (nationwide search by school name, without
@@ -151,6 +172,25 @@ for the school council and civil society to understand the
 improvement, not just celebrate it; answers from the light
 database with the extended directory and from the full one, and an
 older light asset declares the partiality),
+`escolas_sem_itens_essenciais_cidade` (not yet released; a citable
+list of schools in activity without essential items declared in
+the most recent Census, per item of the declared list — library,
+computer and science labs, sports court, internet, broadband,
+drinking water, accessible bathroom and accessibility with some
+listed resource —, by network and stage, with network/stage/item
+filters; each item with universe, schools that declared,
+with/without the item, no declaration, declaration coverage with
+a declared threshold and the share without the item among those
+that declared, plus network and stage breakdowns. Schools that
+declared not having the item stay separate from those with no
+declaration — missing declaration never becomes "does not have"
+—, in neutral alphabetical order, with no quality ranking and no
+enrollment recommendation; a shareable card with denominator,
+limits, source and links, and an accountability guide for the
+education office/council with source fact, source gap and
+document to ask for; answers from the light and the full
+database, and an older light asset declares the partiality
+keeping the aggregate denominator, naming no school),
 `ideb_da_cidade`,
 `infraestrutura_escolar`, `raio_x_educacao_cidade` (combined: schools
 by network and stage, enrollments/teachers/classes, IDEB by stage and
@@ -181,8 +221,8 @@ duration-adjusted ratios between stages, continuity within the same
 school and network, IDEB and performance rates with coverage, and a
 comparison with similar-sized cities in the local database, with no
 ranking; enrollment by stage is neither a tracked cohort nor an open
-seat) and `cobertura_e_metodologia`, plus 5
-ready-made prompts and the siblings' generic package wired in:
+seat) and `cobertura_e_metodologia`, plus 6
+ready-made prompts on main and the siblings' generic package wired in:
 Markdown/CSV export (`formato`), a star request once per session, and
 `cruzamento_sugerido` on answers mentioning a municipality. Tool names
 and answers are in Portuguese, like the sibling projects.
@@ -199,10 +239,11 @@ Municipality aggregates plus a light directory of schools in activity
 in the most recent Census (name, city/state, network, stages,
 enrollments, teachers, classes, declared infrastructure and IDEB
 for the two most recent published cycles per stage) for name
-search, the family school comparison and the schools that
-improved; no student microdata. School summary by network/stage,
+search, the family school comparison, the schools that improved
+and the schools without essential items; no student microdata. School summary by network/stage,
 name search with the simple record, the family school comparison,
-the schools that improved, IDEB, evolution, performance rates,
+the schools that improved, the schools without essential items,
+IDEB, evolution, performance rates,
 infrastructure, city x-ray and
 city comparison answer from it with the same numbers as the full
 database; the nominal city school list, the full school record,
@@ -212,7 +253,9 @@ directory stays valid for city queries, and name search on it refuses
 with instructions; an asset with the directory but older than the
 school comparison answers the comparison declaring per-school
 infrastructure and pressure unavailable in that database, estimating
-nothing from the aggregate; an asset older than the schools that
+nothing from the aggregate, and for essential items it keeps the
+aggregate denominator naming no school; an asset older than the
+schools that
 improved, without each school's previous-cycle IDEB, declares the
 partiality and computes no improvement from the aggregate. Every
 answer
@@ -370,7 +413,7 @@ MCP_TRANSPORT=http escola-da-minha-cidade-mcp
 
 By default it listens only on `127.0.0.1:8000`, with the MCP endpoint at
 `/mcp` and an open `GET /health` route (status, version and whether the
-database is in place — never a path or a credential). All fourteen tools
+database is in place — never a path or a credential). All fifteen tools on main
 answer exactly as over stdio, on the operator's local database, and they
 are read-only: callers write nothing.
 
@@ -402,7 +445,7 @@ another way, such as a private network):
   canonical public URL and the audience required in the token;
   `MCP_OAUTH_SCOPES` can require scopes on every token. There is no
   authorization server, no accounts and no charging here: OAuth is
-  authentication only, whoever gets in calls the same fourteen tools, and
+  authentication only, whoever gets in calls the same fifteen tools on main, and
   local/stdio mode stays free and complete, with no OAuth at all.
 
 Token and secret path can be combined; then both are required. OAuth

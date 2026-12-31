@@ -1,4 +1,4 @@
-# Base leve — primeira consulta sem baixar o INEP (issues #7, #8, #9 e #10)
+# Base leve — primeira consulta sem baixar o INEP (issues #7, #8, #9, #10 e #11)
 
 ## Problema
 
@@ -38,13 +38,15 @@ anos das taxas de rendimento).
 A base leve é um SQLite com os agregados por município e, desde a
 issue #8, um diretório leve das escolas em atividade do Censo mais
 recente para a busca nacional por nome, desde a issue #9 para a
-comparação de escolas da família e, desde a issue #10, para as
-escolas que avançaram entre os dois ciclos mais recentes do IDEB —
-nenhum microdado de aluno:
+comparação de escolas da família, desde a issue #10 para as
+escolas que avançaram entre os dois ciclos mais recentes do IDEB e,
+desde a issue #11, para as escolas sem itens essenciais declarados
+(a infraestrutura por escola do diretório já bastava, sem coluna
+nova) — nenhum microdado de aluno:
 
 | Tabela | Conteúdo |
 |---|---|
-| `escolas_municipio` | Escolas em atividade agregadas por ano do Censo × município × rede × recorte de etapa (`todas` ou uma etapa, contando escolas com matrículas declaradas > 0 na etapa): contagem de escolas, somas de matrículas/docentes/turmas, escolas sem o campo declarado, escolas e matrículas por etapa e, no recorte `todas`, infraestrutura com/sem/sem-informação por item. |
+| `escolas_municipio` | Escolas em atividade agregadas por ano do Censo × município × rede × recorte de etapa (`todas` ou uma etapa, contando escolas com matrículas declaradas > 0 na etapa): contagem de escolas, somas de matrículas/docentes/turmas, escolas sem o campo declarado, escolas e matrículas por etapa e infraestrutura com/sem/sem-informação por item em cada recorte. |
 | `ideb_municipio` | IDEB por município/rede/etapa/ano, copiado da base completa (já é agregado municipal, com a série histórica). |
 | `ideb_cobertura_municipio` | Contagens de escolas com/sem IDEB divulgado por município/etapa/ano, agregadas do arquivo de escolas sem guardar nenhuma escola. |
 | `rendimento_municipio` | Taxas de aprovação/reprovação/abandono por município/rede/etapa, copiadas da base completa. |
@@ -67,7 +69,11 @@ diretório, mas anterior à comparação de escolas (sem docentes,
 turmas e infraestrutura por escola no diretório), também continua
 válido: `comparar_escolas_da_familia` responde com o restante do
 quadro e declara infraestrutura e pressão indisponíveis nessa base,
-com parcialidade declarada e nada estimado do agregado. Asset com o
+com parcialidade declarada e nada estimado do agregado;
+`escolas_sem_itens_essenciais_cidade`, nesse asset (e no anterior
+ao diretório), mantém denominador, por rede e por etapa a partir
+do agregado `escolas_municipio` e declara a lista nominal
+indisponível, sem nomear escola nenhuma a partir do agregado. Asset com o
 diretório, mas anterior às escolas que avançaram (sem o IDEB do
 ciclo anterior por escola), também continua válido:
 `escolas_que_avancaram_cidade` declara a parcialidade, mantém
@@ -89,6 +95,12 @@ sem ranking, com perguntas para a visita e cartão textual),
 `escolas_que_avancaram_cidade` (avanço e queda de IDEB entre os
 dois ciclos mais recentes, com denominador, cobertura e contexto
 da rede, cartão compartilhável e roteiro do conselho escolar),
+`escolas_sem_itens_essenciais_cidade` (lista citável por item
+essencial declarado, com denominador e cobertura de declaração,
+quem declarou não ter separado de quem não declarou, cartão
+compartilhável e roteiro de cobrança para secretaria/conselho;
+asset anterior à infraestrutura por escola mantém o denominador
+do agregado e declara a lista nominal indisponível),
 `ideb_da_cidade`,
 `evolucao_ideb_cidade`, `rendimento_escolar_cidade`,
 `infraestrutura_escolar`, `raio_x_educacao_cidade`,
@@ -122,14 +134,24 @@ idêntico ao da base completa):
 - SQLite descomprimido: 111.030.272 bytes (~111 MB).
 
 Com o IDEB dos dois ciclos mais recentes por escola (issue #10,
-ainda sem release), gerada da mesma base completa real e conferida
-nas escolas que avançaram de Vitória/ES, São Paulo/SP e Serra/ES
-(seções por etapa e escolas listadas idênticas às da base
+publicada na 0.13.0), gerada da mesma base completa real e
+conferida nas escolas que avançaram de Vitória/ES, São Paulo/SP e
+Serra/ES (seções por etapa e escolas listadas idênticas às da base
 completa; asset anterior, sem as colunas novas, declara a
 parcialidade):
 
 - asset `escolas-leve.db.gz`: **26.224.969 bytes (~26,2 MB)**;
 - SQLite descomprimido: 113.274.880 bytes (~113 MB).
+
+As escolas sem itens essenciais (issue #11, na main e ainda não
+lançadas) não ampliam o diretório: usam a infraestrutura declarada
+por escola que ele já traz desde a issue #9, então o asset gerado
+da mesma base completa real tem o mesmo tamanho acima e foi
+conferido em Vitória/ES, Serra/ES e São Paulo/SP (itens e escolas
+listadas idênticos aos da base completa). No asset antigo sem
+diretório, da 0.10.0, o denominador dos itens essenciais de
+Vitória/ES a partir do agregado conferiu com o da base completa,
+com a lista nominal declarada indisponível.
 
 Sem o diretório, como publicada na 0.10.0:
 

@@ -134,3 +134,32 @@ def comparar_educacao_entre_cidades(
         + _GUARDA
         + _RESSALVAS
     )
+
+
+def escolas_sem_itens_essenciais_na_cidade(
+    cidade: str, uf: str = ""
+) -> str:
+    onde = f"{cidade}, {uf}" if uf else cidade
+    return (
+        f"Use escolas_sem_itens_essenciais_cidade para {onde}. "
+        "Apresente, item a item da lista declarada, quantas escolas "
+        "declararam não ter o item de quantas declararam "
+        "(denominador e cobertura de declaração, com o alerta se "
+        "ficar abaixo do limiar declarado) e quantas ficaram sem "
+        "declaração — sem declaração nunca é 'não tem' e as duas "
+        "listas vão separadas, em ordem alfabética neutra, sem "
+        "ranking de qualidade e sem recomendar matrícula. Diga o "
+        "ano do Censo, a rede e a etapa do recorte e os limites: "
+        "item declarado não diz estado nem uso, internet declarada "
+        "não diz se é para alunos, sem endereço na fonte e ENEM "
+        "por escola não divulgado desde 2015. Termine com o "
+        "roteiro de cobrança para a secretaria e o conselho "
+        "(fato da fonte, lacuna da fonte, documento a pedir e "
+        "pergunta sugerida) e ofereça o cartão compartilhável "
+        "como veio, com denominador, limites e links. Se a pessoa "
+        "pedir relatório ou planilha, chame com "
+        "formato='markdown' ou 'csv' e apresente o campo conteudo "
+        "como veio. "
+        + _GUARDA
+        + _RESSALVAS
+    )

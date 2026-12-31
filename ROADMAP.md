@@ -8,10 +8,14 @@ projetos irmãos. A fila é renumerada conforme os itens concluem.
 | Prioridade | Item | Tipo | Valor | Complexidade |
 |---|---|---|---|---|
 
-Fila vazia. Escolas que mais avançaram na cidade (#10, valor 5/5,
-complexidade 3/5) foram publicadas na 0.13.0, com o diretório leve
-ampliado (IDEB dos dois ciclos mais recentes por escola)
-acompanhando o asset dessa versão — ver "Já feito".
+Fila vazia. Escolas sem itens essenciais na cidade (#11, valor
+5/5, complexidade 2/5) estão implementadas na main, ainda não
+lançadas — quinze ferramentas e seis roteiros na main, sem coluna
+nova na base leve (a infraestrutura por escola do diretório já
+bastava) — ver "Já feito". Escolas que mais avançaram na cidade
+(#10, valor 5/5, complexidade 3/5) foram publicadas na 0.13.0,
+com o diretório leve ampliado (IDEB dos dois ciclos mais recentes
+por escola) acompanhando o asset dessa versão.
 
 Pressão por vagas (#5) e caminho do aluno (#6) foram publicados na
 0.9.0, a base leve (#7) na 0.10.0, a busca nacional por nome da
@@ -36,6 +40,35 @@ versão, pelo workflow ou pelo passo manual equivalente.
   2025 não traz endereço, bairro nem CEP.
 
 ## Já feito
+
+- Escolas sem itens essenciais na cidade (#11), implementado na
+  main e ainda não lançado: ferramenta
+  `escolas_sem_itens_essenciais_cidade` (lista citável para cobrar
+  a secretaria e o conselho, por item da lista declarada —
+  biblioteca, laboratórios, quadra, internet, banda larga, água
+  potável, banheiro acessível e acessibilidade —, por rede e
+  etapa, com filtro de rede/etapa/item), denominador explícito em
+  cada item (universo, declararam, com/sem o item e sem
+  declaração; ausência de declaração nunca vira "não tem"),
+  cobertura de declaração com limiar declarado de 50% e alerta
+  abaixo dele, quem declarou não ter separado de quem não
+  declarou, ordem alfabética neutra, sem ranking de qualidade nem
+  recomendação de matrícula, cartão compartilhável com
+  denominador, limites e links, e roteiro de cobrança para
+  secretaria/conselho (fato da fonte, lacuna da fonte, documento
+  a pedir e pergunta sugerida). Responde na base leve com a
+  infraestrutura declarada por escola que o diretório
+  `escolas_busca` já traz desde a comparação de escolas, sem
+  coluna nova; asset anterior declara a parcialidade, mantém o
+  denominador do agregado por município e não nomeia escola
+  nenhuma a partir dele. Limite honesto: item é o declarado no
+  Censo — existência não diz estado nem uso, internet declarada
+  não diz se é para alunos, sala de leitura não consta nesta
+  base, sem endereço/distância e ENEM por escola não divulgado
+  desde 2015. A leitura foi conferida sobre a base completa real
+  e sobre a base leve gerada dela (Vitória/ES, Serra/ES e São
+  Paulo/SP com itens e escolas listadas idênticos nas duas bases;
+  asset sem coluna nova, mesmo tamanho da edição anterior).
 
 - Escolas que mais avançaram na cidade (#10), publicado na 0.13.0:
   ferramenta `escolas_que_avancaram_cidade` (maior

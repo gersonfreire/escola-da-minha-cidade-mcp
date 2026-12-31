@@ -1,4 +1,4 @@
-"""Base leve para a primeira consulta (issues #7, #8, #9 e #10).
+"""Base leve para a primeira consulta (issues #7, #8, #9, #10 e #11).
 
 A base completa exige baixar os arquivos pesados do INEP pelo pipeline
 (`escola-da-minha-cidade-atualizar`). A base leve é um SQLite pequeno,
@@ -25,15 +25,20 @@ de aluno:
   infraestrutura declarada por item, o IDEB mais recente divulgado
   por etapa e o IDEB divulgado no ciclo anterior a ele, cada um com
   o ano; sem IDEB divulgado, NULL, nunca zero). É o que permite
-  `buscar_escola_por_nome`, `comparar_escolas_da_familia` e
-  `escolas_que_avancaram_cidade` sem a base completa. Assets antigos
+  `buscar_escola_por_nome`, `comparar_escolas_da_familia`,
+  `escolas_que_avancaram_cidade` e
+  `escolas_sem_itens_essenciais_cidade` sem a base completa — os
+  itens essenciais usam a infraestrutura declarada por escola que
+  o diretório já traz desde a comparação, sem coluna nova. Assets antigos
   do formato 1, sem esta tabela, continuam válidos para as consultas
   de cidade; a busca por nome neles recusa com instrução, sem
   inventar. Asset com o diretório mas sem docentes/turmas/
   infraestrutura (anterior à comparação de escolas) também continua
   válido: a comparação responde com o que o diretório tem e declara
   infraestrutura e pressão indisponíveis nessa base, sem estimar
-  nada do agregado. Asset anterior às escolas que avançaram (sem o
+  nada do agregado; os itens essenciais, nesse asset, mantêm o
+  denominador do agregado por município/rede/etapa e declaram a
+  lista nominal indisponível, sem nomear escola do agregado. Asset anterior às escolas que avançaram (sem o
   IDEB do ciclo anterior por escola) idem: a ferramenta declara a
   parcialidade e não calcula avanço nenhum a partir do agregado.
 - `metadados`: tipo da base, edições e proveniência, sem caminho local.

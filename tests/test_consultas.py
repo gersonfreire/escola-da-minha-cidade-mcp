@@ -175,7 +175,8 @@ def test_cobertura_com_e_sem_base(base, tmp_path):
     assert com_base["ferramentas_disponiveis"] == [
         "escolas_da_cidade", "ficha_da_escola",
         "buscar_escola_por_nome", "comparar_escolas_da_familia",
-        "escolas_que_avancaram_cidade", "ideb_da_cidade",
+        "escolas_que_avancaram_cidade",
+        "escolas_sem_itens_essenciais_cidade", "ideb_da_cidade",
         "infraestrutura_escolar", "raio_x_educacao_cidade",
         "comparar_educacao_cidades", "evolucao_ideb_cidade",
         "rendimento_escolar_cidade",

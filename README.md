@@ -13,6 +13,23 @@ Servidor MCP (Model Context Protocol) sobre os dados abertos do INEP: Censo
 Escolar e IDEB por escola, rede e município. Projeto independente e não
 oficial, sem vínculo com o INEP.
 
+> **Na main, ainda não lançado** — ferramenta
+> `escolas_sem_itens_essenciais_cidade` (#11): lista citável das
+> escolas em atividade sem itens essenciais declarados no Censo
+> (biblioteca, laboratórios, quadra, internet, banda larga, água
+> potável, banheiro acessível e acessibilidade), por rede e etapa,
+> sempre com denominador — universo, declararam, sem o item e
+> cobertura de declaração —, quem declarou não ter separado de
+> quem não declarou (ausência de declaração nunca vira "não tem"),
+> sem ranking nem recomendação de matrícula, com cartão
+> compartilhável e roteiro de cobrança para secretaria/conselho
+> (fato da fonte, lacuna da fonte e documento a pedir). Responde
+> na base leve com a infraestrutura por escola do diretório e na
+> completa com os mesmos números; asset leve anterior declara a
+> parcialidade e mantém o denominador do agregado, sem nomear
+> escola. Quinze ferramentas e seis roteiros na main; a versão
+> publicada segue a 0.13.0 abaixo.
+>
 > **Versão 0.13.0 (30/12/2026)** — publicação no GitHub, no
 > PyPI (`escola-da-minha-cidade-mcp`) e no registro oficial de
 > servidores MCP, com a ferramenta `escolas_que_avancaram_cidade`
@@ -104,6 +121,9 @@ imediata de ajudar.
 12. Quais escolas da minha cidade mais avançaram no IDEB entre os
     dois ciclos mais recentes — com que cobertura, e o que o
     conselho escolar deveria perguntar sobre esse avanço?
+13. Quais escolas da minha cidade declararam não ter biblioteca,
+    laboratório, quadra, internet ou acessibilidade — de quantas
+    que declararam, e o que eu peço à secretaria e ao conselho?
 
 Ferramentas: `escolas_da_cidade`, `ficha_da_escola`,
 `buscar_escola_por_nome` (busca nacional pelo nome da escola, sem
@@ -145,6 +165,24 @@ cobertura, fonte e links, e roteiro de perguntas para o conselho
 escolar e a sociedade civil entenderem o avanço, não só celebrá-lo;
 responde sobre a base leve com o diretório ampliado e sobre a
 completa, e asset leve anterior declara a parcialidade),
+`escolas_sem_itens_essenciais_cidade` (ainda não lançado; lista
+citável das escolas em atividade sem itens essenciais declarados
+no Censo mais recente, por item da lista declarada — biblioteca,
+laboratórios de informática e de ciências, quadra, internet,
+banda larga, água potável, banheiro acessível e acessibilidade
+com algum recurso listado —, por rede e etapa, com filtro de
+rede/etapa/item; cada item com universo, escolas que declararam,
+com/sem o item, sem declaração, cobertura de declaração com
+limiar declarado e percentual sem o item entre as que declararam,
+e quebra por rede e por etapa. Quem declarou não ter vai separado
+de quem não declarou — ausência de declaração nunca vira "não
+tem" —, em ordem alfabética neutra, sem ranking de qualidade nem
+recomendação de matrícula; cartão compartilhável com denominador,
+limites, fonte e links, e roteiro de cobrança para
+secretaria/conselho com fato da fonte, lacuna da fonte e
+documento a pedir; responde sobre a base leve e sobre a completa,
+e asset leve anterior declara a parcialidade mantendo o
+denominador do agregado, sem nomear escola),
 `ideb_da_cidade`, `infraestrutura_escolar`, `raio_x_educacao_cidade`
 (combinada: escolas por rede e etapa, matrículas/docentes/turmas, IDEB
 por etapa e rede com cobertura de escolas e infraestrutura com
@@ -174,9 +212,10 @@ continuidade na mesma escola e na mesma rede, IDEB e rendimento com
 cobertura e comparação com cidades do mesmo porte na base local, sem
 ranking; matrícula por etapa não é coorte acompanhada nem vaga
 livre) e `cobertura_e_metodologia`,
-com 5 roteiros prontos ("Escolas da minha cidade", "Como está a educação
-da minha cidade", "Comparar escolas para a família", "Escolas que
-avançaram na cidade" e "Comparar a educação entre cidades") e o pacote
+com 6 roteiros prontos na main ("Escolas da minha cidade", "Como está a
+educação da minha cidade", "Comparar escolas para a família",
+"Escolas que avançaram na cidade", "Escolas sem itens essenciais
+na cidade" e "Comparar a educação entre cidades") e o pacote
 genérico dos irmãos ligado: exportação Markdown/CSV (`formato`), pedido
 de estrela uma vez por sessão e `cruzamento_sugerido` nas respostas com
 município.
@@ -192,10 +231,12 @@ completo), com SHA-256 conferido contra o manifesto — e guarda em
 das escolas em atividade do Censo mais recente (nome, cidade/UF, rede,
 etapas, matrículas, docentes, turmas, infraestrutura declarada e IDEB
 dos dois ciclos mais recentes divulgados por etapa) para a busca por
-nome, a comparação de escolas da família e as escolas que avançaram;
+nome, a comparação de escolas da família, as escolas que avançaram
+e as escolas sem itens essenciais;
 nenhum microdado de aluno. Resumo de escolas por
 rede/etapa, busca por nome com ficha simples, comparação de escolas
-da família, escolas que avançaram, IDEB, evolução, taxas de
+da família, escolas que avançaram, escolas sem itens essenciais,
+IDEB, evolução, taxas de
 rendimento, infraestrutura,
 raio-x e comparação entre cidades respondem sobre ela, com os mesmos
 números da base completa; lista nominal de escolas da cidade, ficha
@@ -205,7 +246,9 @@ diretório de busca, continua válido para as consultas de cidade e a
 busca por nome nele recusa com instrução; asset com o diretório, mas
 anterior à comparação de escolas, responde a comparação declarando
 infraestrutura e pressão por escola indisponíveis nessa base, sem
-estimar nada do agregado; asset anterior às escolas que avançaram,
+estimar nada do agregado, e nos itens essenciais mantém o
+denominador do agregado sem nomear escola; asset anterior às
+escolas que avançaram,
 sem o IDEB do ciclo anterior por escola, declara a parcialidade e
 não calcula avanço nenhum a partir do agregado. Toda resposta
 declara em
@@ -371,7 +414,7 @@ MCP_TRANSPORT=http escola-da-minha-cidade-mcp
 
 Por padrão ele escuta só em `127.0.0.1:8000`, com o endpoint MCP em
 `/mcp` e a rota aberta `GET /health` (status, versão e se a base está no
-lugar — nunca caminho nem credencial). As quatorze ferramentas respondem
+lugar — nunca caminho nem credencial). As quinze ferramentas da main respondem
 igual ao stdio, sobre a base local de quem opera, e são só de leitura:
 quem chama não escreve nada.
 
@@ -404,7 +447,7 @@ protege de outro jeito, como uma rede privada):
   endpoint e a audiência exigida no token; `MCP_OAUTH_SCOPES` pode
   exigir escopos de todo token. Não há servidor de autorização, contas
   nem cobrança aqui: OAuth é só autenticação, quem entra chama as
-  mesmas quatorze ferramentas, e o modo local/stdio continua gratuito e
+  mesmas quinze ferramentas da main, e o modo local/stdio continua gratuito e
   completo, sem OAuth nenhum. Exemplo:
 
   ```bash

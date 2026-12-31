@@ -6,6 +6,41 @@ versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Não lançado]
 
+### Adicionado
+
+- Ferramenta `escolas_sem_itens_essenciais_cidade` (#11): lista
+  citável para cobrar a secretaria e o conselho das escolas em
+  atividade da cidade sem itens essenciais declarados no Censo mais
+  recente, por rede e etapa (filtro de rede/etapa/item opcional).
+  Lista declarada de itens — biblioteca, laboratório de
+  informática, laboratório de ciências, quadra de esportes, acesso
+  à internet, internet banda larga, água potável, banheiro
+  acessível e acessibilidade (algum recurso listado, derivado do
+  campo "sem nenhum recurso de acessibilidade listado") —, cada
+  item com definição, universo, escolas que declararam, com/sem o
+  item, sem declaração, cobertura de declaração percentual com
+  limiar declarado de 50% e alerta abaixo dele, percentual sem o
+  item entre as que declararam, e quebra por rede e por etapa.
+  Escola que declarou não ter vai separada da sem declaração —
+  ausência de declaração nunca vira "não tem" —, em ordem
+  alfabética neutra, sem ranking de qualidade nem recomendação de
+  matrícula. Termina com `cartao_compartilhavel` (cidade, ano do
+  Censo, denominador por item, limites — ENEM por escola não
+  divulgado desde 2015, sem endereço/distância, internet declarada
+  não diz se é para alunos e sala de leitura não consta nesta
+  base —, fonte INEP e links do projeto e da vitrine), roteiro de
+  cobrança cidadã para secretaria/conselho (fato da fonte, lacuna
+  da fonte, documento a pedir e pergunta sugerida), cruzamento
+  sugerido com os projetos irmãos pelo código IBGE e exportação
+  Markdown/CSV com fonte e parcialidade. Responde na base leve com
+  a infraestrutura declarada por escola que o diretório
+  `escolas_busca` já traz desde a comparação de escolas, sem
+  coluna nova e com os mesmos números da completa; asset leve
+  anterior declara a parcialidade, mantém denominador, por rede e
+  por etapa a partir do agregado por município e não nomeia escola
+  nenhuma a partir dele. Quinze ferramentas no total e um sexto
+  roteiro pronto ("Escolas sem itens essenciais na cidade").
+
 ## [0.13.0] - 2026-12-30
 
 ### Adicionado
