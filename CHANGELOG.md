@@ -4,6 +4,33 @@ Todas as mudanças relevantes deste projeto são registradas aqui, no
 formato [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e o
 versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
 
+## [Não lançado]
+
+### Adicionado
+
+- Modo demonstração pública somente leitura (#13), decisão
+  registrada em `docs/demonstracao.md`: código pronto e testado,
+  **nenhum endpoint hospedado e nenhum custo contratado** —
+  hospedar exige decisão nova, com provedor, valor e teto mensal
+  aprovados antes (teto autorizado nesta etapa: R$ 0/mês). Com
+  `MCP_DEMONSTRACAO=1` no transporte HTTP, o endpoint fica sem
+  chave, conta ou cadastro (incompatível com token, caminho
+  secreto e OAuth, combinação recusada na inicialização), somente
+  leitura sobre a base leve pré-provisionada — recusa iniciar sem
+  ela ou sobre a base completa, e nenhuma chamada de visitante
+  baixa base nem escreve em disco —, com limite de 30
+  requisições/minuto por origem e teto de 50.000 requisições/mês
+  no próprio processo (`429` com `Retry-After`; configuráveis,
+  nunca ilimitados), corpo de até 256 KiB, no máximo 100 sessões,
+  `/health` aberto fora dos tetos declarando o modo, origem só
+  como resumo em memória e sem log de acesso do processo.
+  Ferramenta que exige a base completa declara a parcialidade e
+  toda resposta traz o campo `demonstracao` com os limites e o
+  caminho para a instalação local completa, sem disponibilidade
+  garantida e sem pedido de estrela. O stdio local continua
+  gratuito, completo e sem tetos. Portal da Transparência fora
+  desta frente, com o motivo registrado na decisão.
+
 ## [0.14.0] - 2026-12-31
 
 ### Adicionado

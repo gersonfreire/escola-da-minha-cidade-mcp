@@ -450,7 +450,8 @@ server, it is not a source credential.
 
 **Declared limits:** at most 1,000 HTTP sessions, 30 minutes of session
 idle time, MCP request bodies up to 4 MiB and 100 named tokens. There is
-no rate limit, no per-person quota and no built-in authorization server
+no rate limit and no per-person quota in this protected mode (the public
+demo below has both, in-process), and no built-in authorization server
 (OAuth validates tokens from an external issuer; opaque tokens, with no
 verifiable signature, are not accepted): whoever exposes the server
 publicly terminates HTTPS in a trusted proxy, applies rate
@@ -478,8 +479,34 @@ Environment variables for HTTP mode: `MCP_TRANSPORT` (`stdio` default, or
 8000), `MCP_HTTP_PATH` (default `/mcp`), `MCP_TOKENS_POR_USUARIO`,
 `MCP_TOKEN`, `MCP_SEGREDO_URL`, `MCP_OAUTH_ISSUER`,
 `MCP_OAUTH_RESOURCE`, `MCP_OAUTH_JWKS_URL`, `MCP_OAUTH_SCOPES`,
-`MCP_OAUTH_ALGORITHMS`, `MCP_ALLOWED_HOSTS` and
-`MCP_PERMITIR_SEM_AUTENTICACAO`.
+`MCP_OAUTH_ALGORITHMS`, `MCP_ALLOWED_HOSTS`,
+`MCP_PERMITIR_SEM_AUTENTICACAO` and the demo ones below.
+
+### Public read-only demo (code ready, nothing hosted)
+
+Decision recorded in [docs/demonstracao.md](docs/demonstracao.md)
+(in Portuguese, #13): the demo mode exists and is tested, but **no
+endpoint is hosted and no cost has been contracted** — hosting
+requires a new decision, with provider, price and monthly cap
+approved beforehand. There is no public URL to paste today; the
+first experience remains the local install (free and complete) with
+the light database downloaded on first query.
+
+For whoever operates the demo one day, it is deliberately smaller
+than local mode: `MCP_DEMONSTRACAO=1` with `MCP_TRANSPORT=http`, no
+key, account or registration (incompatible with token, secret path
+and OAuth), read-only over the pre-provisioned light database — it
+refuses to start without it or over the full database, and no
+visitor call downloads a database or writes to disk — with a limit
+of 30 requests/minute per origin and a cap of 50,000
+requests/month in-process (`429` with `Retry-After` beyond that;
+configurable via `MCP_DEMONSTRACAO_LIMITE_POR_MINUTO` and
+`MCP_DEMONSTRACAO_TETO_MENSAL`, never unlimited), bodies up to
+256 KiB, at most 100 sessions, `/health` open outside the caps and
+no personal data stored. Tools that need the full database declare
+the partiality, and every answer carries a `demonstracao` field
+with the limits and the path to the complete local install, with
+no availability promised.
 
 ## Limitations stated from day one
 

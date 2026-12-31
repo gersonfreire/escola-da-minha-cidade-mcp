@@ -26,11 +26,23 @@ exigidos. Fora da máquina local, o servidor se recusa a iniciar sem alguma
 proteção, salvo dispensa explícita de quem opera
 (`MCP_PERMITIR_SEM_AUTENTICACAO=1`, por já ter outra proteção na frente).
 
-Limites declarados do modo HTTP: no máximo `MAX_SESSOES_HTTP` sessões,
-`TIMEOUT_SESSAO_HTTP` segundos de ociosidade por sessão, corpo de
-requisição MCP de até `MAX_CORPO_HTTP` bytes e no máximo
-`MAX_TOKENS_POR_USUARIO` tokens nomeados. Não há limite de taxa nem cota
-por pessoa: quem expõe o servidor publicamente aplica isso no proxy.
+A exceção deliberada é o modo demonstração (`MCP_DEMONSTRACAO=1`,
+`demonstracao.py`, decisão em `docs/demonstracao.md`): endpoint público
+sem chave para experimentar, somente leitura sobre a base leve
+pré-provisionada, com limite de taxa por origem e teto mensal de
+requisições no próprio processo. Demonstração não combina com token,
+caminho secreto nem OAuth — ou é pública com tetos, ou é protegida
+para pessoas conhecidas.
+
+Limites declarados do modo HTTP protegido: no máximo
+`MAX_SESSOES_HTTP` sessões, `TIMEOUT_SESSAO_HTTP` segundos de
+ociosidade por sessão, corpo de requisição MCP de até `MAX_CORPO_HTTP`
+bytes e no máximo `MAX_TOKENS_POR_USUARIO` tokens nomeados. Não há
+limite de taxa nem cota por pessoa nesse modo: quem expõe o servidor
+protegido publicamente aplica isso no proxy. Na demonstração os
+limites são menores (`MAX_SESSOES_DEMONSTRACAO`,
+`MAX_CORPO_DEMONSTRACAO`) e o limite de taxa por origem e o teto
+mensal são do próprio processo.
 """
 
 from __future__ import annotations
@@ -48,6 +60,7 @@ import traceback
 from dataclasses import dataclass
 from typing import Any
 
+from . import demonstracao as demonstracao_mod
 from . import oauth as oauth_mod
 
 ENV_TOKEN = "MCP_TOKEN"
@@ -62,6 +75,8 @@ MAX_SESSOES_HTTP = 1000
 TIMEOUT_SESSAO_HTTP = 30 * 60.0
 MAX_CORPO_HTTP = 4 * 1024 * 1024
 MAX_TOKENS_POR_USUARIO = 100
+MAX_SESSOES_DEMONSTRACAO = 100
+MAX_CORPO_DEMONSTRACAO = 256 * 1024
 
 # Nome do usuário do token nomeado que fez a requisição HTTP em curso.
 # None fora do modo HTTP, com token compartilhado, só com caminho secreto
@@ -398,6 +413,26 @@ class ExigirToken:
         )
 
 
+def validar_demonstracao(
+    protecao: Protecao,
+    demonstracao: demonstracao_mod.Demonstracao | None,
+) -> None:
+    """Demonstração é pública com tetos ou não é demonstração.
+
+    Combinar com token, caminho secreto ou OAuth criaria um endpoint
+    meio público e meio protegido, difícil de declarar para quem
+    experimenta; a combinação é recusada na inicialização.
+    """
+    if demonstracao is not None and demonstracao.ativa and protecao.ativa:
+        raise ConfiguracaoInvalida(
+            f"{demonstracao_mod.ENV_DEMONSTRACAO}=1 não combina com "
+            f"{ENV_TOKEN}, {ENV_TOKENS_POR_USUARIO}, {ENV_SEGREDO} nem "
+            "OAuth: a demonstração é pública, sem chave, com limite "
+            "de taxa e teto mensal; para pessoas conhecidas, use o "
+            "modo HTTP protegido sem demonstração."
+        )
+
+
 def criar_app(
     mcp: Any,
     *,
@@ -405,15 +440,20 @@ def criar_app(
     caminho_base: str = "/mcp",
     protecao: Protecao | None = None,
     transport_security: Any = None,
+    demonstracao: demonstracao_mod.Demonstracao | None = None,
 ) -> tuple[Any, str]:
     """Devolve (app ASGI, caminho efetivo do endpoint MCP).
 
     O app é stateless e responde JSON: cada requisição se basta, sem
     sessão guardada no processo — a identidade, quando há token nomeado,
     vem do cabeçalho de cada chamada. Os limites de sessões, ociosidade e
-    tamanho de corpo são os declarados no topo deste módulo.
+    tamanho de corpo são os declarados no topo deste módulo; na
+    demonstração, sessões e corpo têm tetos menores e o middleware de
+    limite de taxa/teto mensal envolve o endpoint (``/health`` fora).
     """
     protecao = protecao or Protecao()
+    validar_demonstracao(protecao, demonstracao)
+    em_demonstracao = demonstracao is not None and demonstracao.ativa
     caminho = caminho_mcp(caminho_base, protecao)
     app = mcp.streamable_http_app(
         streamable_http_path=caminho,
@@ -421,14 +461,20 @@ def criar_app(
         json_response=True,
         transport_security=transport_security,
         host=host,
-        max_sessions=MAX_SESSOES_HTTP,
+        max_sessions=(
+            MAX_SESSOES_DEMONSTRACAO if em_demonstracao else MAX_SESSOES_HTTP
+        ),
         session_idle_timeout=TIMEOUT_SESSAO_HTTP,
-        max_request_body_size=MAX_CORPO_HTTP,
+        max_request_body_size=(
+            MAX_CORPO_DEMONSTRACAO if em_demonstracao else MAX_CORPO_HTTP
+        ),
     )
     if protecao.exige_token:
         # O lifespan do app continua funcionando: o middleware repassa
         # tudo que não é o endpoint MCP (inclusive /health).
         app = ExigirToken(app, protecao, caminho)
+    if em_demonstracao:
+        app = demonstracao_mod.LimiteDemonstracao(app, demonstracao, caminho)
     return app, caminho
 
 
@@ -452,10 +498,21 @@ def aviso_hosts_permitidos(host: str, hosts: list[str]) -> str | None:
     )
 
 
-def verificar_exposicao(host: str, protecao: Protecao) -> None:
+def verificar_exposicao(
+    host: str,
+    protecao: Protecao,
+    demonstracao: demonstracao_mod.Demonstracao | None = None,
+) -> None:
     """Recusa servir sem proteção fora da máquina local, salvo dispensa
-    explícita de quem opera."""
+    explícita de quem opera ou modo demonstração.
+
+    A demonstração é a dispensa declarada e com tetos: pública sem
+    chave, somente leitura sobre a base leve, com limite de taxa por
+    origem e teto mensal no processo (``demonstracao.py``)."""
+    validar_demonstracao(protecao, demonstracao)
     if protecao.ativa or host_local(host):
+        return
+    if demonstracao is not None and demonstracao.ativa:
         return
     if os.environ.get(ENV_SEM_AUTENTICACAO, "").strip().lower() in (
         "1",

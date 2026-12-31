@@ -7,8 +7,9 @@ projetos irmãos. A fila é renumerada conforme os itens concluem.
 
 | Prioridade | Item | Tipo | Valor | Complexidade |
 |---|---|---|---|---|
+| 1 | Endpoint hospedado de demonstração, somente leitura (#13): código do modo demonstração pronto e testado na main (sem chave, base leve pré-provisionada, limite de 30/min por origem, teto de 50.000/mês, decisão em `docs/demonstracao.md`), **sem hospedagem nem custo contratado**; falta a decisão de hospedar (provedor, valor e teto mensal em reais) e a release que leve o modo | decisão/operação | 5/5 | 4/5 |
 
-Fila vazia. Escolas sem itens essenciais na cidade (#11, valor
+Escolas sem itens essenciais na cidade (#11, valor
 5/5, complexidade 2/5) foram publicadas na 0.14.0 — quinze
 ferramentas e seis roteiros, sem coluna nova na base leve (a
 infraestrutura por escola do diretório já bastava) — ver

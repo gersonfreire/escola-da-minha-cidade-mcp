@@ -16,6 +16,16 @@ de quem opera, não é credencial da fonte. As quinze ferramentas são só de
 leitura sobre a base local de quem opera: quem chama não escreve nada.
 
 O servidor não implementa servidor de autorização, contas nem cobrança.
+A exceção deliberada à proteção é o modo demonstração
+(`MCP_DEMONSTRACAO=1`, decisão em
+[demonstracao.md](demonstracao.md)): endpoint público sem chave,
+somente leitura sobre a base leve pré-provisionada, com limite de
+taxa por origem e teto mensal de requisições no próprio processo.
+Nenhum endpoint de demonstração está hospedado nem custo foi
+contratado; o código existe para a decisão de hospedar, se um dia
+for tomada, já nascer com os tetos. Demonstração não combina com
+token, caminho secreto nem OAuth — a combinação é recusada na
+inicialização.
 No modo HTTP, o acesso é protegido por token por usuário, por token
 compartilhado, por caminho secreto, por combinação de token com caminho
 secreto ou por OAuth 2.1 com um servidor de autorização externo: este
@@ -102,11 +112,16 @@ nenhum.
   ferramenta, e não é plano pago.
   Não há período de sobreposição na rotação: trocar um valor e reiniciar
   invalida o antigo na hora.
-- O aplicativo não limita tentativas de autenticação nem de adivinhação
-  do caminho. A entropia do valor gerado é a proteção principal; quem
-  opera um servidor público deve aplicar limite de taxa e alertas no
-  proxy ou na plataforma. Não registre o cabeçalho `Authorization` nem a
-  URL completa com o segredo nos logs do proxy.
+- No modo protegido, o aplicativo não limita tentativas de
+  autenticação nem de adivinhação do caminho. A entropia do valor
+  gerado é a proteção principal; quem opera um servidor protegido
+  público deve aplicar limite de taxa e alertas no proxy ou na
+  plataforma. Não registre o cabeçalho `Authorization` nem a URL
+  completa com o segredo nos logs do proxy. Na demonstração, que
+  não tem credencial para adivinhar, o limite de taxa por origem
+  (30/minuto por padrão) e o teto mensal (50.000/mês por padrão)
+  são do próprio processo, com `429` e `Retry-After`; os
+  contadores vivem em memória e reiniciar zera janela e mês.
 - O processo serve HTTP. Em produção, termine HTTPS num proxy confiável
   e impeça acesso direto à porta do aplicativo; sem isso, token e
   caminho secreto podem ser observados no caminho.
@@ -136,23 +151,32 @@ identifica usuários.
 
 ### Limites declarados
 
-- No máximo 1.000 sessões HTTP e 30 minutos de ociosidade por sessão.
-- Corpo de requisição MCP de até 4 MiB.
+- No máximo 1.000 sessões HTTP e 30 minutos de ociosidade por sessão
+  (100 sessões na demonstração).
+- Corpo de requisição MCP de até 4 MiB (256 KiB na demonstração).
 - No máximo 100 tokens nomeados em `MCP_TOKENS_POR_USUARIO`.
 - O app é stateless e responde JSON: cada requisição se basta e a
   identidade, quando há token nomeado, vem do cabeçalho de cada chamada.
   Reiniciar o processo zera a contagem do pedido de estrela.
-- Não há limite de taxa, cota por pessoa ou por endereço. Abuso por quem
-  já tem acesso pode consumir CPU de quem opera; limite de taxa e cotas
-  pertencem ao proxy quando o servidor é público.
+- No modo protegido, não há limite de taxa, cota por pessoa ou por
+  endereço. Abuso por quem já tem acesso pode consumir CPU de quem
+  opera; limite de taxa e cotas pertencem ao proxy quando o servidor
+  protegido é público. Na demonstração há limite por origem e teto
+  mensal no processo (acima), e a origem só entra como resumo
+  (sha256) em memória; `X-Forwarded-For` só é aceito como origem
+  com `MCP_DEMONSTRACAO_CONFIAR_PROXY=1`, atrás de proxy que
+  sobrescreve o cabeçalho — sem isso ele é ignorado, para ninguém
+  forjar a própria origem.
 
 ### Rota `/health`
 
 `GET /health` fica aberta mesmo com token e caminho secreto, para
 plataformas de deploy poderem verificar o processo. Ela devolve somente
-status, versão e se a base de escolas está no lugar — nunca caminho,
-token, segredo, nome de usuário ou sessão. A resposta leva
-`Cache-Control: no-store` e `X-Content-Type-Options: nosniff`.
+status, versão, se a base de escolas está no lugar e se o processo
+está em modo demonstração — nunca caminho, token, segredo, nome de
+usuário ou sessão. A resposta leva `Cache-Control: no-store` e
+`X-Content-Type-Options: nosniff`. Na demonstração, ela fica fora
+do limite de taxa e do teto mensal.
 
 Mesmo assim, ela revela a versão e se há base a quem alcançar o servidor.
 Se isso não for aceitável no seu ambiente, restrinja `/health` no proxy à
@@ -164,9 +188,10 @@ ligadas e a ausência dos segredos na resposta.
 ### Logs e mensagens de erro
 
 - O log de acesso do Uvicorn fica desligado quando há caminho secreto,
-  para a URL com segredo não ir ao log do processo. Com somente token, o
-  log de acesso pode ficar ligado; ele não deve registrar o cabeçalho
-  `Authorization`.
+  para a URL com segredo não ir ao log do processo, e na
+  demonstração, para endereço de visitante não virar registro. Com
+  somente token, o log de acesso pode ficar ligado; ele não deve
+  registrar o cabeçalho `Authorization`.
 - No modo HTTP, um filtro mascara nos logs do SDK e do servidor valores
   de `Authorization`, `mcp-session-id` e identificadores em formato
   UUID, inclusive em texto de exceção. O aviso de inicialização mascara
@@ -186,9 +211,13 @@ ligadas e a ausência dos segredos na resposta.
 - Introspecção de token opaco (RFC 7662) e teste contra um provedor de
   identidade real ou cliente MCP com fluxo OAuth completo.
 - Auditoria de segurança independente.
-- Garantia de disponibilidade, de limite de abuso por pessoa ou de
-  identificação do autor de uma chamada além do nome do token nomeado,
-  dentro do processo.
+- Garantia de disponibilidade ou de identificação do autor de uma
+  chamada além do nome do token nomeado, dentro do processo. Limite
+  de abuso por pessoa só existe na demonstração, por origem e com
+  teto mensal, em memória; no modo protegido ele é do proxy.
+- Endpoint de demonstração hospedado: decisão registrada de não
+  hospedar nem contratar custo agora (demonstracao.md). O modo
+  existe no código, desligado por padrão.
 - Teste numa conversa completa dentro de um cliente HTTP de verdade: o
   modo HTTP foi verificado por testes sem internet sobre o app ASGI, não
   num cliente com sessão autenticada.
@@ -206,7 +235,9 @@ captura de tela ou registro do incidente.
 
 1. **Contenha.** Se houver uso indevido em andamento, retire o servidor
    do ar no proxy ou restrinja o acesso à sua rede. Não espere
-   identificar o autor antes de conter.
+   identificar o autor antes de conter. Na demonstração, conter é
+   parar o serviço ou retirar `MCP_DEMONSTRACAO=1` e reiniciar:
+   não há conta nem dado de visitante para preservar.
 2. **Preserve o mínimo de evidência.** Guarde horário, sinais
    observados, versão, contagens e trechos de log já mascarados. Não
    copie token, segredo ou identificador de sessão para o registro.

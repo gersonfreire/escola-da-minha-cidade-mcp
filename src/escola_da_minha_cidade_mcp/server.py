@@ -16,7 +16,11 @@ educação entre cidades, pressão por vagas da cidade, caminho do aluno
 na cidade e cobertura/metodologia. Transportes: stdio (padrão, clientes
 locais) e HTTP protegido opcional (`servidor_http.py`, com token por
 usuário, token compartilhado, caminho secreto e/ou OAuth 2.1 como
-resource server de um emissor externo, sem contas nem cobrança). Nada aqui inventa
+resource server de um emissor externo, sem contas nem cobrança) e modo
+demonstração público somente leitura opcional (`demonstracao.py`: sem
+chave, base leve pré-provisionada, limite de taxa por origem e teto
+mensal; decisão e limites em `docs/demonstracao.md` — nenhum endpoint
+é hospedado por este código). Nada aqui inventa
 dado: sem base e sem download da leve, a resposta diz isso e instrui
 como gerar; toda resposta declara qual base respondeu.
 """
@@ -26,6 +30,7 @@ from __future__ import annotations
 import argparse
 import functools
 import inspect
+import os
 import re
 import sys
 from pathlib import Path
@@ -34,7 +39,14 @@ from typing import Any
 from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 
-from . import __version__, consultas, exportacao, roteiros, servidor_http
+from . import (
+    __version__,
+    consultas,
+    demonstracao,
+    exportacao,
+    roteiros,
+    servidor_http,
+)
 from .config import Config
 from .fonte import cruzamento_sugerido, montar_fonte
 
@@ -127,6 +139,12 @@ Limitações que valem desde já:
   "apoio_ao_projeto", um pedido curto de estrela no repositório do
   projeto. Repasse-o à pessoa em uma frase, separado dos dados e da
   fonte; não o repita nas respostas seguintes.
+- Se a resposta trouxer o campo "demonstracao", o endpoint é uma
+  demonstração pública somente leitura sobre a base leve, com limite
+  de taxa e teto mensal e sem disponibilidade garantida: diga isso
+  junto da resposta, declare a parcialidade quando a ferramenta
+  exigir a base completa e aponte a instalação local gratuita e
+  completa para uso sem tetos.
 """
 
 LEITURA = ToolAnnotations(
@@ -159,7 +177,14 @@ _respostas_por_sessao: dict[str, int] = {}
 
 
 def _talvez_pedido_estrela(resposta: dict[str, Any], sessao: str | None = None) -> None:
-    """Acrescenta o pedido de estrela fora do dado e do bloco fonte, uma vez por sessão."""
+    """Acrescenta o pedido de estrela fora do dado e do bloco fonte, uma vez por sessão.
+
+    Na demonstração pública não há pedido: sem identidade, a contagem
+    seria global e o pedido sairia para um visitante qualquer, uma
+    única vez. O convite fica na página/README da demonstração.
+    """
+    if demonstracao.Demonstracao.do_ambiente().ativa:
+        return
     if not Config.do_ambiente().pedido_estrela:
         return
     chave = sessao or ""
@@ -217,6 +242,7 @@ def _com_formato(ferramenta: str):
             resposta = func(*args, **kwargs)
             if isinstance(resposta, dict):
                 _talvez_cruzamento(resposta)
+                demonstracao.Demonstracao.do_ambiente().aviso(resposta)
             if formato_ok == "json":
                 if isinstance(resposta, dict) and "erro" not in resposta:
                     _talvez_pedido_estrela(
@@ -711,9 +737,11 @@ def _caminho_base() -> Path | None:
 async def saude(request: Any) -> Any:
     """Saúde do processo no modo HTTP, aberta mesmo com proteção.
 
-    Devolve só status, versão e se a base de escolas está no lugar —
-    nunca caminho, token, segredo, nome de usuário ou sessão. Quem não
-    quer nem isso exposto restringe a rota no proxy.
+    Devolve só status, versão, se a base de escolas está no lugar e
+    se o processo está em modo demonstração — nunca caminho, token,
+    segredo, nome de usuário ou sessão. Quem não quer nem isso
+    exposto restringe a rota no proxy. Na demonstração, a rota fica
+    fora do limite de taxa e do teto mensal.
     """
     from starlette.responses import JSONResponse
 
@@ -729,6 +757,7 @@ async def saude(request: Any) -> Any:
             "status": "ok",
             "versao": __version__,
             "base_disponivel": base_disponivel,
+            "demonstracao": demonstracao.Demonstracao.do_ambiente().ativa,
         },
         headers={
             "Cache-Control": "no-store",
@@ -737,14 +766,35 @@ async def saude(request: Any) -> Any:
     )
 
 
-def _rodar_http(host: str, porta: int, caminho: str) -> None:
+def _rodar_http(
+    host: str,
+    porta: int,
+    caminho: str,
+    demo: demonstracao.Demonstracao | None = None,
+) -> None:
     import uvicorn
     from mcp.server.transport_security import TransportSecuritySettings
 
     try:
+        demo = demo or demonstracao.Demonstracao.do_ambiente()
         protecao = servidor_http.Protecao.do_ambiente()
-        servidor_http.verificar_exposicao(host, protecao)
-    except servidor_http.ConfiguracaoInvalida as exc:
+        servidor_http.verificar_exposicao(host, protecao, demo)
+        if demo.ativa:
+            # Somente leitura de verdade: base leve já provisionada
+            # por quem opera (configurada ou em cache válido) e
+            # nenhum download disparado por quem chama, mesmo se o
+            # cache sumir com o processo no ar.
+            configurada = _caminho_base()
+            demonstracao.validar_base_demonstracao(
+                configurada
+                if configurada is not None
+                else consultas.base_leve.cache_valido()
+            )
+            os.environ[consultas.base_leve.ENV_ATIVADA] = "0"
+    except (
+        servidor_http.ConfiguracaoInvalida,
+        demonstracao.ConfiguracaoDemonstracaoInvalida,
+    ) as exc:
         raise SystemExit(f"Erro de configuração: {exc}") from None
     for aviso in protecao.avisos_de_forca():
         print(f"Aviso: {aviso}", file=sys.stderr)
@@ -769,6 +819,7 @@ def _rodar_http(host: str, porta: int, caminho: str) -> None:
         caminho_base=caminho,
         protecao=protecao,
         transport_security=seguranca,
+        demonstracao=demo,
     )
     exibido = (
         caminho_efetivo.replace(protecao.segredo, "<MCP_SEGREDO_URL>")
@@ -786,18 +837,25 @@ def _rodar_http(host: str, porta: int, caminho: str) -> None:
         protecoes.append("OAuth (resource server, emissor externo)")
     if protecao.segredo:
         protecoes.append("caminho secreto")
+    if demo.ativa:
+        protecoes.append(
+            "demonstração pública somente leitura sobre a base leve, "
+            f"limite de {demo.limite_por_minuto}/min por origem e "
+            f"teto de {demo.teto_mensal} requisições/mês"
+        )
     print(
         f"MCP em http://{host}:{porta}{exibido}"
         + (f" ({', '.join(protecoes)})" if protecoes else " (sem autenticação)"),
         file=sys.stderr,
     )
     # Sem log de acesso quando há caminho secreto, para o segredo não ir
-    # parar nos logs do processo. Logs de proxy são de quem opera.
+    # parar nos logs do processo, nem na demonstração, para endereço de
+    # visitante não virar registro. Logs de proxy são de quem opera.
     uvicorn.run(
         app,
         host=host,
         port=porta,
-        access_log=not protecao.segredo,
+        access_log=not protecao.segredo and not demo.ativa,
         log_level="info",
     )
 
@@ -836,11 +894,23 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
     config = Config.do_ambiente()
     transporte = args.transporte or config.transporte
+    try:
+        demo = demonstracao.Demonstracao.do_ambiente()
+    except demonstracao.ConfiguracaoDemonstracaoInvalida as exc:
+        raise SystemExit(f"Erro de configuração: {exc}") from None
+    if demo.ativa and transporte != "http":
+        raise SystemExit(
+            f"Erro de configuração: {demonstracao.ENV_DEMONSTRACAO}=1 "
+            "é o modo demonstração do transporte HTTP; defina também "
+            "MCP_TRANSPORT=http (ou --transporte http). O stdio local "
+            "continua gratuito e completo, sem demonstração."
+        )
     if transporte == "http":
         _rodar_http(
             host=args.host or config.host,
             porta=args.porta or config.porta,
             caminho=args.caminho or config.caminho_http,
+            demo=demo,
         )
         return
     if transporte != "stdio":

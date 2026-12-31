@@ -460,7 +460,8 @@ servidor de quem opera, não é credencial da fonte.
 
 **Limites declarados:** no máximo 1.000 sessões HTTP, 30 minutos de
 ociosidade por sessão, corpo de requisição MCP de até 4 MiB e 100 tokens
-nomeados. Não há limite de taxa nem cota por pessoa, nem servidor de
+nomeados. Não há limite de taxa nem cota por pessoa neste modo protegido
+(a demonstração pública abaixo tem os dois, no próprio processo), nem servidor de
 autorização próprio (o OAuth valida tokens de um emissor externo; token
 opaco, sem assinatura verificável, não é aceito): quem expõe o servidor
 publicamente termina HTTPS num proxy confiável,
@@ -489,8 +490,34 @@ Variáveis do modo HTTP: `MCP_TRANSPORT` (`stdio`, padrão, ou `http`),
 `MCP_HTTP_PATH` (padrão `/mcp`), `MCP_TOKENS_POR_USUARIO`, `MCP_TOKEN`,
 `MCP_SEGREDO_URL`, `MCP_OAUTH_ISSUER`, `MCP_OAUTH_RESOURCE`,
 `MCP_OAUTH_JWKS_URL`, `MCP_OAUTH_SCOPES`, `MCP_OAUTH_ALGORITHMS`,
-`MCP_ALLOWED_HOSTS` e
-`MCP_PERMITIR_SEM_AUTENTICACAO`.
+`MCP_ALLOWED_HOSTS`, `MCP_PERMITIR_SEM_AUTENTICACAO` e as da
+demonstração abaixo.
+
+### Demonstração pública somente leitura (código pronto, nada hospedado)
+
+Decisão registrada em [docs/demonstracao.md](docs/demonstracao.md)
+(#13): o modo demonstração existe e é testado, mas **nenhum endpoint
+está hospedado e nenhum custo foi contratado** — hospedar exige
+decisão nova, com provedor, valor e teto mensal aprovados antes.
+Não há URL pública para colar hoje; a primeira experiência continua
+sendo a instalação local (gratuita e completa) com a base leve
+baixada na primeira consulta.
+
+Para quem um dia operar a demonstração, ela é deliberadamente menor
+que o modo local: `MCP_DEMONSTRACAO=1` com `MCP_TRANSPORT=http`,
+sem chave, conta ou cadastro (incompatível com token, caminho
+secreto e OAuth), somente leitura sobre a base leve
+pré-provisionada — recusa iniciar sem ela ou sobre a base completa,
+e nenhuma chamada de visitante baixa base nem escreve em disco —,
+com limite de 30 requisições/minuto por origem e teto de 50.000
+requisições/mês no próprio processo (`429` com `Retry-After` ao
+estourar; configuráveis em `MCP_DEMONSTRACAO_LIMITE_POR_MINUTO` e
+`MCP_DEMONSTRACAO_TETO_MENSAL`, nunca ilimitados), corpo de até
+256 KiB, no máximo 100 sessões, `/health` aberto fora dos tetos e
+nenhum dado pessoal gravado. Ferramenta que exige a base completa
+declara a parcialidade, e toda resposta traz o campo
+`demonstracao` com os limites e o caminho para a instalação local
+completa, sem disponibilidade garantida.
 
 ## Limitações declaradas desde o dia um
 
