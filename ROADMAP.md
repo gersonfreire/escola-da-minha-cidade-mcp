@@ -9,10 +9,10 @@ projetos irmãos. A fila é renumerada conforme os itens concluem.
 |---|---|---|---|---|
 
 Fila vazia. Escolas sem itens essenciais na cidade (#11, valor
-5/5, complexidade 2/5) estão implementadas na main, ainda não
-lançadas — quinze ferramentas e seis roteiros na main, sem coluna
-nova na base leve (a infraestrutura por escola do diretório já
-bastava) — ver "Já feito". Escolas que mais avançaram na cidade
+5/5, complexidade 2/5) foram publicadas na 0.14.0 — quinze
+ferramentas e seis roteiros, sem coluna nova na base leve (a
+infraestrutura por escola do diretório já bastava) — ver
+"Já feito". Escolas que mais avançaram na cidade
 (#10, valor 5/5, complexidade 3/5) foram publicadas na 0.13.0,
 com o diretório leve ampliado (IDEB dos dois ciclos mais recentes
 por escola) acompanhando o asset dessa versão.
@@ -20,8 +20,9 @@ por escola) acompanhando o asset dessa versão.
 Pressão por vagas (#5) e caminho do aluno (#6) foram publicados na
 0.9.0, a base leve (#7) na 0.10.0, a busca nacional por nome da
 escola (#8) na 0.11.0, a comparação de escolas para a família
-(#9) na 0.12.0 e as escolas que mais avançaram na cidade (#10) na
-0.13.0, com o diretório leve ampliado acompanhando o asset de cada
+(#9) na 0.12.0, as escolas que mais avançaram na cidade (#10) na
+0.13.0 e as escolas sem itens essenciais na cidade (#11) na
+0.14.0, com o diretório leve ampliado acompanhando o asset de cada
 versão, com `escolas-leve.db.gz` + `escolas-leve.json` anexados a
 cada release (ver "Já feito"). O workflow "Base leve da release" (`.github/workflows/base-leve.yml`,
 desenhado em `docs/base-leve.md`) está no repositório e automatiza a
@@ -41,8 +42,8 @@ versão, pelo workflow ou pelo passo manual equivalente.
 
 ## Já feito
 
-- Escolas sem itens essenciais na cidade (#11), implementado na
-  main e ainda não lançado: ferramenta
+- Escolas sem itens essenciais na cidade (#11), publicado na
+  0.14.0: ferramenta
   `escolas_sem_itens_essenciais_cidade` (lista citável para cobrar
   a secretaria e o conselho, por item da lista declarada —
   biblioteca, laboratórios, quadra, internet, banda larga, água
@@ -322,3 +323,19 @@ versão, pelo workflow ou pelo passo manual equivalente.
   com alerta abaixo do limiar declarado; ausência de IDEB nunca
   vira zero nem queda; asset anterior sem as colunas novas declara
   a parcialidade e não calcula avanço do agregado.
+- 0.14.0 (31/12/2026): publicação no GitHub, no PyPI e no registro
+  oficial de servidores MCP, com a ferramenta
+  `escolas_sem_itens_essenciais_cidade` (#11) — quinze ferramentas
+  no total e seis roteiros prontos, fila vazia —, sem coluna nova
+  na base leve: a infraestrutura declarada por escola do diretório
+  `escolas_busca` já bastava, e `escolas-leve.db.gz` +
+  `escolas-leve.json` acompanham a release pelo workflow "Base
+  leve da release" ou pelo passo manual equivalente. Limites
+  honestos: item é o declarado no Censo — existência não diz
+  estado nem uso, internet declarada não diz se é para alunos,
+  sala de leitura não consta nesta base; ausência de declaração
+  nunca vira "não tem", sem ranking de qualidade nem recomendação
+  de matrícula, denominador e cobertura de declaração explícitos,
+  com alerta abaixo do limiar declarado; asset anterior sem
+  diretório declara a parcialidade, mantém o denominador do
+  agregado e não nomeia escola nenhuma a partir dele.

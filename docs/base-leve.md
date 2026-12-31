@@ -143,8 +143,8 @@ parcialidade):
 - asset `escolas-leve.db.gz`: **26.224.969 bytes (~26,2 MB)**;
 - SQLite descomprimido: 113.274.880 bytes (~113 MB).
 
-As escolas sem itens essenciais (issue #11, na main e ainda não
-lançadas) não ampliam o diretório: usam a infraestrutura declarada
+As escolas sem itens essenciais (issue #11, publicada na
+0.14.0) não ampliam o diretório: usam a infraestrutura declarada
 por escola que ele já traz desde a issue #9, então o asset gerado
 da mesma base completa real tem o mesmo tamanho acima e foi
 conferido em Vitória/ES, Serra/ES e São Paulo/SP (itens e escolas

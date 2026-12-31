@@ -13,7 +13,9 @@ Servidor MCP (Model Context Protocol) sobre os dados abertos do INEP: Censo
 Escolar e IDEB por escola, rede e município. Projeto independente e não
 oficial, sem vínculo com o INEP.
 
-> **Na main, ainda não lançado** — ferramenta
+> **Versão 0.14.0 (31/12/2026)** — publicação no GitHub, no
+> PyPI (`escola-da-minha-cidade-mcp`) e no registro oficial de
+> servidores MCP, com a ferramenta
 > `escolas_sem_itens_essenciais_cidade` (#11): lista citável das
 > escolas em atividade sem itens essenciais declarados no Censo
 > (biblioteca, laboratórios, quadra, internet, banda larga, água
@@ -25,30 +27,19 @@ oficial, sem vínculo com o INEP.
 > compartilhável e roteiro de cobrança para secretaria/conselho
 > (fato da fonte, lacuna da fonte e documento a pedir). Responde
 > na base leve com a infraestrutura por escola do diretório e na
-> completa com os mesmos números; asset leve anterior declara a
-> parcialidade e mantém o denominador do agregado, sem nomear
-> escola. Quinze ferramentas e seis roteiros na main; a versão
-> publicada segue a 0.13.0 abaixo.
->
-> **Versão 0.13.0 (30/12/2026)** — publicação no GitHub, no
-> PyPI (`escola-da-minha-cidade-mcp`) e no registro oficial de
-> servidores MCP, com a ferramenta `escolas_que_avancaram_cidade`
-> (#10): escolas da cidade com maior avanço de IDEB entre os dois
-> ciclos mais recentes com divulgação, por etapa e rede, e as com
-> queda, ordenadas só pela variação, sem ranking de qualidade nem
-> recomendação de matrícula — sempre com ano dos ciclos, cobertura
-> e denominador explícitos (comparáveis, excluídas e motivo, alerta
-> abaixo do limiar declarado), rendimento do município/rede
-> rotulado como agregado, infraestrutura declarada e movimento da
-> rede no mesmo período ao lado de cada escola, cartão
-> compartilhável e roteiro de perguntas para o conselho escolar —
-> quatorze ferramentas no total e cinco roteiros prontos. O
-> diretório leve `escolas_busca` da base leve pré-agregada (#7) é
-> ampliado com o IDEB dos dois ciclos mais recentes por escola,
-> para as escolas que avançaram responderem na base leve com os
-> mesmos números da completa (asset anterior continua válido,
-> declara a parcialidade e não calcula avanço nenhum a partir do
-> agregado, e o asset ampliado acompanha esta release), ao lado da
+> completa com os mesmos números, sem coluna nova na base leve;
+> asset leve anterior declara a parcialidade e mantém o
+> denominador do agregado, sem nomear escola — quinze ferramentas
+> no total e seis roteiros prontos, ao lado das escolas que mais
+> avançaram `escolas_que_avancaram_cidade` (#10: maior avanço de
+> IDEB entre os dois ciclos mais recentes com divulgação, por
+> etapa e rede, e as com queda, ordenadas só pela variação, sem
+> ranking de qualidade nem recomendação de matrícula, com ano dos
+> ciclos, cobertura e denominador explícitos e roteiro de
+> perguntas para o conselho escolar; o diretório leve
+> `escolas_busca` é ampliado com o IDEB dos dois ciclos mais
+> recentes por escola, asset anterior declara a parcialidade e
+> não calcula avanço nenhum a partir do agregado), da
 > comparação de escolas para a família
 > `comparar_escolas_da_familia` (#9: 2 a 5 escolas pelo nome, com
 > cidade/UF na entrada ou código INEP para desambiguar, quadro
@@ -63,7 +54,7 @@ oficial, sem vínculo com o INEP.
 > do mesmo porte), o OAuth 2.1 como
 > *resource server* no modo HTTP
 > (sem cobrança: o modo local/stdio continua gratuito e completo,
-> com as quatorze ferramentas), o download automático das taxas de
+> com as quinze ferramentas), o download automático das taxas de
 > rendimento ligado e conferido contra o arquivo real da edição de
 > 2025, a validação real do Censo Escolar e do IDEB registrada, a
 > ferramenta `rendimento_escolar_cidade` (aprovação, reprovação e
@@ -165,7 +156,7 @@ cobertura, fonte e links, e roteiro de perguntas para o conselho
 escolar e a sociedade civil entenderem o avanço, não só celebrá-lo;
 responde sobre a base leve com o diretório ampliado e sobre a
 completa, e asset leve anterior declara a parcialidade),
-`escolas_sem_itens_essenciais_cidade` (ainda não lançado; lista
+`escolas_sem_itens_essenciais_cidade` (lista
 citável das escolas em atividade sem itens essenciais declarados
 no Censo mais recente, por item da lista declarada — biblioteca,
 laboratórios de informática e de ciências, quadra, internet,
@@ -212,7 +203,7 @@ continuidade na mesma escola e na mesma rede, IDEB e rendimento com
 cobertura e comparação com cidades do mesmo porte na base local, sem
 ranking; matrícula por etapa não é coorte acompanhada nem vaga
 livre) e `cobertura_e_metodologia`,
-com 6 roteiros prontos na main ("Escolas da minha cidade", "Como está a
+com 6 roteiros prontos ("Escolas da minha cidade", "Como está a
 educação da minha cidade", "Comparar escolas para a família",
 "Escolas que avançaram na cidade", "Escolas sem itens essenciais
 na cidade" e "Comparar a educação entre cidades") e o pacote
@@ -414,7 +405,7 @@ MCP_TRANSPORT=http escola-da-minha-cidade-mcp
 
 Por padrão ele escuta só em `127.0.0.1:8000`, com o endpoint MCP em
 `/mcp` e a rota aberta `GET /health` (status, versão e se a base está no
-lugar — nunca caminho nem credencial). As quinze ferramentas da main respondem
+lugar — nunca caminho nem credencial). As quinze ferramentas respondem
 igual ao stdio, sobre a base local de quem opera, e são só de leitura:
 quem chama não escreve nada.
 
@@ -447,7 +438,7 @@ protege de outro jeito, como uma rede privada):
   endpoint e a audiência exigida no token; `MCP_OAUTH_SCOPES` pode
   exigir escopos de todo token. Não há servidor de autorização, contas
   nem cobrança aqui: OAuth é só autenticação, quem entra chama as
-  mesmas quinze ferramentas da main, e o modo local/stdio continua gratuito e
+  mesmas quinze ferramentas, e o modo local/stdio continua gratuito e
   completo, sem OAuth nenhum. Exemplo:
 
   ```bash
