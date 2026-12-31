@@ -61,6 +61,22 @@ INEP.
 > database (section below), and the full database remains available
 > with `escola-da-minha-cidade-atualizar`. See
 > [ROADMAP.md](ROADMAP.md).
+>
+> **Unreleased** — the `escolas_que_avancaram_cidade` tool (#10):
+> the city's schools with the largest IDEB improvement between the
+> two most recent published cycles, by stage and network, plus
+> those that fell, ordered only by the change, with no quality
+> ranking and no enrollment recommendation — always with the cycle
+> years, coverage and an explicit denominator (comparable schools,
+> excluded schools and the reason, with an alert below the declared
+> threshold), municipality/network performance rates labeled as an
+> aggregate, declared infrastructure and the network's movement
+> over the same period next to each school, a shareable card and a
+> question guide for the school council. Fourteen tools and five
+> prompts in the code; the light directory now stores each school's
+> IDEB for the two most recent published cycles and the extended
+> asset ships with the next release — an older asset declares the
+> partiality and computes no improvement from the aggregate.
 
 If this project is useful to you, **please star the repository**:
 https://github.com/gersonfreire/escola-da-minha-cidade-mcp — it is the
@@ -101,6 +117,9 @@ help.
 11. I am choosing between two (or up to five) schools for my child:
     how do they compare side by side, with no ranking, and what
     should I ask on each visit?
+12. Which schools in my city improved most in IDEB between the two
+    most recent cycles — with what coverage, and what should the
+    school council ask about that improvement?
 
 Tools: `escolas_da_cidade`, `ficha_da_escola`,
 `buscar_escola_por_nome` (nationwide search by school name, without
@@ -128,6 +147,22 @@ declared. Ends with practical questions for visiting each school
 accessibility, classes and seats, transport, meals and what the
 source does not show) plus a shareable text card with years, limits
 and links; answers from the light and the full database),
+`escolas_que_avancaram_cidade` (schools with the largest IDEB
+improvement between the two most recent published cycles in the
+city, by stage and network, plus those that fell, ordered only by
+the change, with no quality ranking and no enrollment
+recommendation; explicit denominator — universe, comparable,
+excluded and reason —, coverage with a declared threshold and an
+alert below it, municipality/network performance rates labeled as
+an aggregate, declared infrastructure and the network's movement
+over the same period next to each school; a school without a
+published IDEB in one of the cycles stays out and is counted,
+absence never becomes zero or a fall; shareable card with city,
+stage, cycles, coverage, source and links, and a question guide
+for the school council and civil society to understand the
+improvement, not just celebrate it; answers from the light
+database with the extended directory and from the full one, and an
+older light asset declares the partiality),
 `ideb_da_cidade`,
 `infraestrutura_escolar`, `raio_x_educacao_cidade` (combined: schools
 by network and stage, enrollments/teachers/classes, IDEB by stage and
@@ -158,7 +193,7 @@ duration-adjusted ratios between stages, continuity within the same
 school and network, IDEB and performance rates with coverage, and a
 comparison with similar-sized cities in the local database, with no
 ranking; enrollment by stage is neither a tracked cohort nor an open
-seat) and `cobertura_e_metodologia`, plus 4
+seat) and `cobertura_e_metodologia`, plus 5
 ready-made prompts and the siblings' generic package wired in:
 Markdown/CSV export (`formato`), a star request once per session, and
 `cruzamento_sugerido` on answers mentioning a municipality. Tool names
@@ -174,11 +209,13 @@ versus about 840 MB for the full pipeline), with its SHA-256 checked
 against the manifest — and caches it at `dados/escolas-leve.db`.
 Municipality aggregates plus a light directory of schools in activity
 in the most recent Census (name, city/state, network, stages,
-enrollments, teachers, classes, declared infrastructure and most
-recent IDEB per stage) for name search and for the family school
-comparison; no student microdata. School summary by network/stage,
+enrollments, teachers, classes, declared infrastructure and IDEB
+for the two most recent published cycles per stage) for name
+search, the family school comparison and the schools that
+improved; no student microdata. School summary by network/stage,
 name search with the simple record, the family school comparison,
-IDEB, evolution, performance rates, infrastructure, city x-ray and
+the schools that improved, IDEB, evolution, performance rates,
+infrastructure, city x-ray and
 city comparison answer from it with the same numbers as the full
 database; the nominal city school list, the full school record,
 seat-pressure and student-path tools require the full database, with
@@ -187,7 +224,10 @@ directory stays valid for city queries, and name search on it refuses
 with instructions; an asset with the directory but older than the
 school comparison answers the comparison declaring per-school
 infrastructure and pressure unavailable in that database, estimating
-nothing from the aggregate. Every answer
+nothing from the aggregate; an asset older than the schools that
+improved, without each school's previous-cycle IDEB, declares the
+partiality and computes no improvement from the aggregate. Every
+answer
 states in `fonte.base` which database answered and the data edition; a
 download failure is a clear error with the manual path, never an
 invented number. `ESCOLA_DA_MINHA_CIDADE_BASE_LEVE=0` turns the
@@ -342,7 +382,7 @@ MCP_TRANSPORT=http escola-da-minha-cidade-mcp
 
 By default it listens only on `127.0.0.1:8000`, with the MCP endpoint at
 `/mcp` and an open `GET /health` route (status, version and whether the
-database is in place — never a path or a credential). All thirteen tools
+database is in place — never a path or a credential). All fourteen tools
 answer exactly as over stdio, on the operator's local database, and they
 are read-only: callers write nothing.
 
@@ -374,7 +414,7 @@ another way, such as a private network):
   canonical public URL and the audience required in the token;
   `MCP_OAUTH_SCOPES` can require scopes on every token. There is no
   authorization server, no accounts and no charging here: OAuth is
-  authentication only, whoever gets in calls the same thirteen tools, and
+  authentication only, whoever gets in calls the same fourteen tools, and
   local/stdio mode stays free and complete, with no OAuth at all.
 
 Token and secret path can be combined; then both are required. OAuth

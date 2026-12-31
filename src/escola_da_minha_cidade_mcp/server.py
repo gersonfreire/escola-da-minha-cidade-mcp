@@ -1,12 +1,14 @@
 """Servidor MCP das escolas e do IDEB da cidade (dados abertos do INEP).
 
-Treze ferramentas sobre a base local — completa, gerada pelo pipeline
+Quatorze ferramentas sobre a base local — completa, gerada pelo pipeline
 de ingestão (`escola-da-minha-cidade-atualizar`), ou leve por
 município com diretório de busca por nome, baixada uma única vez na
 primeira consulta sem base completa (`base_leve.py`, docs/base-leve.md):
 escolas da cidade, ficha da escola, busca nacional por nome da
 escola, comparar escolas pelo nome com roteiro de visita para
-famílias, IDEB da cidade, evolução do IDEB entre ciclos, rendimento
+famílias, escolas que mais avançaram na cidade entre os dois
+ciclos mais recentes do IDEB (cobertura, denominador e contexto,
+sem ranking), IDEB da cidade, evolução do IDEB entre ciclos, rendimento
 escolar da cidade, infraestrutura escolar, raio-x da educação da cidade, comparar a
 educação entre cidades, pressão por vagas da cidade, caminho do aluno
 na cidade e cobertura/metodologia. Transportes: stdio (padrão, clientes
@@ -39,7 +41,8 @@ Consulta as escolas e o IDEB da cidade nos dados abertos do INEP (Censo
 Escolar e IDEB por escola, rede e município).
 
 Ferramentas: escolas_da_cidade, ficha_da_escola,
-buscar_escola_por_nome, comparar_escolas_da_familia, ideb_da_cidade,
+buscar_escola_por_nome, comparar_escolas_da_familia,
+escolas_que_avancaram_cidade, ideb_da_cidade,
 evolucao_ideb_cidade, rendimento_escolar_cidade, infraestrutura_escolar,
 raio_x_educacao_cidade, comparar_educacao_cidades,
 pressao_por_vagas_cidade, caminho_do_aluno_cidade e
@@ -58,7 +61,16 @@ ordem informada, sem ranking nem recomendação de matrícula,
 diferença recusada (comparavel=false) dita com o motivo e nunca
 calculada por fora, e termine com as perguntas para a visita de
 cada escola, separando fato da fonte, lacuna da fonte e pergunta
-sugerida.
+sugerida. Quem quer as histórias de melhoria da cidade usa
+escolas_que_avancaram_cidade: apresente avanço e queda por etapa
+com os dois ciclos e anos, denominador, cobertura (com o alerta
+abaixo do limiar declarado) e excluídas por motivo, na ordem da
+variação e sem ranking de qualidade nem recomendação de matrícula,
+com rendimento do município/rede, infraestrutura e movimento da
+rede ao lado; termine com o roteiro do conselho escolar e o cartão
+compartilhável como vieram. Parcialidade declarada (asset leve
+anterior) é dita com o motivo, nunca contornada calculando avanço
+do agregado.
 
 Limitações que valem desde já:
 - ENEM por escola/cidade não existe como divulgação oficial desde 2015 e
@@ -335,6 +347,36 @@ def comparar_escolas_da_familia(
 
 
 @mcp.tool(
+    title="Escolas que avançaram na cidade",
+    description=(
+        "Escolas com maior avanço de IDEB entre os dois ciclos "
+        "mais recentes, por etapa e rede, e as com queda, "
+        "ordenadas só pela variação, sem ranking nem "
+        "recomendação de matrícula: anos, cobertura e "
+        "denominador (comparáveis, excluídas e motivo), "
+        "rendimento do município/rede, infraestrutura e "
+        "movimento da rede, cartão e roteiro do conselho. "
+        "Ausência nunca é zero. Aceita "
+        "formato='markdown' ou 'csv'."
+    ),
+    annotations=LEITURA,
+)
+@_com_formato("escolas_que_avancaram_cidade")
+def escolas_que_avancaram_cidade(
+    cidade: str = "",
+    uf: str = "",
+    codigo_ibge: str = "",
+    etapa: str = "",
+    rede: str = "",
+    limite: int = 3,
+) -> dict[str, Any]:
+    """Escolas que avançaram na cidade, com bloco `fonte`."""
+    return consultas.escolas_que_avancaram_cidade(
+        cidade, uf, codigo_ibge, etapa, rede, limite
+    )
+
+
+@mcp.tool(
     title="IDEB da cidade",
     description=(
         "IDEB das redes do município (municipal, estadual, pública) por "
@@ -580,6 +622,18 @@ def roteiro_comparar_escolas_familia(
     return roteiros.comparar_escolas_da_familia(
         escola_a, escola_b, cidade, uf
     )
+
+
+@mcp.prompt(
+    name="escolas_que_avancaram_na_cidade",
+    title="Escolas que avançaram na cidade",
+    description=(
+        "Histórias de melhoria do IDEB entre dois ciclos, com "
+        "cobertura, denominador e roteiro para o conselho escolar."
+    ),
+)
+def roteiro_escolas_que_avancaram(cidade: str, uf: str = "") -> str:
+    return roteiros.escolas_que_avancaram_na_cidade(cidade, uf)
 
 
 @mcp.prompt(

@@ -1,8 +1,10 @@
 """Consultas sobre a base local: completa do pipeline ou leve.
 
-Treze ferramentas: escolas da cidade, ficha da escola, busca nacional
-por nome da escola, comparar escolas pelo nome com roteiro de visita
-para famílias, IDEB da cidade,
+Quatorze ferramentas: escolas da cidade, ficha da escola, busca
+nacional por nome da escola, comparar escolas pelo nome com roteiro
+de visita para famílias, escolas que mais avançaram na cidade entre
+os dois ciclos mais recentes do IDEB (com cobertura, denominador e
+contexto, sem ranking), IDEB da cidade,
 evolução do IDEB entre ciclos, rendimento escolar da cidade
 (aprovação, reprovação e abandono), infraestrutura escolar, raio-x da
 educação da cidade (combinada), comparar a educação entre cidades,
@@ -1108,10 +1110,7 @@ def _rendimento_da_ficha(
         ),
         "ano": ano,
         "rede": rede,
-        "denominador": (
-            "matrículas com situação informada "
-            "(aprovado + reprovado + abandono)"
-        ),
+        "denominador": "matrículas com situação informada",
         "etapas": {},
     }
     for etapa in etapas_rendimento:
@@ -1192,7 +1191,7 @@ def _ficha_simples(base: _Base, escola: dict[str, Any]) -> dict[str, Any]:
                 "ideb": None,
                 "motivo": (
                     "sem IDEB divulgado para esta escola nesta etapa; "
-                    "ausência de IDEB não é zero nem nota baixa"
+                    "ausência de IDEB nunca é zero nem nota baixa"
                 ),
             }
     ficha["ideb"] = ideb
@@ -2691,6 +2690,1135 @@ def comparar_escolas_da_familia(
                     "diferença com o motivo. As perguntas de visita "
                     "separam fato da fonte, lacuna da fonte e "
                     "pergunta sugerida."
+                ),
+            ),
+        }
+        if parcial_motivos:
+            resposta["parcial"] = True
+            resposta["parcial_motivos"] = parcial_motivos
+        return resposta
+
+    return _com_base(
+        caminho_base if caminho_base is not None else _caminho_da_config(),
+        consultar,
+    )
+
+
+# ---------------------------------------------------------------- escolas que avançaram
+
+# Limiar declarado de cobertura: abaixo dele, as escolas comparáveis
+# são minoria do universo e a leitura sai com alerta — avanço de
+# poucas escolas não vira história da cidade inteira.
+_LIMIAR_COBERTURA_AVANCO = 50.0
+_LIMITE_AVANCO_PADRAO = 3
+_LIMITE_AVANCO_MAXIMO = 20
+
+_MOTIVOS_EXCLUSAO_AVANCO = {
+    "sem_ideb_ciclo_anterior": (
+        "com IDEB divulgado no ciclo mais recente, mas sem IDEB "
+        "divulgado no ciclo anterior; pode ser escola ou etapa nova, "
+        "participação ou tamanho da turma avaliada — a fonte não diz "
+        "qual, e ausência nunca vira zero nem queda"
+    ),
+    "sem_ideb_ciclo_atual": (
+        "com IDEB divulgado no ciclo anterior, mas sem IDEB "
+        "divulgado no ciclo mais recente; ausência no ciclo atual "
+        "nunca é queda nem zero, e o IDEB antigo não substitui o atual"
+    ),
+    "sem_ideb_nos_dois_ciclos": (
+        "sem IDEB divulgado em nenhum dos dois ciclos comparados; "
+        "ausência de IDEB nunca é zero nem nota baixa"
+    ),
+}
+
+
+def _ciclos_ideb_cidade(
+    base: _Base, codigo_ibge: str, etapa: str
+) -> tuple[list[int], dict[int, dict[str, Any]]]:
+    """Ciclos do IDEB com divulgação na cidade/etapa e sua cobertura.
+
+    Anos em que pelo menos uma escola da cidade teve IDEB divulgado
+    na etapa, do arquivo de escolas (base completa) ou da cobertura
+    agregada (base leve), com o denominador do arquivo ao lado. Sem
+    essa fonte, cai para os anos com IDEB municipal divulgado e a
+    cobertura do arquivo sai indisponível, declarada — nunca zero.
+    """
+    cobertura: dict[int, dict[str, Any]] = {}
+    if base.leve and "ideb_cobertura_municipio" in base.tabelas:
+        linhas = base.conexao.execute(
+            "SELECT ano, escolas_no_arquivo, escolas_com_ideb_divulgado "
+            "FROM ideb_cobertura_municipio "
+            "WHERE codigo_ibge = ? AND etapa = ? ORDER BY ano",
+            (codigo_ibge, etapa),
+        )
+    elif not base.leve and "ideb_escola" in base.tabelas:
+        linhas = base.conexao.execute(
+            "SELECT ano, COUNT(DISTINCT codigo_inep), "
+            "COUNT(DISTINCT CASE WHEN ideb IS NOT NULL "
+            "THEN codigo_inep END) FROM ideb_escola "
+            "WHERE codigo_ibge = ? AND etapa = ? "
+            "GROUP BY ano ORDER BY ano",
+            (codigo_ibge, etapa),
+        )
+    else:
+        linhas = []
+    for ano, total, com in linhas:
+        if total:
+            cobertura[ano] = {
+                "ano": ano,
+                "escopo": (
+                    "escolas da cidade na etapa, todas as redes do "
+                    "arquivo de divulgação do IDEB"
+                ),
+                "escolas_no_arquivo": total,
+                "escolas_com_ideb_divulgado": com,
+                "escolas_sem_ideb_divulgado": total - com,
+                "percentual_com_ideb_divulgado": _percentual(com, total),
+            }
+    anos = [ano for ano, dados in sorted(cobertura.items())
+            if dados["escolas_com_ideb_divulgado"]]
+    if anos:
+        return anos, cobertura
+    if "ideb_municipio" in base.tabelas:
+        anos = [
+            linha[0]
+            for linha in base.conexao.execute(
+                "SELECT DISTINCT ano FROM ideb_municipio "
+                "WHERE codigo_ibge = ? AND etapa = ? "
+                "AND ideb IS NOT NULL ORDER BY ano",
+                (codigo_ibge, etapa),
+            )
+        ]
+    return anos, cobertura
+
+
+def _contexto_rede_avanco(
+    base: _Base,
+    codigo_ibge: str,
+    etapa: str,
+    rede: str | None,
+    ano_anterior: int | None,
+    ano_atual: int | None,
+) -> dict[str, Any]:
+    """Movimento da rede no município entre os mesmos dois ciclos.
+
+    Separa o avanço da escola do movimento geral da rede dela: IDEB
+    oficial do município/rede/etapa nos dois ciclos comparados, com
+    variação só quando os dois lados têm divulgação.
+    """
+    contexto: dict[str, Any] = {
+        "escopo": (
+            "rede no município, mesma etapa e mesmos dois ciclos "
+            "(agregado oficial do INEP)"
+        ),
+        "rede": rede,
+        "etapa": etapa,
+        "rotulo": ETAPAS[etapa][0],
+        "ano_anterior": ano_anterior,
+        "ano_atual": ano_atual,
+        "ideb_anterior": None,
+        "ideb_atual": None,
+        "comparavel": False,
+        "nota_contexto": (
+            "IDEB reflete contexto socioeconômico, seletividade e "
+            "participação, não só a escola ou a rede; o nível "
+            "socioeconômico das famílias não consta nesta base, "
+            "então nenhum ajuste de contexto é feito nem estimado."
+        ),
+    }
+    if not rede or ano_anterior is None or ano_atual is None:
+        contexto["motivo_recusa"] = (
+            "sem rede declarada ou sem dois ciclos para comparar; "
+            "contexto da rede indisponível, nunca zero"
+        )
+        return contexto
+    if "ideb_municipio" not in base.tabelas:
+        contexto["motivo_recusa"] = (
+            "a base local ainda não tem o IDEB municipal carregado; "
+            "contexto da rede indisponível, nunca zero"
+        )
+        return contexto
+    valores: dict[int, float | None] = {}
+    for ano in (ano_anterior, ano_atual):
+        linha = base.conexao.execute(
+            "SELECT ideb FROM ideb_municipio WHERE codigo_ibge = ? "
+            "AND rede = ? AND etapa = ? AND ano = ?",
+            (codigo_ibge, rede, etapa, ano),
+        ).fetchone()
+        valores[ano] = linha[0] if linha else None
+    contexto["ideb_anterior"] = valores[ano_anterior]
+    contexto["ideb_atual"] = valores[ano_atual]
+    if valores[ano_anterior] is None or valores[ano_atual] is None:
+        contexto["motivo_recusa"] = (
+            "IDEB da rede não divulgado em pelo menos um dos dois "
+            "ciclos neste município e etapa; ausência não é zero e "
+            "a variação da rede não é calculada"
+        )
+        return contexto
+    contexto["comparavel"] = True
+    contexto["variacao_pontos"] = round(
+        valores[ano_atual] - valores[ano_anterior], 2
+    )
+    return contexto
+
+
+def _rendimento_avanco(
+    base: _Base, escola: dict[str, Any], etapa: str
+) -> dict[str, Any]:
+    """Rendimento do município/rede na etapa, rotulado como agregado."""
+    rendimento = _rendimento_da_ficha(base, escola, [etapa])
+    if "etapas" not in rendimento:
+        return rendimento
+    return {
+        "escopo": (
+            "município/rede (agregado; não é a taxa desta escola)"
+        ),
+        "ano": rendimento["ano"],
+        "rede": rendimento["rede"],
+        "etapa": etapa,
+        "denominador": (
+            "matrículas com situação informada "
+            "(aprovado + reprovado + abandono)"
+        ),
+        **rendimento["etapas"].get(etapa, {}),
+    }
+
+
+def _infraestrutura_avanco(
+    escola: dict[str, Any], ano_censo: int, disponivel: bool
+) -> dict[str, Any]:
+    """Infraestrutura resumida declarada, ao lado do avanço."""
+    if not disponivel:
+        return {
+            "ano_censo": ano_censo,
+            "disponivel": False,
+            "motivo": (
+                "a base que respondeu não traz infraestrutura por "
+                "escola (lacuna da base, declarada); nenhum item é "
+                "estimado do agregado por município"
+            ),
+        }
+    itens = {
+        item: (
+            "sem_informacao"
+            if valor is None
+            else "tem"
+            if valor
+            else "nao_tem_declarado"
+        )
+        for item, valor in _infra_resumida(escola).items()
+    }
+    return {
+        "ano_censo": ano_censo,
+        "disponivel": True,
+        "itens": itens,
+        "nota": "declarado no Censo; sem informação não é 'não tem'",
+    }
+
+
+def _universo_avanco(
+    base: _Base,
+    municipio: Municipio,
+    rede_ok: str | None,
+    etapa: str,
+    ano_censo: int,
+    ano_anterior: int | None,
+    ano_atual: int | None,
+) -> list[dict[str, Any]] | None:
+    """Escolas do denominador, no mesmo formato nas duas bases.
+
+    Universo declarado: escolas em atividade no Censo mais recente
+    da base, no município (e na rede pedida), com matrículas
+    declaradas maiores que zero na etapa. Cada escola traz o IDEB
+    divulgado nos dois ciclos comparados quando houver — faltante
+    continua faltante. Devolve None quando a base leve em cache é
+    anterior ao diretório de busca e nem o universo é conhecido.
+    """
+    campo_etapa = ETAPAS[etapa][1]
+    condicoes = ["codigo_ibge = ?", f"{campo_etapa} > 0"]
+    parametros: list[Any] = [municipio.codigo_ibge]
+    if rede_ok == "publica":
+        condicoes.append("rede IN ('federal', 'estadual', 'municipal')")
+    elif rede_ok:
+        condicoes.append("rede = ?")
+        parametros.append(rede_ok)
+    onde = " AND ".join(condicoes)
+
+    if base.leve:
+        if base_leve.TABELA_BUSCA not in base.tabelas:
+            return None
+        escolas = []
+        for linha in base.conexao.execute(
+            f"SELECT * FROM escolas_busca WHERE ano_censo = ? AND {onde} "
+            "ORDER BY nome, codigo_inep",
+            [ano_censo, *parametros],
+        ):
+            escola = dict(linha)
+            for coluna in base_leve.COLUNAS_BUSCA_COMPARACAO:
+                escola.setdefault(coluna, None)
+            # O diretório guarda os dois ciclos mais recentes
+            # divulgados da escola; só entram na comparação os
+            # valores dos dois ciclos da cidade — IDEB de outro
+            # ciclo não substitui o faltante.
+            ideb_por_ano: dict[int, float] = {}
+            for sufixo in ("", "_anterior"):
+                ano = escola.get(f"ideb_{etapa}{sufixo}_ano")
+                valor = escola.get(f"ideb_{etapa}{sufixo}")
+                if ano is not None and valor is not None:
+                    ideb_por_ano[ano] = valor
+            escola["ideb_por_ano"] = ideb_por_ano
+            escolas.append(escola)
+        return escolas
+
+    escolas = [
+        dict(linha)
+        for linha in base.conexao.execute(
+            f"SELECT * FROM escolas WHERE ano_censo = ? AND {onde} "
+            "AND situacao = 'em_atividade' ORDER BY nome, codigo_inep",
+            [ano_censo, *parametros],
+        )
+    ]
+    for escola in escolas:
+        escola["ideb_por_ano"] = {}
+    if (
+        escolas
+        and ano_anterior is not None
+        and ano_atual is not None
+        and "ideb_escola" in base.tabelas
+    ):
+        codigos = [escola["codigo_inep"] for escola in escolas]
+        marcadores = ", ".join("?" for _codigo in codigos)
+        por_codigo = {escola["codigo_inep"]: escola for escola in escolas}
+        for codigo_inep, ano, ideb in base.conexao.execute(
+            "SELECT codigo_inep, ano, ideb FROM ideb_escola "
+            f"WHERE etapa = ? AND ano IN (?, ?) AND ideb IS NOT NULL "
+            f"AND codigo_inep IN ({marcadores})",
+            [etapa, ano_anterior, ano_atual, *codigos],
+        ):
+            por_codigo[codigo_inep]["ideb_por_ano"][ano] = ideb
+    return escolas
+
+
+def _escola_avanco(
+    base: _Base,
+    escola: dict[str, Any],
+    etapa: str,
+    ano_censo: int,
+    ano_anterior: int,
+    ano_atual: int,
+    infraestrutura_disponivel: bool,
+    contexto_rede: dict[str, Any],
+) -> dict[str, Any]:
+    """Uma escola comparável, com avanço e contexto ao lado."""
+    ideb_anterior = escola["ideb_por_ano"][ano_anterior]
+    ideb_atual = escola["ideb_por_ano"][ano_atual]
+    variacao = round(ideb_atual - ideb_anterior, 2)
+    faltantes: list[str] = []
+    if escola.get("matriculas_total") is None:
+        faltantes.append("matriculas_total")
+    infraestrutura = _infraestrutura_avanco(
+        escola, ano_censo, infraestrutura_disponivel
+    )
+    if not infraestrutura_disponivel:
+        faltantes.append("infraestrutura")
+    else:
+        faltantes += [
+            f"infra_{item}"
+            for item, situacao in infraestrutura["itens"].items()
+            if situacao == "sem_informacao"
+        ]
+    rendimento = _rendimento_avanco(base, escola, etapa)
+    if "taxa_aprovacao" not in rendimento:
+        faltantes.append("rendimento_municipio_rede")
+    return {
+        "codigo_inep": escola["codigo_inep"],
+        "nome": escola["nome"],
+        "rede": escola.get("rede"),
+        "localizacao": escola.get("localizacao"),
+        "etapa": etapa,
+        "rotulo_etapa": ETAPAS[etapa][0],
+        "ano_censo": ano_censo,
+        "matriculas_total": escola.get("matriculas_total"),
+        "matriculas_etapa": escola.get(ETAPAS[etapa][1]),
+        "ideb_anterior": {"ano": ano_anterior, "ideb": ideb_anterior},
+        "ideb_atual": {"ano": ano_atual, "ideb": ideb_atual},
+        "variacao_pontos": variacao,
+        "direcao": (
+            "avanco" if variacao > 0 else "queda" if variacao < 0
+            else "estavel"
+        ),
+        "rendimento_municipio_rede": rendimento,
+        "infraestrutura_resumida": infraestrutura,
+        "contexto_rede": {
+            chave: contexto_rede[chave]
+            for chave in (
+                "rede",
+                "ano_anterior",
+                "ano_atual",
+                "ideb_anterior",
+                "ideb_atual",
+                "comparavel",
+                "variacao_pontos",
+                "motivo_recusa",
+            )
+            if chave in contexto_rede
+        },
+        "faltantes": faltantes,
+    }
+
+
+def _secao_avanco(
+    base: _Base,
+    municipio: Municipio,
+    rede_ok: str | None,
+    etapa: str,
+    ano_censo: int,
+    limite: int,
+    avanco_disponivel: bool,
+    infraestrutura_disponivel: bool,
+) -> dict[str, Any]:
+    """Uma etapa: ciclos, denominador, avanço, queda e contexto."""
+    anos, cobertura_arquivo = _ciclos_ideb_cidade(
+        base, municipio.codigo_ibge, etapa
+    )
+    ano_atual = anos[-1] if anos else None
+    ano_anterior = anos[-2] if len(anos) >= 2 else None
+    universo = _universo_avanco(
+        base, municipio, rede_ok, etapa, ano_censo,
+        ano_anterior, ano_atual,
+    )
+    total_universo = len(universo) if universo is not None else None
+
+    redes_contexto: list[str] = []
+    if rede_ok == "publica":
+        redes_contexto.append("publica")
+    for rede in REDES:
+        if universo and any(e.get("rede") == rede for e in universo):
+            redes_contexto.append(rede)
+    if rede_ok and rede_ok not in redes_contexto:
+        redes_contexto.append(rede_ok)
+    if not redes_contexto:
+        redes_contexto = ["municipal", "estadual"]
+    contextos = {
+        rede: _contexto_rede_avanco(
+            base, municipio.codigo_ibge, etapa, rede,
+            ano_anterior, ano_atual,
+        )
+        for rede in redes_contexto
+    }
+
+    secao: dict[str, Any] = {
+        "etapa": etapa,
+        "rotulo": ETAPAS[etapa][0],
+        "ciclos_comparados": {
+            "ano_anterior": ano_anterior,
+            "ano_atual": ano_atual,
+            "anos_entre_ciclos": (
+                ano_atual - ano_anterior
+                if ano_anterior is not None and ano_atual is not None
+                else None
+            ),
+            "metodo": (
+                "dois ciclos mais recentes com IDEB divulgado para "
+                "escolas da cidade nesta etapa; escola só entra na "
+                "comparação com IDEB divulgado nos dois, e IDEB de "
+                "outro ciclo não substitui o faltante"
+            ),
+            "cobertura_arquivo_ideb": [
+                cobertura_arquivo.get(
+                    ano,
+                    {
+                        "ano": ano,
+                        "motivo": (
+                            "cobertura do arquivo de escolas "
+                            "indisponível nesta base para este "
+                            "ciclo; ausência não é zero"
+                        ),
+                    },
+                )
+                for ano in (ano_anterior, ano_atual)
+                if ano is not None
+            ],
+        },
+        "denominador": {
+            "universo": (
+                "escolas em atividade no Censo mais recente da "
+                f"base ({ano_censo}), no município"
+                + (f", rede {rede_ok}" if rede_ok else "")
+                + ", com matrículas declaradas maiores que zero "
+                "na etapa"
+            ),
+            "escolas_no_universo": total_universo,
+            "escolas_comparaveis": None,
+            "escolas_excluidas": None,
+            "excluidas_por_motivo": [],
+        },
+        "cobertura": {
+            "percentual_comparaveis": None,
+            "limiar_percentual_declarado": _LIMIAR_COBERTURA_AVANCO,
+            "abaixo_do_limiar": None,
+        },
+        "contexto_redes": [contextos[rede] for rede in redes_contexto],
+        "alertas": [],
+    }
+    if total_universo is None:
+        secao["denominador"]["motivo"] = (
+            "a base leve em cache é anterior ao diretório de busca "
+            "por nome, então nem o universo de escolas da cidade é "
+            "conhecido a partir dela; nenhum denominador é estimado "
+            "do agregado por município"
+        )
+        secao["cobertura"]["motivo"] = secao["denominador"]["motivo"]
+    elif not total_universo:
+        secao["cobertura"]["motivo"] = (
+            "nenhuma escola em atividade com matrículas declaradas "
+            "na etapa neste recorte; cobertura percentual "
+            "indisponível, não é zero"
+        )
+
+    if not avanco_disponivel:
+        secao["comparacao_disponivel"] = False
+        secao["motivo"] = (
+            "a base que respondeu não traz o IDEB dos dois ciclos "
+            "por escola (base leve anterior a esta ferramenta ou "
+            "base sem o IDEB por escola carregado); avanço nenhum é "
+            "calculado a partir do agregado por município e "
+            "comparáveis/excluídas saem indisponíveis, nunca zero"
+        )
+        secao["contagens"] = {
+            "avancaram": None,
+            "cairam": None,
+            "estaveis": None,
+        }
+        secao["escolas_que_avancaram"] = []
+        secao["escolas_com_queda"] = []
+        return secao
+    if ano_anterior is None or ano_atual is None:
+        secao["comparacao_disponivel"] = False
+        secao["motivo"] = (
+            "menos de dois ciclos com IDEB divulgado para escolas "
+            "da cidade nesta etapa na base; sem par de ciclos não "
+            "há avanço nem queda para calcular, e faltante nunca "
+            "vira zero"
+        )
+        if total_universo is not None:
+            secao["denominador"]["escolas_comparaveis"] = 0
+            secao["denominador"]["escolas_excluidas"] = total_universo
+            secao["denominador"]["excluidas_por_motivo"] = [
+                {
+                    "motivo": "sem_dois_ciclos_na_base",
+                    "escolas": total_universo,
+                    "explicacao": secao["motivo"],
+                }
+            ]
+            secao["cobertura"]["percentual_comparaveis"] = (
+                _percentual(0, total_universo)
+            )
+            secao["cobertura"]["abaixo_do_limiar"] = bool(total_universo)
+        secao["contagens"] = {"avancaram": 0, "cairam": 0, "estaveis": 0}
+        secao["escolas_que_avancaram"] = []
+        secao["escolas_com_queda"] = []
+        return secao
+
+    comparaveis: list[dict[str, Any]] = []
+    excluidas: dict[str, int] = {}
+    for escola in universo or []:
+        tem_anterior = ano_anterior in escola["ideb_por_ano"]
+        tem_atual = ano_atual in escola["ideb_por_ano"]
+        if tem_anterior and tem_atual:
+            rede_escola = escola.get("rede")
+            contexto = contextos.get(rede_escola) or (
+                _contexto_rede_avanco(
+                    base, municipio.codigo_ibge, etapa, rede_escola,
+                    ano_anterior, ano_atual,
+                )
+            )
+            comparaveis.append(
+                _escola_avanco(
+                    base, escola, etapa, ano_censo,
+                    ano_anterior, ano_atual,
+                    infraestrutura_disponivel, contexto,
+                )
+            )
+        elif tem_atual:
+            excluidas["sem_ideb_ciclo_anterior"] = (
+                excluidas.get("sem_ideb_ciclo_anterior", 0) + 1
+            )
+        elif tem_anterior:
+            excluidas["sem_ideb_ciclo_atual"] = (
+                excluidas.get("sem_ideb_ciclo_atual", 0) + 1
+            )
+        else:
+            excluidas["sem_ideb_nos_dois_ciclos"] = (
+                excluidas.get("sem_ideb_nos_dois_ciclos", 0) + 1
+            )
+
+    avancaram = sorted(
+        (e for e in comparaveis if e["variacao_pontos"] > 0),
+        key=lambda e: (-e["variacao_pontos"], e["nome"] or "",
+                       e["codigo_inep"]),
+    )
+    cairam = sorted(
+        (e for e in comparaveis if e["variacao_pontos"] < 0),
+        key=lambda e: (e["variacao_pontos"], e["nome"] or "",
+                       e["codigo_inep"]),
+    )
+    estaveis = [e for e in comparaveis if e["variacao_pontos"] == 0]
+    total_comparaveis = len(comparaveis)
+    percentual = _percentual(total_comparaveis, total_universo or 0)
+    abaixo = (
+        percentual is not None and percentual < _LIMIAR_COBERTURA_AVANCO
+    )
+
+    secao["comparacao_disponivel"] = True
+    secao["denominador"]["escolas_comparaveis"] = total_comparaveis
+    secao["denominador"]["escolas_excluidas"] = sum(excluidas.values())
+    secao["denominador"]["excluidas_por_motivo"] = [
+        {
+            "motivo": motivo,
+            "escolas": excluidas[motivo],
+            "explicacao": _MOTIVOS_EXCLUSAO_AVANCO[motivo],
+        }
+        for motivo in _MOTIVOS_EXCLUSAO_AVANCO
+        if excluidas.get(motivo)
+    ]
+    secao["cobertura"]["percentual_comparaveis"] = percentual
+    secao["cobertura"]["abaixo_do_limiar"] = abaixo
+    secao["contagens"] = {
+        "avancaram": len(avancaram),
+        "cairam": len(cairam),
+        "estaveis": len(estaveis),
+        "percentual_que_avancou_entre_comparaveis": _percentual(
+            len(avancaram), total_comparaveis
+        ),
+        "variacao_mediana_pontos": (
+            round(
+                _mediana(
+                    [e["variacao_pontos"] for e in comparaveis]
+                ),
+                2,
+            )
+            if comparaveis
+            else None
+        ),
+    }
+    if not comparaveis:
+        secao["contagens"]["motivo"] = (
+            "nenhuma escola comparável nos dois ciclos neste "
+            "recorte; mediana e percentual indisponíveis, nunca zero"
+        )
+    secao["ordem"] = (
+        "escolas que avançaram ordenadas pela variação de IDEB "
+        "entre os dois ciclos (maior avanço primeiro) e escolas "
+        "com queda pela maior queda primeiro; ordem de variação "
+        "não é ranking de qualidade, posição não é nota e nada "
+        "aqui recomenda matrícula"
+    )
+    secao["escolas_que_avancaram"] = avancaram[:limite]
+    secao["escolas_com_queda"] = cairam[:limite]
+    secao["retornadas"] = {
+        "avancaram": min(len(avancaram), limite),
+        "cairam": min(len(cairam), limite),
+        "limite_por_lista": limite,
+        "pode_haver_mais_avancaram": len(avancaram) > limite,
+        "pode_haver_mais_cairam": len(cairam) > limite,
+    }
+    if abaixo:
+        secao["alertas"].append(
+            f"Cobertura baixa nesta etapa: só {total_comparaveis} de "
+            f"{total_universo} escolas do universo "
+            f"({_fmt_numero(percentual)}%) têm IDEB divulgado nos "
+            f"dois ciclos, abaixo do limiar declarado de "
+            f"{_fmt_numero(_LIMIAR_COBERTURA_AVANCO, 0)}%; a história "
+            "contada é a dessas escolas, não a da cidade inteira."
+        )
+    if 0 < total_comparaveis < 5:
+        secao["alertas"].append(
+            f"Poucas escolas comparáveis nesta etapa "
+            f"({total_comparaveis}): o avanço ou a queda de uma "
+            "escola pesa muito na leitura; trate como história "
+            "dessas escolas, com o denominador ao lado."
+        )
+    if not avancaram and comparaveis:
+        secao["alertas"].append(
+            "Nenhuma escola comparável avançou entre os dois "
+            "ciclos nesta etapa; estabilidade e queda vão contadas "
+            "ao lado, sem linguagem de culpa."
+        )
+    return secao
+
+
+def _cartao_compartilhavel_avanco(
+    municipio: Municipio,
+    secoes: list[dict[str, Any]],
+    ano_censo: int,
+    base_tipo: str,
+    disponivel: bool,
+) -> str:
+    """Cartão textual compartilhável, com cobertura, limites e links."""
+    linhas = [
+        f"Escolas que avançaram em {municipio.nome}/{municipio.uf} "
+        "— histórias de melhoria com contexto, sem ranking de "
+        "qualidade e sem recomendação de matrícula",
+        f"Censo Escolar de {ano_censo} · IDEB bienal, ciclos em "
+        f"cada etapa · base {base_tipo}",
+        "",
+    ]
+    if not disponivel:
+        linhas += [
+            "A base que respondeu ainda não traz o IDEB dos dois "
+            "ciclos por escola, então nenhum avanço é calculado "
+            "aqui — parcialidade declarada, nada estimado do "
+            "agregado por município.",
+            "",
+        ]
+    for secao in secoes:
+        ciclos = secao["ciclos_comparados"]
+        denominador = secao["denominador"]
+        cobertura = secao["cobertura"]
+        linhas.append(f"{secao['rotulo']}:")
+        if ciclos["ano_anterior"] is not None:
+            linhas.append(
+                f"   Ciclos comparados: IDEB de "
+                f"{ciclos['ano_anterior']} para {ciclos['ano_atual']}."
+            )
+        else:
+            linhas.append(
+                "   Sem dois ciclos com IDEB divulgado para "
+                "comparar nesta etapa."
+            )
+        if denominador["escolas_comparaveis"] is not None:
+            linhas.append(
+                f"   Cobertura: {denominador['escolas_comparaveis']} "
+                f"de {denominador['escolas_no_universo']} escolas "
+                "do universo com IDEB divulgado nos dois ciclos"
+                + (
+                    f" ({_fmt_numero(cobertura['percentual_comparaveis'])}%)"
+                    if cobertura["percentual_comparaveis"] is not None
+                    else ""
+                )
+                + f"; {denominador['escolas_excluidas']} fora da "
+                "comparação por ausência de IDEB num dos ciclos "
+                "(ausência não é zero nem queda)."
+            )
+            if cobertura["abaixo_do_limiar"]:
+                linhas.append(
+                    "   Cobertura abaixo do limiar declarado de "
+                    f"{_fmt_numero(_LIMIAR_COBERTURA_AVANCO, 0)}%: "
+                    "a história é a das escolas comparáveis, não a "
+                    "da cidade inteira."
+                )
+        else:
+            linhas.append(
+                "   Cobertura indisponível nesta base (nunca zero)."
+            )
+        for escola in secao["escolas_que_avancaram"][:3]:
+            linhas.append(
+                f"   Avançou: {escola['nome']} (rede "
+                f"{escola['rede'] or 'não declarada'}) — IDEB de "
+                f"{_fmt_numero(escola['ideb_anterior']['ideb'])} em "
+                f"{escola['ideb_anterior']['ano']} para "
+                f"{_fmt_numero(escola['ideb_atual']['ideb'])} em "
+                f"{escola['ideb_atual']['ano']} "
+                f"({_fmt_numero(escola['variacao_pontos'], 2)} "
+                "pontos)."
+            )
+        contagens = secao["contagens"]
+        if contagens.get("cairam"):
+            linhas.append(
+                f"   Também com o mesmo cuidado: "
+                f"{contagens['cairam']} escola(s) comparável(is) "
+                "com queda no período e "
+                f"{contagens['estaveis']} estável(is) — queda é "
+                "sinal para entender, não culpa."
+            )
+        linhas.append("")
+    linhas += [
+        "Limites: IDEB é bienal e reflete contexto socioeconômico "
+        "e participação, não só a escola; faltante nunca é zero; "
+        "rendimento é do município/rede, não da escola; sem "
+        "endereço, bairro ou distância na fonte; ENEM por escola "
+        "não é divulgado pelo INEP desde 2015. Ordem por variação "
+        "não é ranking de qualidade nem recomenda matrícula.",
+        "Fonte: INEP — Censo Escolar, IDEB e Taxas de Rendimento "
+        "Escolar (dados abertos).",
+        f"Projeto: {_URL_PROJETO}",
+        f"Página dos projetos: {_URL_VITRINE}",
+    ]
+    return "\n".join(linhas)
+
+
+def _roteiro_conselho_avanco(
+    municipio: Municipio,
+    secoes: list[dict[str, Any]],
+    disponivel: bool,
+) -> list[dict[str, str]]:
+    """Perguntas para o conselho escolar entender o avanço, não só celebrá-lo."""
+    comparaveis = sum(
+        secao["denominador"]["escolas_comparaveis"] or 0
+        for secao in secoes
+    )
+    universo = sum(
+        secao["denominador"]["escolas_no_universo"] or 0
+        for secao in secoes
+    )
+    excluidas = sum(
+        secao["denominador"]["escolas_excluidas"] or 0
+        for secao in secoes
+    )
+    cairam = sum(secao["contagens"].get("cairam") or 0 for secao in secoes)
+    perguntas = [
+        {
+            "tema": "cobertura_e_denominador",
+            "fato_da_fonte": (
+                f"Em {municipio.nome}/{municipio.uf}, "
+                f"{comparaveis} de {universo} escolas do universo "
+                "(contagem por etapa; uma escola pode contar em "
+                "mais de uma) têm IDEB divulgado nos dois ciclos "
+                f"comparados e {excluidas} ficaram fora por "
+                "ausência num dos ciclos."
+                if disponivel
+                else "A base que respondeu não traz o IDEB dos "
+                "dois ciclos por escola, então comparáveis e "
+                "excluídas estão indisponíveis nesta resposta."
+            ),
+            "lacuna_da_fonte": (
+                "A fonte não diz por que cada escola ficou sem "
+                "IDEB divulgado (participação, tamanho da turma "
+                "avaliada, etapa nova) nem quem são as escolas "
+                "fora da comparação."
+            ),
+            "pergunta_sugerida": (
+                "Quais escolas ficaram fora da comparação e o que "
+                "a rede sabe sobre elas — a história do avanço "
+                "vale para a cidade ou só para as comparáveis?"
+            ),
+        },
+        {
+            "tema": "participacao_e_contexto",
+            "fato_da_fonte": (
+                "O IDEB combina aprendizagem e fluxo e reflete "
+                "contexto socioeconômico e participação, não só "
+                "a escola; o contexto da rede no mesmo período "
+                "vai ao lado de cada escola nesta resposta."
+            ),
+            "lacuna_da_fonte": (
+                "Nível socioeconômico das famílias, rotatividade "
+                "de alunos e professores e participação detalhada "
+                "por escola não constam nesta base."
+            ),
+            "pergunta_sugerida": (
+                "O avanço veio acompanhado de mudança de "
+                "participação, de público atendido ou de equipe "
+                "— e o que a escola atribui à própria prática?"
+            ),
+        },
+        {
+            "tema": "rendimento_e_fluxo",
+            "fato_da_fonte": (
+                "Ao lado do avanço vai o rendimento (aprovação, "
+                "reprovação e abandono) do município e da rede, "
+                "rotulado como agregado — não é a taxa da escola."
+            ),
+            "lacuna_da_fonte": (
+                "Taxa de rendimento por escola não consta nesta "
+                "base; aprovação subindo sem aprendizagem também "
+                "levanta o IDEB pelo componente de fluxo."
+            ),
+            "pergunta_sugerida": (
+                "Como aprovação, reprovação e abandono da própria "
+                "escola se moveram no período, e a aprendizagem "
+                "acompanhou o fluxo?"
+            ),
+        },
+        {
+            "tema": "infraestrutura_e_condicoes",
+            "fato_da_fonte": (
+                "A infraestrutura resumida declarada no Censo "
+                "(biblioteca, laboratórios, quadra, internet, "
+                "banheiro acessível) vai ao lado de cada escola "
+                "listada, com 'sem informação' dito assim."
+            ),
+            "lacuna_da_fonte": (
+                "Declaração de existência não diz estado, uso, "
+                "acervo, manutenção nem equipe para usar cada "
+                "espaço."
+            ),
+            "pergunta_sugerida": (
+                "Que condições materiais e de equipe sustentaram "
+                "o avanço — e o que ainda falta para ele se "
+                "manter?"
+            ),
+        },
+        {
+            "tema": "queda_sem_culpa",
+            "fato_da_fonte": (
+                f"{cairam} escola(s) comparável(is) tiveram queda "
+                "entre os dois ciclos e vão listadas com o mesmo "
+                "cuidado, sem linguagem de culpa."
+                if disponivel
+                else "Sem os dois ciclos por escola nesta base, "
+                "queda nenhuma é calculada nem insinuada."
+            ),
+            "lacuna_da_fonte": (
+                "A fonte não explica a queda: troca de direção, "
+                "obra, mudança de público e participação também "
+                "movem o IDEB."
+            ),
+            "pergunta_sugerida": (
+                "O que mudou nas escolas com queda e que apoio a "
+                "rede oferece antes de qualquer cobrança?"
+            ),
+        },
+        {
+            "tema": "sustentabilidade_e_transparencia",
+            "fato_da_fonte": (
+                "O avanço medido é entre dois ciclos bienais do "
+                "IDEB, com ano explícito; o próximo ciclo pode "
+                "confirmar ou reverter o movimento."
+            ),
+            "lacuna_da_fonte": (
+                "Plano pedagógico, formação de professores, "
+                "financiamento e metas da escola não constam "
+                "nesta base."
+            ),
+            "pergunta_sugerida": (
+                "Que práticas a escola quer manter e compartilhar "
+                "com a rede, e como o conselho acompanha os "
+                "próximos ciclos com a mesma cobertura declarada?"
+            ),
+        },
+    ]
+    return perguntas
+
+
+def escolas_que_avancaram_cidade(
+    cidade: str = "",
+    uf: str = "",
+    codigo_ibge: str = "",
+    etapa: str = "",
+    rede: str = "",
+    limite: int = _LIMITE_AVANCO_PADRAO,
+    caminho_base: Path | None = None,
+) -> dict[str, Any]:
+    """Escolas que mais avançaram na cidade entre os dois ciclos do IDEB.
+
+    Histórias de melhoria com contexto, sem ranking de qualidade e
+    sem recomendação de matrícula: por etapa (anos iniciais, anos
+    finais e ensino médio, ou a etapa pedida) e rede, as escolas com
+    maior avanço de IDEB entre os dois ciclos mais recentes com
+    divulgação na cidade e as com queda, ordenadas só pela variação,
+    sempre com ano, cobertura e denominador explícitos — escolas
+    comparáveis, excluídas e o motivo de cada exclusão, com alerta
+    quando a cobertura fica abaixo do limiar declarado. Ao lado de
+    cada escola vão rendimento do município/rede rotulado como
+    agregado, infraestrutura declarada e o movimento da rede no
+    mesmo período, para separar avanço da escola de movimento
+    geral. Ausência de IDEB nunca vira zero nem queda: escola sem
+    os dois ciclos fica fora da comparação e é contada. Termina com
+    cartão compartilhável (cidade, etapa, ciclos, cobertura, fonte
+    e links) e roteiro de perguntas para o conselho escolar e a
+    sociedade civil entenderem o avanço, não só celebrá-lo.
+    Responde sobre a base leve com o diretório ampliado (IDEB dos
+    dois ciclos por escola) e sobre a completa com os mesmos
+    números; asset leve anterior declara a parcialidade e não
+    calcula avanço nenhum a partir do agregado.
+    """
+    try:
+        municipio = _resolver_municipio(cidade, uf, codigo_ibge)
+        rede_ok = _resolver_rede(rede)
+        etapa_ok = _resolver_etapa(etapa)
+        if etapa_ok and etapa_ok not in _ETAPAS_FICHA_SIMPLES:
+            raise _ErroConsulta(
+                "IDEB só existe para anos_iniciais, anos_finais e "
+                "ensino_medio; creche, pré-escola e EJA não têm IDEB."
+            )
+    except _ErroConsulta as erro:
+        return {"erro": erro.mensagem, **erro.extras, "fonte": montar_fonte()}
+    limite_ok = max(
+        1, min(int(limite or _LIMITE_AVANCO_PADRAO), _LIMITE_AVANCO_MAXIMO)
+    )
+    etapas = [etapa_ok] if etapa_ok else list(_ETAPAS_FICHA_SIMPLES)
+
+    def consultar(base: _Base) -> dict[str, Any]:
+        ano_censo = base.ano_censo(0)
+        if base.leve:
+            avanco_disponivel = (
+                base_leve.TABELA_BUSCA in base.tabelas
+                and set(base_leve.COLUNAS_BUSCA_AVANCO)
+                <= base.colunas(base_leve.TABELA_BUSCA)
+            )
+        else:
+            avanco_disponivel = "ideb_escola" in base.tabelas
+        infraestrutura_disponivel, _pressao = (
+            _disponibilidade_comparacao(base)
+        )
+        secoes = [
+            _secao_avanco(
+                base, municipio, rede_ok, etapa_secao, ano_censo,
+                limite_ok, avanco_disponivel,
+                infraestrutura_disponivel,
+            )
+            for etapa_secao in etapas
+        ]
+        # Resumo plano das escolas listadas, para a exportação
+        # CSV/Markdown sair em linhas limpas; o detalhe de cada
+        # escola (rendimento, infraestrutura e contexto) vai nas
+        # seções por etapa, sem duplicar a resposta inteira.
+        escolas_listadas: list[dict[str, Any]] = []
+        for secao in secoes:
+            for lista, direcao in (
+                ("escolas_que_avancaram", "avanco"),
+                ("escolas_com_queda", "queda"),
+            ):
+                for posicao, escola in enumerate(
+                    secao[lista], start=1
+                ):
+                    escolas_listadas.append(
+                        {
+                            "etapa": secao["etapa"],
+                            "lista": direcao,
+                            "posicao_na_lista": posicao,
+                            "codigo_inep": escola["codigo_inep"],
+                            "nome": escola["nome"],
+                            "rede": escola["rede"],
+                            "matriculas_etapa": escola[
+                                "matriculas_etapa"
+                            ],
+                            "matriculas_total": escola[
+                                "matriculas_total"
+                            ],
+                            "ano_anterior": escola["ideb_anterior"][
+                                "ano"
+                            ],
+                            "ideb_anterior": escola["ideb_anterior"][
+                                "ideb"
+                            ],
+                            "ano_atual": escola["ideb_atual"]["ano"],
+                            "ideb_atual": escola["ideb_atual"]["ideb"],
+                            "variacao_pontos": escola[
+                                "variacao_pontos"
+                            ],
+                            "taxa_aprovacao_municipio_rede": escola[
+                                "rendimento_municipio_rede"
+                            ].get("taxa_aprovacao"),
+                            "ano_rendimento": escola[
+                                "rendimento_municipio_rede"
+                            ].get("ano"),
+                            "variacao_ideb_rede_municipio": escola[
+                                "contexto_rede"
+                            ].get("variacao_pontos"),
+                        }
+                    )
+        anos_rendimento = base.anos_rendimento()
+        ano_rendimento = anos_rendimento[-1] if anos_rendimento else None
+        alertas = [
+            "Histórias de melhoria com contexto, sem ranking de "
+            "qualidade: a ordem das listas é só a variação de IDEB "
+            "entre os dois ciclos, posição não é nota de qualidade "
+            "e nada aqui recomenda matrícula. IDEB reflete "
+            "contexto socioeconômico e participação, não só a "
+            "escola.",
+            "Escola sem IDEB divulgado num dos ciclos fica fora da "
+            "comparação e é contada no denominador com o motivo; "
+            "ausência nunca vira zero nem queda. Queda é listada "
+            "com o mesmo cuidado, sem linguagem de culpa.",
+            "Rendimento é o agregado do município e da rede, "
+            "rotulado como tal — não é a taxa da escola. Sem "
+            "endereço, bairro ou distância na fonte, e ENEM por "
+            "escola não é divulgado pelo INEP desde 2015; o IDEB é "
+            "bienal e o ano de cada ciclo vai declarado.",
+        ]
+        parcial_motivos: list[str] = []
+        if not avanco_disponivel:
+            parcial_motivos.append(
+                "base sem o IDEB dos dois ciclos por escola (asset "
+                "leve anterior a esta ferramenta ou base sem o "
+                "IDEB por escola): avanço, comparáveis e excluídas "
+                "indisponíveis nessa base, declarados e nunca "
+                "estimados do agregado"
+            )
+            alertas.append(
+                "A base que respondeu é anterior a esta "
+                "ferramenta: apague o cache da base leve para "
+                "baixar o asset mais recente na próxima consulta "
+                "(quando a release nova trouxer o diretório com "
+                "os dois ciclos por escola) ou gere a base "
+                "completa com `escola-da-minha-cidade-atualizar`. "
+                "Enquanto isso, denominador conhecido, contexto "
+                "da rede e limites respondem, sem avanço calculado."
+            )
+        for secao in secoes:
+            if secao["cobertura"]["abaixo_do_limiar"]:
+                parcial_motivos.append(
+                    f"cobertura baixa em {secao['etapa']}: "
+                    f"{secao['denominador']['escolas_comparaveis']} "
+                    f"de {secao['denominador']['escolas_no_universo']} "
+                    "escolas comparáveis, abaixo do limiar "
+                    "declarado; a leitura é a das comparáveis, "
+                    "não a da cidade inteira"
+                )
+            elif avanco_disponivel and not secao["comparacao_disponivel"]:
+                parcial_motivos.append(
+                    f"sem comparação em {secao['etapa']}: "
+                    + secao["motivo"]
+                )
+        if not infraestrutura_disponivel and avanco_disponivel:
+            parcial_motivos.append(
+                "base leve anterior à comparação de escolas: "
+                "infraestrutura por escola indisponível nessa "
+                "base, declarada em cada escola e nunca estimada "
+                "do agregado"
+            )
+        for secao in secoes:
+            alertas.extend(secao["alertas"])
+        resposta: dict[str, Any] = {
+            "municipio": _bloco_municipio(municipio),
+            "ano_censo": ano_censo,
+            "ano_rendimento": ano_rendimento,
+            "filtro": {
+                "etapa": etapa_ok,
+                "rede": rede_ok,
+                "limite_por_lista": limite_ok,
+            },
+            "comparacao_disponivel": avanco_disponivel,
+            "limiar_cobertura_percentual": _LIMIAR_COBERTURA_AVANCO,
+            "etapas": secoes,
+            "escolas_listadas": escolas_listadas,
+            "roteiro_conselho_escolar": _roteiro_conselho_avanco(
+                municipio, secoes, avanco_disponivel
+            ),
+            "cartao_compartilhavel": _cartao_compartilhavel_avanco(
+                municipio, secoes, ano_censo, base.tipo,
+                avanco_disponivel,
+            ),
+            "alertas": alertas,
+            "cruzamento_sugerido": cruzamento_sugerido(
+                municipio.codigo_ibge
+            ),
+            "fonte": montar_fonte(
+                ano_censo=ano_censo,
+                ano_ideb=base.ano_ideb(),
+                ano_rendimento=ano_rendimento,
+                amostra=sum(
+                    secao["denominador"]["escolas_comparaveis"] or 0
+                    for secao in secoes
+                ),
+                metodo=(
+                    "Escolas em atividade no Censo mais recente da "
+                    "base, no município (e na rede pedida), com "
+                    "matrículas declaradas na etapa, comparadas "
+                    "entre os dois ciclos mais recentes com IDEB "
+                    "divulgado para escolas da cidade na etapa. Só "
+                    "entra quem tem IDEB divulgado nos dois ciclos; "
+                    "excluídas são contadas por motivo e ausência "
+                    "nunca vira zero nem queda. Listas ordenadas "
+                    "só pela variação em pontos, sem ranking de "
+                    "qualidade nem recomendação de matrícula, com "
+                    "cobertura e limiar declarados, rendimento do "
+                    "município/rede rotulado como agregado, "
+                    "infraestrutura declarada e movimento da rede "
+                    "no mesmo período ao lado de cada escola."
                 ),
             ),
         }
@@ -5126,11 +6254,12 @@ def cobertura_e_metodologia(
             "cache": str(base_leve.caminho_cache()),
             "conteudo": (
                 "agregados por município/rede/etapa e diretório leve "
-                "de busca por nome (com docentes, turmas e "
-                "infraestrutura por escola para a comparação da "
-                "família); lista nominal da cidade, ficha completa, "
-                "pressão por vagas e caminho do aluno exigem a base "
-                "completa"
+                "de busca por nome (com docentes, turmas, "
+                "infraestrutura e IDEB dos dois ciclos mais "
+                "recentes divulgados por escola, para a comparação "
+                "da família e as escolas que avançaram); lista "
+                "nominal da cidade, ficha completa, pressão por "
+                "vagas e caminho do aluno exigem a base completa"
             ),
         },
     }
@@ -5198,6 +6327,14 @@ def cobertura_e_metodologia(
                     and set(base_leve.COLUNAS_BUSCA_COMPARACAO)
                     <= base.colunas(base_leve.TABELA_BUSCA)
                 )
+                # Asset anterior às escolas que avançaram: o
+                # diretório existe, mas sem o IDEB do ciclo
+                # anterior por escola.
+                base_local["avanco_ideb_completo_na_base_leve"] = (
+                    base_leve.TABELA_BUSCA in base.tabelas
+                    and set(base_leve.COLUNAS_BUSCA_AVANCO)
+                    <= base.colunas(base_leve.TABELA_BUSCA)
+                )
         finally:
             base.fechar()
     return {
@@ -5208,6 +6345,7 @@ def cobertura_e_metodologia(
             "ficha_da_escola",
             "buscar_escola_por_nome",
             "comparar_escolas_da_familia",
+            "escolas_que_avancaram_cidade",
             "ideb_da_cidade",
             "infraestrutura_escolar",
             "raio_x_educacao_cidade",
@@ -5279,6 +6417,22 @@ def cobertura_e_metodologia(
             "município/rede, rotulado como agregado); faltante nunca "
             "vira zero e a ordem é por semelhança do nome, nunca por "
             "qualidade.",
+            "Escolas que avançaram na cidade: avanço e queda de "
+            "IDEB entre os dois ciclos mais recentes com "
+            "divulgação na cidade, por etapa e rede, ordenados só "
+            "pela variação e sem ranking de qualidade nem "
+            "recomendação de matrícula, sempre com denominador "
+            "explícito (universo, comparáveis, excluídas e "
+            "motivo), cobertura com limiar declarado e alerta "
+            "abaixo dele, rendimento do município/rede rotulado "
+            "como agregado, infraestrutura declarada e movimento "
+            "da rede no mesmo período ao lado de cada escola. "
+            "Escola sem IDEB num dos ciclos fica fora e é "
+            "contada; ausência nunca vira zero nem queda. Cartão "
+            "compartilhável e roteiro de perguntas para o "
+            "conselho escolar acompanham. Asset leve anterior, "
+            "sem o IDEB do ciclo anterior por escola, declara a "
+            "parcialidade e não calcula avanço do agregado.",
             "Comparação de escolas para a família: 2 a 5 escolas "
             "pelo nome (cidade/UF na entrada ou código INEP para "
             "desambiguar; nome ambíguo devolve candidatas e nenhuma "

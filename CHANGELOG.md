@@ -6,6 +6,54 @@ versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Não lançado]
 
+### Adicionado
+
+- Ferramenta `escolas_que_avancaram_cidade` (#10): escolas da
+  cidade com maior avanço de IDEB entre os dois ciclos mais
+  recentes com divulgação, por etapa (anos iniciais, anos finais e
+  ensino médio, ou a etapa pedida) e rede, e as escolas com queda
+  listadas com o mesmo cuidado, sem linguagem de culpa — ordenadas
+  só pela variação em pontos, sem ranking de qualidade e sem
+  recomendação de matrícula. Denominador explícito em cada etapa:
+  universo (escolas em atividade no Censo mais recente, com
+  matrículas declaradas na etapa), comparáveis (IDEB divulgado nos
+  dois ciclos), excluídas e o motivo de cada exclusão (sem IDEB no
+  ciclo anterior, sem IDEB no ciclo atual ou sem IDEB nos dois;
+  ausência nunca vira zero nem queda e IDEB de outro ciclo não
+  substitui o faltante), cobertura percentual com limiar declarado
+  de 50% e alerta — com parcialidade declarada na resposta e na
+  exportação — quando fica abaixo dele, além de contagens de
+  avanço, queda e estabilidade, percentual que avançou entre as
+  comparáveis e variação mediana. Ao lado de cada escola vão
+  rendimento do município/rede rotulado como agregado (nunca a taxa
+  da escola), infraestrutura resumida declarada e o movimento da
+  rede no município entre os mesmos dois ciclos, com variação da
+  rede recusada e motivada quando falta divulgação num dos ciclos,
+  para separar avanço da escola de movimento geral. Termina com
+  `cartao_compartilhavel` (cidade, etapa, ciclos comparados,
+  cobertura, limites — ENEM por escola não divulgado desde 2015,
+  sem endereço/distância, IDEB bienal com ano explícito —, fonte
+  INEP e links do projeto e da vitrine), roteiro de perguntas para
+  o conselho escolar e a sociedade civil entenderem o avanço, não
+  só celebrá-lo (fato da fonte, lacuna da fonte e pergunta
+  sugerida: cobertura, participação e contexto, rendimento e
+  fluxo, infraestrutura, queda sem culpa, sustentabilidade e
+  transparência), cruzamento sugerido com os projetos irmãos pelo
+  código IBGE e exportação Markdown/CSV com fonte e parcialidade.
+  Quatorze ferramentas no total e um quinto roteiro pronto
+  ("Escolas que avançaram na cidade").
+- Diretório leve `escolas_busca` ampliado com o IDEB divulgado no
+  ciclo anterior ao mais recente de cada escola/etapa (com o ano),
+  para as escolas que avançaram responderem na base leve com os
+  mesmos números da completa. Asset anterior, sem essas colunas,
+  continua válido: a ferramenta declara a parcialidade, mantém
+  denominador conhecido e contexto da rede, e não calcula avanço
+  nenhum a partir do agregado; o asset ampliado vai anexado à
+  próxima release pelo processo da base leve (workflow "Base leve
+  da release" ou passo manual equivalente), com
+  `escolas-leve.db.gz` + `escolas-leve.json` acompanhando cada
+  release nova.
+
 ## [0.12.0] - 2026-12-30
 
 ### Adicionado

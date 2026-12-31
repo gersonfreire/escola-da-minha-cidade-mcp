@@ -1,4 +1,4 @@
-"""Base leve para a primeira consulta (issues #7 e #8).
+"""Base leve para a primeira consulta (issues #7, #8, #9 e #10).
 
 A base completa exige baixar os arquivos pesados do INEP pelo pipeline
 (`escola-da-minha-cidade-atualizar`). A base leve é um SQLite pequeno,
@@ -22,16 +22,20 @@ de aluno:
   Censo mais recente (código INEP, nome e nome normalizado sem acento,
   município/UF, rede, localização, matrículas total e por etapa como
   declaradas — faltante continua NULL —, docentes, turmas,
-  infraestrutura declarada por item e o IDEB mais recente divulgado
-  por etapa, com o ano; sem IDEB divulgado, NULL, nunca zero). É o que
-  permite `buscar_escola_por_nome` e `comparar_escolas_da_familia` sem
-  a base completa. Assets antigos do formato 1, sem esta tabela,
-  continuam válidos para as consultas de cidade; a busca por nome
-  neles recusa com instrução, sem inventar. Asset com o diretório mas
-  sem docentes/turmas/infraestrutura (anterior à comparação de
-  escolas) também continua válido: a comparação responde com o que o
-  diretório tem e declara infraestrutura e pressão indisponíveis
-  nessa base, sem estimar nada do agregado.
+  infraestrutura declarada por item, o IDEB mais recente divulgado
+  por etapa e o IDEB divulgado no ciclo anterior a ele, cada um com
+  o ano; sem IDEB divulgado, NULL, nunca zero). É o que permite
+  `buscar_escola_por_nome`, `comparar_escolas_da_familia` e
+  `escolas_que_avancaram_cidade` sem a base completa. Assets antigos
+  do formato 1, sem esta tabela, continuam válidos para as consultas
+  de cidade; a busca por nome neles recusa com instrução, sem
+  inventar. Asset com o diretório mas sem docentes/turmas/
+  infraestrutura (anterior à comparação de escolas) também continua
+  válido: a comparação responde com o que o diretório tem e declara
+  infraestrutura e pressão indisponíveis nessa base, sem estimar
+  nada do agregado. Asset anterior às escolas que avançaram (sem o
+  IDEB do ciclo anterior por escola) idem: a ferramenta declara a
+  parcialidade e não calcula avanço nenhum a partir do agregado.
 - `metadados`: tipo da base, edições e proveniência, sem caminho local.
 
 Na primeira consulta sem base completa local, o servidor baixa o
@@ -168,8 +172,14 @@ CREATE TABLE escolas_busca (
     docentes INTEGER, turmas INTEGER,
     {infra_busca},
     ideb_anos_iniciais REAL, ideb_anos_iniciais_ano INTEGER,
+    ideb_anos_iniciais_anterior REAL,
+    ideb_anos_iniciais_anterior_ano INTEGER,
     ideb_anos_finais REAL, ideb_anos_finais_ano INTEGER,
+    ideb_anos_finais_anterior REAL,
+    ideb_anos_finais_anterior_ano INTEGER,
     ideb_ensino_medio REAL, ideb_ensino_medio_ano INTEGER,
+    ideb_ensino_medio_anterior REAL,
+    ideb_ensino_medio_anterior_ano INTEGER,
     PRIMARY KEY (ano_censo, codigo_inep)
 );
 """.format(
@@ -189,6 +199,17 @@ COLUNAS_BUSCA_COMPARACAO = (
     "docentes",
     "turmas",
     *[f"infra_{item}" for item in COLUNAS_INFRAESTRUTURA],
+)
+
+# Colunas do diretório com o IDEB divulgado no ciclo anterior ao mais
+# recente de cada escola/etapa (issue #10): é o par de ciclos que
+# permite o avanço entre os dois ciclos mais recentes sem a base
+# completa. Asset anterior, sem estas colunas, segue válido; as
+# escolas que avançaram declaram a parcialidade nessa base.
+COLUNAS_BUSCA_AVANCO = tuple(
+    coluna
+    for etapa in ("anos_iniciais", "anos_finais", "ensino_medio")
+    for coluna in (f"ideb_{etapa}_anterior", f"ideb_{etapa}_anterior_ano")
 )
 
 # Tabelas obrigatórias de qualquer asset do formato 1. `escolas_busca`
@@ -359,24 +380,33 @@ def _gerar_diretorio_busca(
     """Diretório leve das escolas em atividade do Censo mais recente.
 
     Só o necessário para achar a escola pelo nome, montar a ficha
-    simples e comparar escolas para a família: identificação,
-    município/UF, rede, localização, matrículas como declaradas
-    (faltante continua NULL), docentes, turmas, infraestrutura
-    declarada por item e o IDEB mais recente divulgado por etapa, com
-    o ano dele. Escola paralisada/extinta não entra: a busca é pela
+    simples, comparar escolas para a família e mostrar as escolas
+    que avançaram entre os dois ciclos mais recentes do IDEB:
+    identificação, município/UF, rede, localização, matrículas como
+    declaradas (faltante continua NULL), docentes, turmas,
+    infraestrutura declarada por item, o IDEB mais recente divulgado
+    por etapa e o do ciclo anterior a ele, cada um com o ano dele.
+    Escola paralisada/extinta não entra: a busca é pela
     escola aberta. Sem IDEB divulgado, os campos ficam NULL — ausência
     nunca vira zero. Coluna ausente numa base de origem antiga entra
     como NULL, nunca como zero nem como "não tem".
     """
-    ideb_por_escola: dict[tuple[str, str], tuple[int, float]] = {}
+    ideb_por_escola: dict[
+        tuple[str, str], list[tuple[int, float]]
+    ] = {}
     if "ideb_escola" in tabelas:
         for codigo_inep, etapa, ano, ideb in origem.execute(
             "SELECT codigo_inep, etapa, ano, ideb FROM ideb_escola "
             "WHERE ideb IS NOT NULL ORDER BY codigo_inep, etapa, ano"
         ):
-            # Ordenado por ano: a última linha de cada etapa é a mais
-            # recente com IDEB divulgado.
-            ideb_por_escola[(codigo_inep, etapa)] = (ano, ideb)
+            # Ordenado por ano: guardam-se os dois ciclos mais
+            # recentes com IDEB divulgado de cada escola/etapa — o
+            # mais recente e o anterior a ele. Ciclo sem divulgação
+            # não entra e nunca vira zero; quem compara os dois
+            # ciclos da cidade confere os anos antes de subtrair.
+            ciclos = ideb_por_escola.setdefault((codigo_inep, etapa), [])
+            ciclos.append((ano, ideb))
+            del ciclos[:-2]
     campos_matricula = ["matriculas_total"] + [
         _CAMPOS_ETAPA[etapa] for etapa in ETAPAS_RECORTE
     ]
@@ -400,10 +430,12 @@ def _gerar_diretorio_busca(
         codigo_inep, nome = linha[0], linha[1]
         ideb_campos: list[Any] = []
         for etapa in ETAPAS_IDEB_BUSCA:
-            ano_ideb, ideb = ideb_por_escola.get(
-                (codigo_inep, etapa), (None, None)
+            ciclos = ideb_por_escola.get((codigo_inep, etapa), [])
+            ano_ideb, ideb = ciclos[-1] if ciclos else (None, None)
+            ano_anterior, ideb_anterior = (
+                ciclos[-2] if len(ciclos) >= 2 else (None, None)
             )
-            ideb_campos += [ideb, ano_ideb]
+            ideb_campos += [ideb, ano_ideb, ideb_anterior, ano_anterior]
         registros.append(
             (
                 ano_censo,
@@ -417,7 +449,7 @@ def _gerar_diretorio_busca(
     marcadores = ", ".join(
         "?"
         for _ in range(
-            4 + 5 + len(campos_matricula) + len(COLUNAS_BUSCA_COMPARACAO) + 6
+            4 + 5 + len(campos_matricula) + len(COLUNAS_BUSCA_COMPARACAO) + 12
         )
     )
     destino.executemany(
@@ -426,8 +458,13 @@ def _gerar_diretorio_busca(
         f"localizacao, {', '.join(campos_matricula)}, "
         f"{', '.join(COLUNAS_BUSCA_COMPARACAO)}, "
         "ideb_anos_iniciais, ideb_anos_iniciais_ano, "
+        "ideb_anos_iniciais_anterior, "
+        "ideb_anos_iniciais_anterior_ano, "
         "ideb_anos_finais, ideb_anos_finais_ano, "
-        "ideb_ensino_medio, ideb_ensino_medio_ano) "
+        "ideb_anos_finais_anterior, ideb_anos_finais_anterior_ano, "
+        "ideb_ensino_medio, ideb_ensino_medio_ano, "
+        "ideb_ensino_medio_anterior, "
+        "ideb_ensino_medio_anterior_ano) "
         f"VALUES ({marcadores})",
         registros,
     )
@@ -566,9 +603,10 @@ def gerar_base_leve(
                             "município/rede/etapa; IDEB e rendimento por "
                             "município; diretório leve de busca por nome "
                             "das escolas em atividade do Censo mais "
-                            "recente, com docentes, turmas e "
-                            "infraestrutura declarada por escola; "
-                            "sem microdado de aluno"
+                            "recente, com docentes, turmas, "
+                            "infraestrutura declarada e IDEB dos "
+                            "dois ciclos mais recentes divulgados "
+                            "por escola; sem microdado de aluno"
                         ),
                         "municipios_com_escola_em_atividade": municipios,
                         "registros": contagens,
@@ -622,9 +660,10 @@ def gerar_base_leve(
                 "conteudo": (
                     "agregados por município/rede/etapa e diretório leve "
                     "de busca por nome das escolas em atividade do Censo "
-                    "mais recente, com docentes, turmas e "
-                    "infraestrutura declarada por escola; sem "
-                    "microdado, sem dado pessoal"
+                    "mais recente, com docentes, turmas, "
+                    "infraestrutura declarada e IDEB dos dois "
+                    "ciclos mais recentes divulgados por escola; "
+                    "sem microdado, sem dado pessoal"
                 ),
             }
             os.replace(asset_temporario, caminho_asset)

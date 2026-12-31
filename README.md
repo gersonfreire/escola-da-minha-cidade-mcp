@@ -60,6 +60,22 @@ oficial, sem vínculo com o INEP.
 > a base completa continua disponível com
 > `escola-da-minha-cidade-atualizar`.
 > Veja o [ROADMAP.md](ROADMAP.md).
+>
+> **Não lançado** — ferramenta `escolas_que_avancaram_cidade`
+> (#10): escolas da cidade com maior avanço de IDEB entre os dois
+> ciclos mais recentes com divulgação, por etapa e rede, e as com
+> queda, ordenadas só pela variação, sem ranking de qualidade nem
+> recomendação de matrícula — sempre com ano dos ciclos, cobertura
+> e denominador explícitos (comparáveis, excluídas e motivo, alerta
+> abaixo do limiar declarado), rendimento do município/rede
+> rotulado como agregado, infraestrutura declarada e movimento da
+> rede no mesmo período ao lado de cada escola, cartão
+> compartilhável e roteiro de perguntas para o conselho escolar.
+> Quatorze ferramentas e cinco roteiros no código; o diretório
+> leve passa a guardar o IDEB dos dois ciclos mais recentes por
+> escola e o asset ampliado acompanha a próxima release — asset
+> anterior declara a parcialidade e não calcula avanço nenhum a
+> partir do agregado.
 
 Se este projeto for útil para você, **dê uma estrela no repositório**:
 https://github.com/gersonfreire/escola-da-minha-cidade-mcp — é o sinal mais
@@ -97,6 +113,9 @@ imediata de ajudar.
 11. Estou entre duas (ou até cinco) escolas para meu filho: como elas
     se comparam lado a lado, sem ranking, e o que eu pergunto em cada
     visita?
+12. Quais escolas da minha cidade mais avançaram no IDEB entre os
+    dois ciclos mais recentes — com que cobertura, e o que o
+    conselho escolar deveria perguntar sobre esse avanço?
 
 Ferramentas: `escolas_da_cidade`, `ficha_da_escola`,
 `buscar_escola_por_nome` (busca nacional pelo nome da escola, sem
@@ -124,6 +143,20 @@ laboratórios, acessibilidade, turmas e vagas, transporte, merenda e
 o que a fonte não mostra) e um cartão textual compartilhável com
 anos, limites e links; responde sobre a base leve e sobre a
 completa),
+`escolas_que_avancaram_cidade` (escolas com maior avanço de IDEB
+entre os dois ciclos mais recentes com divulgação na cidade, por
+etapa e rede, e as com queda, ordenadas só pela variação, sem
+ranking de qualidade nem recomendação de matrícula; denominador
+explícito — universo, comparáveis, excluídas e motivo —, cobertura
+com limiar declarado e alerta abaixo dele, rendimento do
+município/rede rotulado como agregado, infraestrutura declarada e
+movimento da rede no mesmo período ao lado de cada escola; escola
+sem IDEB num dos ciclos fica fora e é contada, ausência nunca vira
+zero nem queda; cartão compartilhável com cidade, etapa, ciclos,
+cobertura, fonte e links, e roteiro de perguntas para o conselho
+escolar e a sociedade civil entenderem o avanço, não só celebrá-lo;
+responde sobre a base leve com o diretório ampliado e sobre a
+completa, e asset leve anterior declara a parcialidade),
 `ideb_da_cidade`, `infraestrutura_escolar`, `raio_x_educacao_cidade`
 (combinada: escolas por rede e etapa, matrículas/docentes/turmas, IDEB
 por etapa e rede com cobertura de escolas e infraestrutura com
@@ -153,9 +186,9 @@ continuidade na mesma escola e na mesma rede, IDEB e rendimento com
 cobertura e comparação com cidades do mesmo porte na base local, sem
 ranking; matrícula por etapa não é coorte acompanhada nem vaga
 livre) e `cobertura_e_metodologia`,
-com 4 roteiros prontos ("Escolas da minha cidade", "Como está a educação
-da minha cidade", "Comparar escolas para a família" e "Comparar a
-educação entre cidades") e o pacote
+com 5 roteiros prontos ("Escolas da minha cidade", "Como está a educação
+da minha cidade", "Comparar escolas para a família", "Escolas que
+avançaram na cidade" e "Comparar a educação entre cidades") e o pacote
 genérico dos irmãos ligado: exportação Markdown/CSV (`formato`), pedido
 de estrela uma vez por sessão e `cruzamento_sugerido` nas respostas com
 município.
@@ -170,10 +203,12 @@ completo), com SHA-256 conferido contra o manifesto — e guarda em
 `dados/escolas-leve.db`. Agregados por município e o diretório leve
 das escolas em atividade do Censo mais recente (nome, cidade/UF, rede,
 etapas, matrículas, docentes, turmas, infraestrutura declarada e IDEB
-mais recente por etapa) para a busca por nome e para a comparação de
-escolas da família; nenhum microdado de aluno. Resumo de escolas por
+dos dois ciclos mais recentes divulgados por etapa) para a busca por
+nome, a comparação de escolas da família e as escolas que avançaram;
+nenhum microdado de aluno. Resumo de escolas por
 rede/etapa, busca por nome com ficha simples, comparação de escolas
-da família, IDEB, evolução, taxas de rendimento, infraestrutura,
+da família, escolas que avançaram, IDEB, evolução, taxas de
+rendimento, infraestrutura,
 raio-x e comparação entre cidades respondem sobre ela, com os mesmos
 números da base completa; lista nominal de escolas da cidade, ficha
 completa da escola, pressão por vagas e caminho do aluno exigem a
@@ -182,7 +217,10 @@ diretório de busca, continua válido para as consultas de cidade e a
 busca por nome nele recusa com instrução; asset com o diretório, mas
 anterior à comparação de escolas, responde a comparação declarando
 infraestrutura e pressão por escola indisponíveis nessa base, sem
-estimar nada do agregado. Toda resposta declara em
+estimar nada do agregado; asset anterior às escolas que avançaram,
+sem o IDEB do ciclo anterior por escola, declara a parcialidade e
+não calcula avanço nenhum a partir do agregado. Toda resposta
+declara em
 `fonte.base`
 qual base respondeu e a edição dos dados; falha de download é erro
 claro com o caminho manual, nunca número inventado.
@@ -345,7 +383,7 @@ MCP_TRANSPORT=http escola-da-minha-cidade-mcp
 
 Por padrão ele escuta só em `127.0.0.1:8000`, com o endpoint MCP em
 `/mcp` e a rota aberta `GET /health` (status, versão e se a base está no
-lugar — nunca caminho nem credencial). As treze ferramentas respondem
+lugar — nunca caminho nem credencial). As quatorze ferramentas respondem
 igual ao stdio, sobre a base local de quem opera, e são só de leitura:
 quem chama não escreve nada.
 
@@ -378,7 +416,7 @@ protege de outro jeito, como uma rede privada):
   endpoint e a audiência exigida no token; `MCP_OAUTH_SCOPES` pode
   exigir escopos de todo token. Não há servidor de autorização, contas
   nem cobrança aqui: OAuth é só autenticação, quem entra chama as
-  mesmas treze ferramentas, e o modo local/stdio continua gratuito e
+  mesmas quatorze ferramentas, e o modo local/stdio continua gratuito e
   completo, sem OAuth nenhum. Exemplo:
 
   ```bash

@@ -93,6 +93,32 @@ def comparar_escolas_da_familia(
     )
 
 
+def escolas_que_avancaram_na_cidade(cidade: str, uf: str = "") -> str:
+    onde = f"{cidade}, {uf}" if uf else cidade
+    return (
+        f"Use escolas_que_avancaram_cidade para {onde}. Conte as "
+        "histórias de melhoria com contexto: por etapa, os dois "
+        "ciclos do IDEB comparados com ano, quantas escolas são "
+        "comparáveis de quantas do universo (denominador e "
+        "cobertura, com o alerta se ficar abaixo do limiar "
+        "declarado) e quantas ficaram fora por ausência de IDEB "
+        "num dos ciclos, com o motivo. Apresente as escolas que "
+        "avançaram e as com queda na ordem da variação, sem "
+        "ranking de qualidade e sem recomendar matrícula, com "
+        "rendimento do município/rede rotulado como agregado, "
+        "infraestrutura declarada e o movimento da rede no mesmo "
+        "período ao lado. Queda é dita sem linguagem de culpa. "
+        "Termine com o roteiro de perguntas para o conselho "
+        "escolar (fato da fonte, lacuna da fonte e pergunta "
+        "sugerida) e ofereça o cartão compartilhável como veio, "
+        "com cobertura, limites e links. Se a pessoa pedir "
+        "relatório ou planilha, chame com formato='markdown' ou "
+        "'csv' e apresente o campo conteudo como veio. "
+        + _GUARDA
+        + _RESSALVAS
+    )
+
+
 def comparar_educacao_entre_cidades(
     cidade_a: str, cidade_b: str, uf: str = ""
 ) -> str:
