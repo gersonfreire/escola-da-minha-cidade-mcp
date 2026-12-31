@@ -14,38 +14,42 @@ School Census (Censo Escolar) and IDEB results by school, school network
 and municipality. An independent, unofficial project, not affiliated with
 INEP.
 
-> **Version 0.12.0 (2026-12-30)** — release on GitHub, PyPI
+> **Version 0.13.0 (2026-12-30)** — release on GitHub, PyPI
 > (`escola-da-minha-cidade-mcp`) and the official MCP server registry,
-> with the `comparar_escolas_da_familia` tool (#9): compare 2
-> to 5 schools by name, with city/state in each entry or the
-> INEP code to disambiguate (an ambiguous name returns the
-> candidates and no school is picked alone), a side-by-side
-> table in the order given, with no ranking and no enrollment
-> recommendation — IDEB per stage with year and municipality
-> coverage, municipality/network performance rates labeled as
-> an aggregate, declared infrastructure, pressure from school
-> totals and network context, every indicator with year,
-> coverage and missing data (missing never becomes zero;
-> differences only when comparable), practical questions for
-> visiting each school and a shareable text card — thirteen
-> tools in total and a fourth ready-made prompt. The
-> `escolas_busca` light directory of the pre-aggregated light
-> database (#7) is extended with teachers, classes and declared
-> infrastructure per school, so the comparison answers from the
-> light database with the same numbers as the full one (an older
-> asset stays valid and declares infrastructure and pressure
-> unavailable on that database, estimating nothing), alongside
-> the nationwide school name search `buscar_escola_por_nome`
-> (#8) and the `pressao_por_vagas_cidade` tool (where the network is
-> under the most pressure, by network and stage, without promising
-> an open seat) and the `caminho_do_aluno_cidade` tool (where the
-> student's path tightens when changing stage or network, compared
-> with similar-sized cities), OAuth 2.1 as
-> a *resource server* in HTTP mode (no charging:
-> the local/stdio mode stays free and complete, with all thirteen
-> tools), automatic download of the performance rates wired up and
-> checked against the real 2025 edition file, the real School
-> Census and IDEB validation recorded, the
+> with the `escolas_que_avancaram_cidade` tool (#10): the city's
+> schools with the largest IDEB improvement between the two most
+> recent published cycles, by stage and network, plus those that
+> fell, ordered only by the change, with no quality ranking and no
+> enrollment recommendation — always with the cycle years, coverage
+> and an explicit denominator (comparable schools, excluded schools
+> and the reason, with an alert below the declared threshold),
+> municipality/network performance rates labeled as an aggregate,
+> declared infrastructure and the network's movement over the same
+> period next to each school, a shareable card and a question guide
+> for the school council — fourteen tools in total and five
+> ready-made prompts. The `escolas_busca` light directory of the
+> pre-aggregated light database (#7) is extended with each school's
+> IDEB for the two most recent published cycles, so the schools
+> that improved answer from the light database with the same
+> numbers as the full one (an older asset stays valid, declares
+> the partiality and computes no improvement from the aggregate,
+> and the extended asset ships with this release), alongside the
+> family school comparison `comparar_escolas_da_familia` (#9:
+> compare 2 to 5 schools by name, with city/state in each entry or
+> the INEP code to disambiguate, a side-by-side table in the order
+> given, with no ranking and no enrollment recommendation,
+> practical questions for visiting each school and a shareable
+> text card), the nationwide school name search
+> `buscar_escola_por_nome` (#8) and the `pressao_por_vagas_cidade`
+> tool (where the network is under the most pressure, by network
+> and stage, without promising an open seat) and the
+> `caminho_do_aluno_cidade` tool (where the student's path
+> tightens when changing stage or network, compared with
+> similar-sized cities), OAuth 2.1 as a *resource server* in HTTP
+> mode (no charging: the local/stdio mode stays free and complete,
+> with all fourteen tools), automatic download of the performance
+> rates wired up and checked against the real 2025 edition file,
+> the real School Census and IDEB validation recorded, the
 > `rendimento_escolar_cidade` tool (approval, failure and dropout
 > rates by network and stage, with a section in the city x-ray),
 > Patreon support enabled, the optional protected HTTP mode, the
@@ -53,30 +57,14 @@ INEP.
 > GHCR (`ghcr.io/gersonfreire/escola-da-minha-cidade-mcp`).
 > The source validation spike is done
 > ([docs/validacao-fonte-inep.md](docs/validacao-fonte-inep.md), in
-> Portuguese) and the ingestion pipeline with the MVP tools, the city
-> education x-ray, the city comparison and the IDEB evolution across
-> cycles works over the local database. Install with
+> Portuguese) and the ingestion pipeline with the MVP tools, the
+> city education x-ray, the city comparison and the IDEB evolution
+> across cycles works over the local database. Install with
 > `uvx escola-da-minha-cidade-mcp` (stdio transport); with no local
 > database, the first query downloads the pre-aggregated light
-> database (section below), and the full database remains available
-> with `escola-da-minha-cidade-atualizar`. See
+> database (section below), and the full database remains
+> available with `escola-da-minha-cidade-atualizar`. See
 > [ROADMAP.md](ROADMAP.md).
->
-> **Unreleased** — the `escolas_que_avancaram_cidade` tool (#10):
-> the city's schools with the largest IDEB improvement between the
-> two most recent published cycles, by stage and network, plus
-> those that fell, ordered only by the change, with no quality
-> ranking and no enrollment recommendation — always with the cycle
-> years, coverage and an explicit denominator (comparable schools,
-> excluded schools and the reason, with an alert below the declared
-> threshold), municipality/network performance rates labeled as an
-> aggregate, declared infrastructure and the network's movement
-> over the same period next to each school, a shareable card and a
-> question guide for the school council. Fourteen tools and five
-> prompts in the code; the light directory now stores each school's
-> IDEB for the two most recent published cycles and the extended
-> asset ships with the next release — an older asset declares the
-> partiality and computes no improvement from the aggregate.
 
 If this project is useful to you, **please star the repository**:
 https://github.com/gersonfreire/escola-da-minha-cidade-mcp — it is the

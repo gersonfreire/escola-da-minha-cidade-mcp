@@ -13,28 +13,32 @@ Servidor MCP (Model Context Protocol) sobre os dados abertos do INEP: Censo
 Escolar e IDEB por escola, rede e município. Projeto independente e não
 oficial, sem vínculo com o INEP.
 
-> **Versão 0.12.0 (30/12/2026)** — publicação no GitHub, no
+> **Versão 0.13.0 (30/12/2026)** — publicação no GitHub, no
 > PyPI (`escola-da-minha-cidade-mcp`) e no registro oficial de
-> servidores MCP, com a ferramenta `comparar_escolas_da_familia`
-> (#9): comparar de 2 a 5 escolas pelo nome, com cidade/UF na
-> entrada ou código INEP para desambiguar (nome ambíguo devolve
-> as candidatas e nenhuma escola é escolhida sozinha), quadro
-> lado a lado na ordem informada, sem ranking nem recomendação
-> de matrícula — IDEB por etapa com ano e cobertura do
-> município, rendimento do município/rede rotulado como
-> agregado, infraestrutura declarada, pressão por totais da
-> escola e contexto da rede, cada indicador com ano, cobertura
-> e faltantes (faltante nunca vira zero; diferença só quando
-> comparável), perguntas práticas para visitar cada escola e
-> cartão textual compartilhável — treze ferramentas no total e
-> um quarto roteiro pronto. O diretório leve `escolas_busca` da
-> base leve pré-agregada (#7) é ampliado com docentes, turmas e
-> infraestrutura declarada por escola, para a comparação
-> responder na base leve com os mesmos números da completa
-> (asset anterior continua válido e declara infraestrutura e
-> pressão indisponíveis nessa base, sem estimar nada), ao lado
-> da busca nacional pelo nome da escola `buscar_escola_por_nome`
-> (#8) e das ferramentas
+> servidores MCP, com a ferramenta `escolas_que_avancaram_cidade`
+> (#10): escolas da cidade com maior avanço de IDEB entre os dois
+> ciclos mais recentes com divulgação, por etapa e rede, e as com
+> queda, ordenadas só pela variação, sem ranking de qualidade nem
+> recomendação de matrícula — sempre com ano dos ciclos, cobertura
+> e denominador explícitos (comparáveis, excluídas e motivo, alerta
+> abaixo do limiar declarado), rendimento do município/rede
+> rotulado como agregado, infraestrutura declarada e movimento da
+> rede no mesmo período ao lado de cada escola, cartão
+> compartilhável e roteiro de perguntas para o conselho escolar —
+> quatorze ferramentas no total e cinco roteiros prontos. O
+> diretório leve `escolas_busca` da base leve pré-agregada (#7) é
+> ampliado com o IDEB dos dois ciclos mais recentes por escola,
+> para as escolas que avançaram responderem na base leve com os
+> mesmos números da completa (asset anterior continua válido,
+> declara a parcialidade e não calcula avanço nenhum a partir do
+> agregado, e o asset ampliado acompanha esta release), ao lado da
+> comparação de escolas para a família
+> `comparar_escolas_da_familia` (#9: 2 a 5 escolas pelo nome, com
+> cidade/UF na entrada ou código INEP para desambiguar, quadro
+> lado a lado na ordem informada, sem ranking nem recomendação de
+> matrícula, perguntas práticas para a visita e cartão textual
+> compartilhável), da busca nacional pelo nome da escola
+> `buscar_escola_por_nome` (#8) e das ferramentas
 > `pressao_por_vagas_cidade`
 > (onde a rede está mais pressionada, por rede e etapa, sem
 > promessa de vaga) e `caminho_do_aluno_cidade` (onde a trajetória
@@ -42,7 +46,7 @@ oficial, sem vínculo com o INEP.
 > do mesmo porte), o OAuth 2.1 como
 > *resource server* no modo HTTP
 > (sem cobrança: o modo local/stdio continua gratuito e completo,
-> com as treze ferramentas), o download automático das taxas de
+> com as quatorze ferramentas), o download automático das taxas de
 > rendimento ligado e conferido contra o arquivo real da edição de
 > 2025, a validação real do Censo Escolar e do IDEB registrada, a
 > ferramenta `rendimento_escolar_cidade` (aprovação, reprovação e
@@ -60,22 +64,6 @@ oficial, sem vínculo com o INEP.
 > a base completa continua disponível com
 > `escola-da-minha-cidade-atualizar`.
 > Veja o [ROADMAP.md](ROADMAP.md).
->
-> **Não lançado** — ferramenta `escolas_que_avancaram_cidade`
-> (#10): escolas da cidade com maior avanço de IDEB entre os dois
-> ciclos mais recentes com divulgação, por etapa e rede, e as com
-> queda, ordenadas só pela variação, sem ranking de qualidade nem
-> recomendação de matrícula — sempre com ano dos ciclos, cobertura
-> e denominador explícitos (comparáveis, excluídas e motivo, alerta
-> abaixo do limiar declarado), rendimento do município/rede
-> rotulado como agregado, infraestrutura declarada e movimento da
-> rede no mesmo período ao lado de cada escola, cartão
-> compartilhável e roteiro de perguntas para o conselho escolar.
-> Quatorze ferramentas e cinco roteiros no código; o diretório
-> leve passa a guardar o IDEB dos dois ciclos mais recentes por
-> escola e o asset ampliado acompanha a próxima release — asset
-> anterior declara a parcialidade e não calcula avanço nenhum a
-> partir do agregado.
 
 Se este projeto for útil para você, **dê uma estrela no repositório**:
 https://github.com/gersonfreire/escola-da-minha-cidade-mcp — é o sinal mais

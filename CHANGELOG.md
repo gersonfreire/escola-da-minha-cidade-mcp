@@ -6,6 +6,8 @@ versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Não lançado]
 
+## [0.13.0] - 2026-12-30
+
 ### Adicionado
 
 - Ferramenta `escolas_que_avancaram_cidade` (#10): escolas da
@@ -48,8 +50,8 @@ versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
   mesmos números da completa. Asset anterior, sem essas colunas,
   continua válido: a ferramenta declara a parcialidade, mantém
   denominador conhecido e contexto da rede, e não calcula avanço
-  nenhum a partir do agregado; o asset ampliado vai anexado à
-  próxima release pelo processo da base leve (workflow "Base leve
+  nenhum a partir do agregado; o asset ampliado vai anexado a
+  esta release pelo processo da base leve (workflow "Base leve
   da release" ou passo manual equivalente), com
   `escolas-leve.db.gz` + `escolas-leve.json` acompanhando cada
   release nova.
@@ -437,7 +439,8 @@ versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
   Dependabot semanal e OpenSSF Scorecard. Primeira publicação no
   GitHub, no PyPI e no registro oficial de servidores MCP.
 
-[Não lançado]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/compare/v0.12.0...HEAD
+[Não lançado]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/releases/tag/v0.13.0
 [0.12.0]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/releases/tag/v0.12.0
 [0.11.0]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/releases/tag/v0.11.0
 [0.10.0]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/releases/tag/v0.10.0

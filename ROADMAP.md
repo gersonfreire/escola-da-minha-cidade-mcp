@@ -9,19 +9,17 @@ projetos irmãos. A fila é renumerada conforme os itens concluem.
 |---|---|---|---|---|
 
 Fila vazia. Escolas que mais avançaram na cidade (#10, valor 5/5,
-complexidade 3/5) estão implementadas e aguardando a próxima
-release, com o diretório leve ampliado (IDEB dos dois ciclos mais
-recentes por escola) acompanhando o asset dessa versão — ver "Já
-feito".
+complexidade 3/5) foram publicadas na 0.13.0, com o diretório leve
+ampliado (IDEB dos dois ciclos mais recentes por escola)
+acompanhando o asset dessa versão — ver "Já feito".
 
 Pressão por vagas (#5) e caminho do aluno (#6) foram publicados na
 0.9.0, a base leve (#7) na 0.10.0, a busca nacional por nome da
-escola (#8) na 0.11.0 e a comparação de escolas para a família
-(#9) na 0.12.0, com o diretório leve ampliado (docentes, turmas e
-infraestrutura por escola) acompanhando o asset dessa versão, com
-`escolas-leve.db.gz` + `escolas-leve.json` anexados a cada release
-(ver "Já feito"). O
-workflow "Base leve da release" (`.github/workflows/base-leve.yml`,
+escola (#8) na 0.11.0, a comparação de escolas para a família
+(#9) na 0.12.0 e as escolas que mais avançaram na cidade (#10) na
+0.13.0, com o diretório leve ampliado acompanhando o asset de cada
+versão, com `escolas-leve.db.gz` + `escolas-leve.json` anexados a
+cada release (ver "Já feito"). O workflow "Base leve da release" (`.github/workflows/base-leve.yml`,
 desenhado em `docs/base-leve.md`) está no repositório e automatiza a
 geração e o anexo do asset a cada release nova — o cliente baixa da
 release mais recente, então o anexo precisa se repetir a cada
@@ -39,8 +37,8 @@ versão, pelo workflow ou pelo passo manual equivalente.
 
 ## Já feito
 
-- Escolas que mais avançaram na cidade (#10), implementado e ainda
-  sem release: ferramenta `escolas_que_avancaram_cidade` (maior
+- Escolas que mais avançaram na cidade (#10), publicado na 0.13.0:
+  ferramenta `escolas_que_avancaram_cidade` (maior
   avanço de IDEB entre os dois ciclos mais recentes com
   divulgação, por etapa e rede, e quedas com o mesmo cuidado,
   ordenados só pela variação, sem ranking de qualidade nem
@@ -54,12 +52,11 @@ versão, pelo workflow ou pelo passo manual equivalente.
   Diretório leve `escolas_busca` ampliado com o IDEB do ciclo
   anterior por escola para responder na base leve; asset anterior
   declara a parcialidade e não calcula avanço do agregado. Limite
-  honesto: o asset ampliado acompanha a próxima release pelo
+  honesto: o asset ampliado acompanha a release da 0.13.0 pelo
   processo da base leve; a leitura foi conferida sobre a base
   completa real e sobre a base leve gerada dela (Vitória/ES, São
   Paulo/SP e Serra/ES com seções idênticas nas duas bases, asset
-  medido em ~26,2 MB), mas o asset publicado continua o anterior
-  até a release.
+  medido em ~26,2 MB).
 
 - Comparar escolas pelo nome com roteiro de visita para famílias
   (#9), publicado na 0.12.0: ferramenta
@@ -279,3 +276,16 @@ versão, pelo workflow ou pelo passo manual equivalente.
   de matrícula; faltante nunca vira zero e a diferença só sai
   quando comparável; asset anterior sem as colunas novas declara
   infraestrutura e pressão indisponíveis nessa base.
+- 0.13.0 (30/12/2026): publicação no GitHub, no PyPI e no registro
+  oficial de servidores MCP, com a ferramenta
+  `escolas_que_avancaram_cidade` (#10) — quatorze ferramentas no
+  total e cinco roteiros prontos, fila vazia — e o diretório leve
+  `escolas_busca` ampliado com o IDEB dos dois ciclos mais recentes
+  por escola, com `escolas-leve.db.gz` + `escolas-leve.json`
+  acompanhando a release pelo workflow "Base leve da release" ou
+  pelo passo manual equivalente. Limites honestos: avanço e queda
+  ordenados só pela variação, sem ranking de qualidade nem
+  recomendação de matrícula; denominador e cobertura explícitos,
+  com alerta abaixo do limiar declarado; ausência de IDEB nunca
+  vira zero nem queda; asset anterior sem as colunas novas declara
+  a parcialidade e não calcula avanço do agregado.
