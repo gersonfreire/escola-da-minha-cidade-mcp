@@ -6,6 +6,83 @@ versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Não lançado]
 
+### Adicionado
+
+- Ferramenta `inclusao_educacao_especial_cidade` (#12, na main,
+  ainda sem release): matrículas de educação especial e
+  atendimento educacional especializado (AEE) só em agregados
+  por cidade, rede e etapa do Censo mais recente, com filtro de
+  rede/etapa — total, classe comum e classe exclusiva com
+  percentual sobre o pareado e diferença declarada, escolas com
+  alguma matrícula de educação especial, AEE
+  oferecido/não oferecido/sem informação (também entre as
+  escolas com alguma matrícula de educação especial), docentes
+  de educação especial e alunos por docente pareado, e contexto
+  de acessibilidade declarada (sala de recursos
+  multifuncionais, classe especial exclusiva, material
+  pedagógico para educação especial, banheiro acessível,
+  rampas, elevador, pisos táteis, vão livre, corrimão e
+  sinalização), sempre com denominador pareado, cobertura de
+  declaração com limiar de 50% e ausência nunca virando zero.
+  Colunas novas validadas no dicionário oficial do Censo 2025
+  (`QT_MAT_ESP` e recortes por classe/etapa, `QT_DOC_ESP`,
+  `TP_AEE`, `IN_SALA_ATENDIMENTO_ESPECIAL`,
+  `IN_ESPECIAL_EXCLUSIVA`, `IN_MATERIAL_PED_EDU_ESP`); valor
+  inválido de `TP_AEE` vira faltante contado e base completa
+  anterior pede atualização com instrução, sem estimar. Sem
+  identificar aluno ou escola, sem diagnóstico, lista de
+  escolas "inclusivas" nem recomendação de matrícula; AEE
+  declarado não garante vaga nem atendimento. Cartão
+  compartilhável de até 700 caracteres, roteiro de perguntas
+  para famílias e conselho (fato da fonte, lacuna da fonte,
+  documento a pedir e pergunta sugerida), evolução entre anos
+  do Censo acumulados na base completa (com um ano só ou na
+  base leve, a ausência é declarada), cruzamento sugerido pelo
+  código IBGE e exportação Markdown/CSV com fonte e
+  parcialidade. Na base leve, os números vivem só nos
+  agregados por município/rede/etapa de `escolas_municipio`
+  (colunas `incl_*` pareadas) — matrículas de educação especial
+  por escola não entram no diretório `escolas_busca`, que ganha
+  apenas os três indicadores de contexto declarados; asset
+  leve anterior declara a parcialidade, mantém universo,
+  denominador e contexto de acessibilidade já agregado e não
+  estima número de inclusão. Conferido sobre a base completa
+  real gerada do Censo 2025 oficial e sobre a base leve gerada
+  dela (Vitória/ES: 180 escolas, 178 declararam, 5.307
+  matrículas de educação especial, 6,8% das 77.662 pareadas,
+  classe comum 99,7%, 166 escolas com alguma, AEE oferecido em
+  102 e não oferecido em 64 delas; Serra/ES: 231 escolas, 230
+  declararam, 8.317 matrículas, 6,8% das 122.802 pareadas,
+  classe comum 99,9%, 225 com alguma, AEE em 111/114; São
+  Paulo/SP: 7.310 escolas, 7.187 declararam, 76.673
+  matrículas, 3,1% das 2.512.355 pareadas, classe comum
+  96,7%, 5.422 com alguma, AEE em 1.133/4.289; resumo, por
+  rede, por etapa e cartão idênticos nas duas bases; asset
+  leve novo de 29.091.351 bytes, contra 26.224.969 do
+  anterior). O asset leve novo precisa acompanhar a próxima
+  release.
+- Painel visual da cidade como MCP App (#14, na main, ainda sem
+  release), no padrão do Preço na Bomba: recurso `ui://`
+  autocontido, sem recurso externo nem rastreamento, ligado
+  por `_meta.ui.resourceUri` ao raio-x, aos itens essenciais e
+  à inclusão. Seletores de cidade/UF/rede/etapa chamam as
+  próprias ferramentas; o painel exibe IDEB com ano e
+  cobertura, infraestrutura e itens essenciais com percentual
+  e denominador e os agregados de inclusão, sem calcular
+  número novo, com fonte, período, denominador, parcialidade
+  e limites visíveis, estado vazio honesto, acessibilidade
+  (rótulos, foco visível, `aria-live`, tema claro/escuro) e
+  botão que copia o cartão textual exatamente como veio.
+  Fallback textual completo: cliente sem MCP Apps recebe a
+  mesma resposta em texto/JSON e a exportação Markdown/CSV.
+  Sem ranking nem recomendação e ausência de IDEB divulgado
+  nunca como zero. Limitação declarada: painel ainda não
+  provado em cliente MCP Apps real; testado offline (registro,
+  documento, fallback e renderização com respostas da fixture).
+- Dezessete ferramentas e oito roteiros no código da main; a
+  versão publicada continua a 0.16.0 (dezesseis e sete) até a
+  próxima release semanal.
+
 ## [0.16.0] - 2027-01-01
 
 ### Adicionado

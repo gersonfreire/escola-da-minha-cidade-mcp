@@ -195,3 +195,41 @@ def tamanho_das_turmas_na_cidade(cidade: str, uf: str = "") -> str:
         + _GUARDA
         + _RESSALVAS
     )
+
+
+def inclusao_educacao_especial_na_cidade(cidade: str, uf: str = "") -> str:
+    onde = f"{cidade}, {uf}" if uf else cidade
+    return (
+        f"Use inclusao_educacao_especial_cidade para {onde}. "
+        "Apresente só os agregados declarados no Censo: "
+        "matrículas de educação especial no total, em classe "
+        "comum e em classe exclusiva, por rede e por etapa, "
+        "sempre com denominador (universo de escolas em "
+        "atividade, escolas que declararam, cobertura de "
+        "declaração com o alerta se ficar abaixo do limiar "
+        "declarado e percentual sobre as matrículas totais "
+        "pareadas) e o ano do Censo. Apresente a oferta de "
+        "atendimento educacional especializado (AEE) declarada, "
+        "inclusive entre as escolas com alguma matrícula de "
+        "educação especial, os docentes da educação especial e "
+        "o contexto de acessibilidade (sala de recursos, "
+        "material pedagógico, banheiro acessível e recursos de "
+        "acessibilidade) com percentual e denominador. Não "
+        "identifique aluno nem escola, não monte lista de "
+        "escolas 'inclusivas', sem diagnóstico, sem ranking de "
+        "qualidade e sem recomendar matrícula; AEE declarado "
+        "não garante vaga nem atendimento, ausência nunca vira "
+        "zero, sem endereço na fonte e ENEM por escola não "
+        "divulgado desde 2015. Evolução entre anos só quando a "
+        "resposta a trouxer; parcialidade de asset leve anterior "
+        "é dita com o motivo, nunca estimada. Termine com o "
+        "roteiro de perguntas para famílias e conselho escolar "
+        "(fato da fonte, lacuna da fonte, documento a pedir e "
+        "pergunta sugerida) e ofereça o cartão compartilhável "
+        "como veio, com denominador, limites e fonte. Se a "
+        "pessoa pedir relatório ou planilha, chame com "
+        "formato='markdown' ou 'csv' e apresente o campo conteudo "
+        "como veio. "
+        + _GUARDA
+        + _RESSALVAS
+    )

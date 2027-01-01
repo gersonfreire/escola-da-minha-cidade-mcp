@@ -1,4 +1,4 @@
-"""Base leve para a primeira consulta (issues #7, #8, #9, #10, #11 e #15).
+"""Base leve para a primeira consulta (issues #7 a #15).
 
 A base completa exige baixar os arquivos pesados do INEP pelo pipeline
 (`escola-da-minha-cidade-atualizar`). A base leve é um SQLite pequeno,
@@ -12,7 +12,12 @@ de aluno:
   escolas com matrículas declaradas maiores que zero na etapa), com
   somas de matrículas/docentes/turmas, contagem de escolas sem o campo
   declarado (faltante nunca vira zero: soma sem nenhum valor declarado
-  é NULL) e, no recorte `todas`, infraestrutura com/sem/sem-informação.
+  é NULL), infraestrutura com/sem/sem-informação e os agregados de
+  inclusão e educação especial (issue #12: matrículas de educação
+  especial no total, em classe comum e em classe exclusiva, por etapa,
+  somas pareadas com o denominador comparável, oferta de AEE e contexto
+  de acessibilidade entre as escolas com matrícula de educação
+  especial declarada — só agregados, nenhuma escola nomeada).
 - `ideb_municipio` e `rendimento_municipio`: as tabelas municipais da
   base completa, copiadas como estão (já são agregados por município).
 - `ideb_cobertura_municipio`: contagens de escolas com/sem IDEB
@@ -47,6 +52,11 @@ de aluno:
   agregado. Asset anterior às escolas que avançaram (sem o
   IDEB do ciclo anterior por escola) idem: a ferramenta declara a
   parcialidade e não calcula avanço nenhum a partir do agregado.
+  Asset anterior à inclusão (sem as colunas agregadas de educação
+  especial) também continua válido: a ferramenta de inclusão mantém
+  o denominador e o contexto de acessibilidade que o agregado antigo
+  já traz e declara as matrículas de educação especial
+  indisponíveis nessa base, sem estimar nada.
 - `metadados`: tipo da base, edições e proveniência, sem caminho local.
 
 Na primeira consulta sem base completa local, o servidor baixa o
@@ -125,6 +135,73 @@ _CAMPOS_ETAPA = {
 }
 _CAMPOS_SOMA = ("matriculas_total", "docentes", "turmas")
 
+# Itens de infraestrutura que o diretório já trazia desde a comparação
+# de escolas (issue #9). A lista é congelada de propósito: item novo
+# de infraestrutura (contexto de inclusão, issue #12) não pode fazer
+# asset anterior parecer anterior à comparação.
+ITENS_INFRA_COMPARACAO = (
+    "biblioteca", "laboratorio_informatica", "laboratorio_ciencias",
+    "quadra_esportes", "internet", "banda_larga", "agua_potavel",
+    "banheiro_acessivel", "acessibilidade_corrimao",
+    "acessibilidade_elevador", "acessibilidade_pisos_tateis",
+    "acessibilidade_vao_livre", "acessibilidade_rampas",
+    "acessibilidade_sinal_sonoro", "acessibilidade_sinal_tatil",
+    "acessibilidade_sinal_visual", "acessibilidade_inexistente",
+)
+ITENS_INFRA_INCLUSAO = (
+    "sala_recursos_aee", "classe_especial_exclusiva",
+    "material_pedagogico_educacao_especial",
+)
+# Contexto entre as escolas com matrícula de educação especial
+# declarada maior que zero (contagens agregadas, sem nomear escola).
+ITENS_CONTEXTO_INCLUSAO = (
+    *ITENS_INFRA_INCLUSAO, "banheiro_acessivel",
+    "acessibilidade_inexistente",
+)
+
+# Colunas agregadas de inclusão e educação especial (issue #12), além
+# das de COLUNAS_AGREGADO_ESCOLAS. Somas pareadas somam os dois lados
+# só das escolas que declararam os dois, para o percentual não
+# misturar conjuntos diferentes de escolas; soma sem nenhum valor
+# declarado é NULL, nunca zero, e escola sem declaração é contada.
+COLUNAS_AGREGADO_INCLUSAO = [
+    "incl_esp_soma", "incl_esp_escolas_sem", "incl_esp_escolas_com_alguma",
+    "incl_esp_pareado_soma", "incl_matriculas_total_pareado_soma",
+    "incl_esp_pareado_escolas",
+    "incl_classe_comum_soma", "incl_classe_comum_escolas_sem",
+    "incl_classe_exclusiva_soma", "incl_classe_exclusiva_escolas_sem",
+    "incl_classe_comum_pareado_soma",
+    "incl_classe_exclusiva_pareado_soma",
+    "incl_esp_pareado_cc_ce_soma", "incl_cc_ce_pareado_escolas",
+    "incl_docentes_esp_soma", "incl_docentes_esp_escolas_sem",
+    "incl_docentes_esp_escolas_com_algum",
+    "incl_docentes_esp_classe_comum_soma",
+    "incl_docentes_esp_classe_exclusiva_soma",
+    "incl_esp_pareado_docentes_soma", "incl_docentes_esp_pareado_soma",
+    "incl_docentes_pareado_escolas",
+    "incl_aee_nao_oferece", "incl_aee_oferece_nao_exclusivamente",
+    "incl_aee_oferece_exclusivamente", "incl_aee_sem_informacao",
+    "incl_com_esp_aee_oferece", "incl_com_esp_aee_nao_oferece",
+    "incl_com_esp_aee_sem_informacao",
+    *[
+        f"incl_com_esp_infra_{item}_{sufixo}"
+        for item in ITENS_CONTEXTO_INCLUSAO
+        for sufixo in ("com", "sem", "sem_informacao")
+    ],
+    *[
+        coluna
+        for etapa in ETAPAS_RECORTE
+        for coluna in (
+            f"incl_esp_{etapa}_soma",
+            f"incl_esp_{etapa}_escolas_sem",
+            f"incl_esp_{etapa}_escolas_com_alguma",
+            f"incl_esp_{etapa}_pareado_soma",
+            f"incl_matriculas_{etapa}_pareado_soma",
+            f"incl_esp_{etapa}_pareado_escolas",
+        )
+    ],
+]
+
 # Colunas agregadas de escolas_municipio, além da chave
 # (ano_censo, codigo_ibge, rede, etapa_recorte). `rede` vazia ('') é a
 # escola sem rede declarada na fonte.
@@ -139,6 +216,7 @@ COLUNAS_AGREGADO_ESCOLAS = [
         for item in COLUNAS_INFRAESTRUTURA
         for sufixo in ("com", "sem", "sem_informacao")
     ],
+    *COLUNAS_AGREGADO_INCLUSAO,
 ]
 
 _ESQUEMA_LEVE = """
@@ -209,8 +287,20 @@ CREATE TABLE escolas_busca (
 COLUNAS_BUSCA_COMPARACAO = (
     "docentes",
     "turmas",
-    *[f"infra_{item}" for item in COLUNAS_INFRAESTRUTURA],
+    *[f"infra_{item}" for item in ITENS_INFRA_COMPARACAO],
 )
+
+# Colunas do diretório com o contexto de inclusão (issue #12): sala de
+# recursos do AEE, classe especial exclusiva e material pedagógico da
+# educação especial declarados por escola, para a ficha e a comparação
+# mostrarem o item quando a base o traz. Asset anterior, sem estas
+# colunas, segue válido e o item sai da lista, sem virar "não tem".
+# As matrículas de educação especial por escola NÃO entram no
+# diretório: na base leve elas vivem só nos agregados por município.
+COLUNAS_BUSCA_INCLUSAO = tuple(
+    f"infra_{item}" for item in ITENS_INFRA_INCLUSAO
+)
+COLUNAS_BUSCA_EXTRA = COLUNAS_BUSCA_COMPARACAO + COLUNAS_BUSCA_INCLUSAO
 
 # Colunas do diretório com o IDEB divulgado no ciclo anterior ao mais
 # recente de cada escola/etapa (issue #10): é o par de ciclos que
@@ -304,7 +394,117 @@ def _metadados(conexao: sqlite3.Connection) -> dict[str, Any]:
         return {}
 
 
-def _expressoes_agregado() -> list[str]:
+def _expressoes_inclusao(colunas_origem: set[str]) -> list[str]:
+    """Expressões dos agregados de inclusão, na ordem das colunas.
+
+    Coluna ausente numa base completa antiga (anterior à issue #12)
+    entra como NULL em todas as expressões que a usam: o agregado
+    declara a lacuna em vez de somar zero inventado.
+    """
+    esp = "matriculas_educacao_especial"
+    comum = "matriculas_educacao_especial_classe_comum"
+    exclusiva = "matriculas_educacao_especial_classe_exclusiva"
+    docentes_esp = "docentes_educacao_especial"
+
+    def soma(campo: str, condicao: str = "") -> str:
+        if campo not in colunas_origem:
+            return "NULL"
+        if condicao:
+            return f"SUM(CASE WHEN {condicao} THEN {campo} END)"
+        return f"SUM({campo})"
+
+    def conta(condicao: str, campos: tuple[str, ...]) -> str:
+        if any(campo not in colunas_origem for campo in campos):
+            return "NULL"
+        return f"SUM(CASE WHEN {condicao} THEN 1 ELSE 0 END)"
+
+    expressoes = [
+        soma(esp),
+        conta(f"{esp} IS NULL", (esp,)),
+        conta(f"{esp} > 0", (esp,)),
+        soma(esp, f"{esp} IS NOT NULL AND matriculas_total IS NOT NULL"),
+        soma(
+            "matriculas_total",
+            f"{esp} IS NOT NULL AND matriculas_total IS NOT NULL",
+        ),
+        conta(
+            f"{esp} IS NOT NULL AND matriculas_total IS NOT NULL",
+            (esp, "matriculas_total"),
+        ),
+        soma(comum),
+        conta(f"{comum} IS NULL", (comum,)),
+        soma(exclusiva),
+        conta(f"{exclusiva} IS NULL", (exclusiva,)),
+    ]
+    pareado_cc_ce = (
+        f"{esp} IS NOT NULL AND {comum} IS NOT NULL "
+        f"AND {exclusiva} IS NOT NULL"
+    )
+    expressoes += [
+        soma(comum, pareado_cc_ce),
+        soma(exclusiva, pareado_cc_ce),
+        soma(esp, pareado_cc_ce),
+        conta(pareado_cc_ce, (esp, comum, exclusiva)),
+        soma(docentes_esp),
+        conta(f"{docentes_esp} IS NULL", (docentes_esp,)),
+        conta(f"{docentes_esp} > 0", (docentes_esp,)),
+        soma("docentes_educacao_especial_classe_comum"),
+        soma("docentes_educacao_especial_classe_exclusiva"),
+        soma(
+            esp,
+            f"{esp} IS NOT NULL AND {docentes_esp} IS NOT NULL",
+        ),
+        soma(
+            docentes_esp,
+            f"{esp} IS NOT NULL AND {docentes_esp} IS NOT NULL",
+        ),
+        conta(
+            f"{esp} IS NOT NULL AND {docentes_esp} IS NOT NULL",
+            (esp, docentes_esp),
+        ),
+        conta("aee_oferta_codigo = 0", ("aee_oferta_codigo",)),
+        conta("aee_oferta_codigo = 1", ("aee_oferta_codigo",)),
+        conta("aee_oferta_codigo = 2", ("aee_oferta_codigo",)),
+        conta("aee_oferta_codigo IS NULL", ("aee_oferta_codigo",)),
+        conta(
+            f"{esp} > 0 AND aee_oferta_codigo IN (1, 2)",
+            (esp, "aee_oferta_codigo"),
+        ),
+        conta(
+            f"{esp} > 0 AND aee_oferta_codigo = 0",
+            (esp, "aee_oferta_codigo"),
+        ),
+        conta(
+            f"{esp} > 0 AND aee_oferta_codigo IS NULL",
+            (esp, "aee_oferta_codigo"),
+        ),
+    ]
+    for item in ITENS_CONTEXTO_INCLUSAO:
+        coluna = f"infra_{item}"
+        expressoes += [
+            conta(f"{esp} > 0 AND {coluna} = 1", (esp, coluna)),
+            conta(f"{esp} > 0 AND {coluna} = 0", (esp, coluna)),
+            conta(f"{esp} > 0 AND {coluna} IS NULL", (esp, coluna)),
+        ]
+    for etapa in ETAPAS_RECORTE:
+        campo_esp = f"matriculas_educacao_especial_{etapa}"
+        campo_matriculas = _CAMPOS_ETAPA[etapa]
+        pareado = (
+            f"{campo_esp} IS NOT NULL AND {campo_matriculas} IS NOT NULL"
+        )
+        expressoes += [
+            soma(campo_esp),
+            conta(f"{campo_esp} IS NULL", (campo_esp,)),
+            conta(f"{campo_esp} > 0", (campo_esp,)),
+            soma(campo_esp, pareado),
+            soma(campo_matriculas, pareado),
+            conta(pareado, (campo_esp, campo_matriculas)),
+        ]
+    assert len(expressoes) == len(COLUNAS_AGREGADO_INCLUSAO)
+    return expressoes
+
+
+def _expressoes_agregado(colunas_origem: set[str] | None = None) -> list[str]:
     expressoes = ["COUNT(*)"]
     # SUM ignora NULL e devolve NULL sem nenhum valor declarado:
     # faltante continua faltante, nunca vira zero.
@@ -323,11 +523,17 @@ def _expressoes_agregado() -> list[str]:
         )
     for item in COLUNAS_INFRAESTRUTURA:
         coluna = f"infra_{item}"
+        if colunas_origem is not None and coluna not in colunas_origem:
+            # Item de infraestrutura posterior à base de origem
+            # (contexto de inclusão): agregado NULL, nunca zero.
+            expressoes += ["NULL", "NULL", "NULL"]
+            continue
         expressoes += [
             f"SUM(CASE WHEN {coluna} = 1 THEN 1 ELSE 0 END)",
             f"SUM(CASE WHEN {coluna} = 0 THEN 1 ELSE 0 END)",
             f"SUM(CASE WHEN {coluna} IS NULL THEN 1 ELSE 0 END)",
         ]
+    expressoes += _expressoes_inclusao(colunas_origem or set())
     return expressoes
 
 
@@ -335,7 +541,10 @@ def _agregar_escolas(
     origem: sqlite3.Connection, destino: sqlite3.Connection
 ) -> int:
     """Agrega escolas em atividade por município/rede/recorte de etapa."""
-    expressoes = ", ".join(_expressoes_agregado())
+    colunas_origem = {
+        linha[1] for linha in origem.execute("PRAGMA table_info(escolas)")
+    }
+    expressoes = ", ".join(_expressoes_agregado(colunas_origem))
     colunas = ", ".join(COLUNAS_AGREGADO_ESCOLAS)
     marcadores = ", ".join("?" for _ in range(4 + len(COLUNAS_AGREGADO_ESCOLAS)))
     total = 0
@@ -426,7 +635,7 @@ def _gerar_diretorio_busca(
     }
     campos_comparacao = [
         coluna if coluna in colunas_origem else f"NULL AS {coluna}"
-        for coluna in COLUNAS_BUSCA_COMPARACAO
+        for coluna in COLUNAS_BUSCA_EXTRA
     ]
     linhas = origem.execute(
         "SELECT codigo_inep, nome, codigo_ibge, municipio, uf, rede, "
@@ -460,14 +669,14 @@ def _gerar_diretorio_busca(
     marcadores = ", ".join(
         "?"
         for _ in range(
-            4 + 5 + len(campos_matricula) + len(COLUNAS_BUSCA_COMPARACAO) + 12
+            4 + 5 + len(campos_matricula) + len(COLUNAS_BUSCA_EXTRA) + 12
         )
     )
     destino.executemany(
         "INSERT INTO escolas_busca (ano_censo, codigo_inep, nome, "
         "nome_normalizado, codigo_ibge, municipio, uf, rede, "
         f"localizacao, {', '.join(campos_matricula)}, "
-        f"{', '.join(COLUNAS_BUSCA_COMPARACAO)}, "
+        f"{', '.join(COLUNAS_BUSCA_EXTRA)}, "
         "ideb_anos_iniciais, ideb_anos_iniciais_ano, "
         "ideb_anos_iniciais_anterior, "
         "ideb_anos_iniciais_anterior_ano, "

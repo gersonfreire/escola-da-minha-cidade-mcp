@@ -14,6 +14,24 @@ School Census (Censo Escolar) and IDEB results by school, school network
 and municipality. An independent, unofficial project, not affiliated with
 INEP.
 
+> **On main, not yet released** — inclusion and special
+> education in the city (`inclusao_educacao_especial_cidade`,
+> #12) and a visual city panel as an MCP App with a complete
+> text fallback (#14): special-education enrollments and
+> specialized educational support (AEE) only as aggregates by
+> city/network/stage, with a paired denominator, coverage,
+> declared accessibility, a card of up to 700 characters and a
+> guide for families and the school council — naming no student
+> or school, with no diagnosis, no list of "inclusive" schools
+> and no enrollment recommendation. The panel reads the city
+> x-ray, the essential items and inclusion without computing
+> any new number, with source, denominator and limits visible;
+> clients without MCP Apps get the same answer as text. The
+> code on main has seventeen tools and eight prompts; the
+> published version remains 0.16.0 below, with sixteen and
+> seven, until the next weekly release, which must attach the
+> new light asset with the inclusion aggregates.
+>
 > **Version 0.16.0 (2027-01-01)** — release on GitHub, PyPI
 > (`escola-da-minha-cidade-mcp`) and the official MCP server
 > registry, with the `tamanho_das_turmas_cidade` tool (#15):

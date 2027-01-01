@@ -8,8 +8,18 @@ projetos irmãos. A fila é renumerada conforme os itens concluem.
 | Prioridade | Item | Tipo | Valor | Complexidade |
 |---|---|---|---|---|
 | 1 | Endpoint hospedado de demonstração, somente leitura (#13): código do modo demonstração pronto, testado e publicado na 0.15.0 (sem chave, base leve pré-provisionada, limite de 30/min por origem, teto de 50.000/mês, decisão em `docs/demonstracao.md`), **sem hospedagem nem custo contratado**; falta só a decisão de hospedar (provedor, valor e teto mensal em reais) | decisão/operação | 5/5 | 4/5 |
-| 2 | Inclusão e educação especial na minha cidade (#12): matrículas de educação especial e atendimento educacional especializado agregados por cidade/rede/etapa, com denominador, cobertura e acessibilidade quando a fonte declarar; exige validar e ingerir colunas da fonte ainda não lidas pelo pipeline | ferramenta | 5/5 | 3/5 |
-| 3 | Painel visual da cidade, MCP App com fallback textual (#14): replicar o padrão do Preço na Bomba para o raio-x/comparação, sem calcular número novo | atratividade | 4/5 | 3/5 |
+
+Inclusão e educação especial na cidade (#12, valor 5/5,
+complexidade 3/5) e o painel visual da cidade como MCP App com
+fallback textual (#14, valor 4/5, complexidade 3/5) estão
+implementados na main, ainda sem release: dezessete ferramentas
+e oito roteiros no código, contra dezesseis e sete na versão
+publicada 0.16.0. A próxima release semanal precisa anexar o
+asset leve novo com os agregados de inclusão por
+município/rede/etapa (matrículas de educação especial por
+escola fora do diretório leve) e só então as issues #12 e #14
+fecham. O painel ainda não foi provado em cliente MCP Apps
+real — limitação declarada, com fallback textual completo.
 
 O tamanho das turmas na cidade (#15, valor 5/5,
 complexidade 3/5) foi publicado na 0.16.0 — dezesseis

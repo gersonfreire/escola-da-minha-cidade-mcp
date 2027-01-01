@@ -1,6 +1,6 @@
 """Servidor MCP das escolas e do IDEB da cidade (dados abertos do INEP).
 
-Dezesseis ferramentas sobre a base local — completa, gerada pelo pipeline
+Dezessete ferramentas sobre a base local — completa, gerada pelo pipeline
 de ingestão (`escola-da-minha-cidade-atualizar`), ou leve por
 município com diretório de busca por nome, baixada uma única vez na
 primeira consulta sem base completa (`base_leve.py`, docs/base-leve.md):
@@ -12,7 +12,10 @@ sem ranking), escolas sem itens essenciais declarados na cidade
 (lista citável com denominador, sem declaração separada de
 'não tem'), tamanho das turmas na cidade (distribuição entre escolas
 da média de alunos por turma, com mediana, faixas e denominador),
-IDEB da cidade, evolução do IDEB entre ciclos, rendimento
+inclusão e educação especial na cidade (matrículas de educação
+especial em classe comum e exclusiva, AEE e acessibilidade, só
+agregados com denominador), IDEB da cidade, evolução do IDEB entre
+ciclos, rendimento
 escolar da cidade, infraestrutura escolar, raio-x da educação da cidade, comparar a
 educação entre cidades, pressão por vagas da cidade, caminho do aluno
 na cidade e cobertura/metodologia. Transportes: stdio (padrão, clientes
@@ -22,7 +25,10 @@ resource server de um emissor externo, sem contas nem cobrança) e modo
 demonstração público somente leitura opcional (`demonstracao.py`: sem
 chave, base leve pré-provisionada, limite de taxa por origem e teto
 mensal; decisão e limites em `docs/demonstracao.md` — nenhum endpoint
-é hospedado por este código). Nada aqui inventa
+é hospedado por este código) e painel visual interativo MCP App
+opcional (`painel.py`: recurso `ui://` autocontido para o raio-x, os
+itens essenciais e a inclusão, lendo os mesmos campos da resposta
+textual, que continua completa sem suporte ao painel). Nada aqui inventa
 dado: sem base e sem download da leve, a resposta diz isso e instrui
 como gerar; toda resposta declara qual base respondeu.
 """
@@ -46,6 +52,7 @@ from . import (
     consultas,
     demonstracao,
     exportacao,
+    painel,
     roteiros,
     servidor_http,
 )
@@ -60,7 +67,7 @@ Ferramentas: escolas_da_cidade, ficha_da_escola,
 buscar_escola_por_nome, comparar_escolas_da_familia,
 escolas_que_avancaram_cidade,
 escolas_sem_itens_essenciais_cidade, tamanho_das_turmas_cidade,
-ideb_da_cidade,
+inclusao_educacao_especial_cidade, ideb_da_cidade,
 evolucao_ideb_cidade, rendimento_escolar_cidade, infraestrutura_escolar,
 raio_x_educacao_cidade, comparar_educacao_cidades,
 pressao_por_vagas_cidade, caminho_do_aluno_cidade e
@@ -109,6 +116,25 @@ por etapa nem por turno e que matrícula por turma não é vaga livre,
 sem ranking nem recomendação de matrícula. Evolução entre anos só
 quando a resposta a trouxer; termine com o roteiro de perguntas
 para famílias e conselho e o cartão compartilhável como vieram.
+Quem pergunta por inclusão usa inclusao_educacao_especial_cidade:
+apresente só os agregados declarados (matrículas de educação
+especial no total, em classe comum e em classe exclusiva, por rede
+e por etapa, com denominador pareado e cobertura de declaração),
+a oferta de AEE declarada — inclusive entre as escolas com alguma
+matrícula de educação especial —, docentes e o contexto de
+acessibilidade com denominador, sem identificar aluno nem escola,
+sem lista de escolas "inclusivas", sem diagnóstico, ranking nem
+recomendação de matrícula; AEE declarado não garante vaga nem
+atendimento. Termine com o roteiro de perguntas para famílias e
+conselho e o cartão compartilhável como vieram; parcialidade de
+asset leve anterior é dita com o motivo, sem estimar matrícula.
+O raio-x, os itens essenciais e a inclusão mostram um painel
+interativo na conversa em clientes com suporte a MCP Apps
+(seletores de cidade/UF, rede e etapa, IDEB com cobertura,
+infraestrutura e itens com denominador e os agregados de
+inclusão, com botão de copiar o cartão textual quando a resposta
+o traz); sem suporte ao painel, a resposta textual continua
+completa — apresente-a como sempre, sem prometer o painel.
 
 Limitações que valem desde já:
 - ENEM por escola/cidade não existe como divulgação oficial desde 2015 e
@@ -436,10 +462,11 @@ def escolas_que_avancaram_cidade(
         "internet, água potável e acessibilidade), separadas das "
         "sem declaração, por rede e etapa: universo, declararam, "
         "sem o item e cobertura, sem ranking, cartão e roteiro "
-        "de cobrança. Sem declaração nunca é 'não tem'. Aceita "
-        "formato='markdown' ou 'csv'."
+        "de cobrança. Sem declaração nunca é 'não tem'. Painel visual "
+        "em clientes MCP Apps. Aceita formato='markdown' ou 'csv'."
     ),
     annotations=LEITURA,
+    meta=painel.META_FERRAMENTA_PAINEL,
 )
 @_com_formato("escolas_sem_itens_essenciais_cidade")
 def escolas_sem_itens_essenciais_cidade(
@@ -480,6 +507,34 @@ def tamanho_das_turmas_cidade(
 ) -> dict[str, Any]:
     """Tamanho das turmas na cidade, com bloco `fonte`."""
     return consultas.tamanho_das_turmas_cidade(
+        cidade, uf, codigo_ibge, rede, etapa
+    )
+
+
+@mcp.tool(
+    title="Inclusão e educação especial na cidade",
+    description=(
+        "Matrículas de educação especial declaradas no Censo, em "
+        "classe comum e exclusiva, por rede e etapa, com denominador "
+        "pareado e cobertura, oferta de AEE, docentes e "
+        "acessibilidade, só agregados, cartão e roteiro para "
+        "famílias e conselho. Sem lista de escolas 'inclusivas' nem "
+        "ranking. Painel visual em clientes MCP Apps. Aceita "
+        "formato='markdown' ou 'csv'."
+    ),
+    annotations=LEITURA,
+    meta=painel.META_FERRAMENTA_PAINEL,
+)
+@_com_formato("inclusao_educacao_especial_cidade")
+def inclusao_educacao_especial_cidade(
+    cidade: str = "",
+    uf: str = "",
+    codigo_ibge: str = "",
+    rede: str = "",
+    etapa: str = "",
+) -> dict[str, Any]:
+    """Inclusão e educação especial na cidade, com bloco `fonte`."""
+    return consultas.inclusao_educacao_especial_cidade(
         cidade, uf, codigo_ibge, rede, etapa
     )
 
@@ -537,9 +592,11 @@ def infraestrutura_escolar(
         "atividade por rede e etapa, matrículas, docentes e turmas, IDEB "
         "por etapa e rede com cobertura, e infraestrutura com denominador "
         "explícito. Anos do Censo e do IDEB declarados, sem ranking. "
-        "Aceita formato='markdown' ou 'csv'."
+        "Painel visual em clientes MCP Apps. Aceita "
+        "formato='markdown' ou 'csv'."
     ),
     annotations=LEITURA,
+    meta=painel.META_FERRAMENTA_PAINEL,
 )
 @_com_formato("raio_x_educacao_cidade")
 def raio_x_educacao_cidade(
@@ -695,6 +752,34 @@ def cobertura_e_metodologia() -> dict[str, Any]:
     return consultas.cobertura_e_metodologia()
 
 
+# ------------------------------------------------- painel visual (MCP App)
+
+
+@mcp.resource(
+    painel.URI_PAINEL,
+    name="painel_da_cidade_visual",
+    title="Painel visual da cidade",
+    description=(
+        "Painel interativo do raio-x da educação, dos itens "
+        "essenciais e da inclusão e educação especial da cidade "
+        "(MCP Apps): seletores de cidade/UF, rede e etapa, IDEB "
+        "com ano e cobertura, infraestrutura e itens essenciais "
+        "com percentual e denominador, agregados de educação "
+        "especial com AEE e acessibilidade, e botão de copiar o "
+        "cartão textual quando a resposta o traz. Lê os mesmos "
+        "números das ferramentas raio_x_educacao_cidade, "
+        "escolas_sem_itens_essenciais_cidade e "
+        "inclusao_educacao_especial_cidade, sem calcular número "
+        "novo; sem suporte ao painel, a resposta textual continua "
+        "completa."
+    ),
+    mime_type=painel.MIME_PAINEL,
+    meta=painel.META_RECURSO_PAINEL,
+)
+def painel_da_cidade() -> str:
+    return painel.html_painel(__version__)
+
+
 # ---------------------------------------------------------------- roteiros
 
 
@@ -768,6 +853,19 @@ def roteiro_escolas_sem_itens_essenciais(
 )
 def roteiro_tamanho_das_turmas(cidade: str, uf: str = "") -> str:
     return roteiros.tamanho_das_turmas_na_cidade(cidade, uf)
+
+
+@mcp.prompt(
+    name="inclusao_educacao_especial_na_cidade",
+    title="Inclusão e educação especial na cidade",
+    description=(
+        "Matrículas de educação especial, classe comum e exclusiva, "
+        "AEE e acessibilidade, só agregados com denominador, cartão "
+        "e roteiro para famílias e conselho."
+    ),
+)
+def roteiro_inclusao(cidade: str, uf: str = "") -> str:
+    return roteiros.inclusao_educacao_especial_na_cidade(cidade, uf)
 
 
 @mcp.prompt(

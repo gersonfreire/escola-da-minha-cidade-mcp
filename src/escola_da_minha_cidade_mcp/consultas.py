@@ -1,6 +1,6 @@
 """Consultas sobre a base local: completa do pipeline ou leve.
 
-Dezesseis ferramentas: escolas da cidade, ficha da escola, busca
+Dezessete ferramentas: escolas da cidade, ficha da escola, busca
 nacional por nome da escola, comparar escolas pelo nome com roteiro
 de visita para famílias, escolas que mais avançaram na cidade entre
 os dois ciclos mais recentes do IDEB (com cobertura, denominador e
@@ -8,7 +8,9 @@ contexto, sem ranking), escolas sem itens essenciais declarados na
 cidade (lista citável com denominador, sem declaração separada de
 'não tem'), tamanho das turmas na cidade (distribuição entre escolas
 da média de alunos por turma, com mediana, faixas e denominador),
-IDEB da cidade,
+inclusão e educação especial na cidade (matrículas de educação
+especial em classe comum e exclusiva, AEE e acessibilidade, só
+agregados com denominador), IDEB da cidade,
 evolução do IDEB entre ciclos, rendimento escolar da cidade
 (aprovação, reprovação e abandono), infraestrutura escolar, raio-x da
 educação da cidade (combinada), comparar a educação entre cidades,
@@ -74,6 +76,11 @@ ROTULOS_INFRAESTRUTURA = {
     "acessibilidade_sinal_tatil": "Acessibilidade — sinalização tátil",
     "acessibilidade_sinal_visual": "Acessibilidade — sinalização visual",
     "acessibilidade_inexistente": "Sem nenhum recurso de acessibilidade listado",
+    "sala_recursos_aee": "Sala de recursos multifuncionais para o AEE",
+    "classe_especial_exclusiva": "Classe especial exclusiva",
+    "material_pedagogico_educacao_especial": (
+        "Materiais pedagógicos para a educação especial"
+    ),
 }
 LIMITE_MAXIMO = 200
 
@@ -910,6 +917,7 @@ def ficha_da_escola(
                         else bool(escola[f"infra_{item}"])
                     )
                     for item in COLUNAS_INFRAESTRUTURA
+                    if f"infra_{item}" in escola
                 },
             },
             "ideb": ideb,
@@ -1023,7 +1031,7 @@ def _candidatas_busca(
     colunas_escola = base.colunas("escolas")
     campos_comparacao = [
         coluna
-        for coluna in base_leve.COLUNAS_BUSCA_COMPARACAO
+        for coluna in base_leve.COLUNAS_BUSCA_EXTRA
         if coluna in colunas_escola
     ]
     colunas = [
@@ -1640,7 +1648,9 @@ def _disponibilidade_comparacao(base: _Base) -> tuple[bool, bool]:
     else:
         colunas = base.colunas("escolas")
     infraestrutura = all(
-        f"infra_{item}" in colunas for item in COLUNAS_INFRAESTRUTURA
+        coluna in colunas
+        for coluna in base_leve.COLUNAS_BUSCA_COMPARACAO
+        if coluna.startswith("infra_")
     )
     pressao = {"docentes", "turmas"} <= colunas
     return infraestrutura, pressao
@@ -1813,6 +1823,10 @@ def _quadro_escola_familia(
     if infraestrutura_disponivel:
         itens: dict[str, Any] = {}
         for item in COLUNAS_INFRAESTRUTURA:
+            if f"infra_{item}" not in escola:
+                # Item posterior à base que respondeu (contexto de
+                # inclusão): fora da lista, sem virar "não tem".
+                continue
             valor = escola.get(f"infra_{item}")
             itens[item] = {
                 "rotulo": ROTULOS_INFRAESTRUTURA[item],
@@ -5755,6 +5769,1191 @@ def tamanho_das_turmas_cidade(
     )
 
 
+
+# ---------------------------------------------------------------- inclusão
+
+# Inclusão e educação especial na cidade (issue #12). Só agregados:
+# matrículas de educação especial (alunos com alguma deficiência,
+# transtorno do espectro autista ou altas habilidades/superdotação,
+# na definição da fonte) no total, em classes comuns do ensino
+# regular/EJA e em classes exclusivas, por rede e por etapa, com o
+# denominador comparável pareado (só escolas que declararam os dois
+# lados), oferta de atendimento educacional especializado (AEE)
+# declarada e contexto de acessibilidade quando a fonte declara.
+# Nenhuma escola é nomeada nem classificada como "inclusiva" e
+# nenhum aluno é identificado; ausência nunca vira zero.
+_LIMIAR_COBERTURA_INCLUSAO = 50.0
+_ITENS_CONTEXTO_INCLUSAO = (
+    "sala_recursos_aee",
+    "classe_especial_exclusiva",
+    "material_pedagogico_educacao_especial",
+    "banheiro_acessivel",
+    "acessibilidade_inexistente",
+    "acessibilidade_rampas",
+    "acessibilidade_elevador",
+    "acessibilidade_pisos_tateis",
+    "acessibilidade_vao_livre",
+    "acessibilidade_corrimao",
+    "acessibilidade_sinal_sonoro",
+    "acessibilidade_sinal_tatil",
+    "acessibilidade_sinal_visual",
+)
+
+
+def _contagens_inclusao_linhas(
+    escolas: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Contagens agregadas de inclusão das escolas em atividade.
+
+    Mesmo desenho das colunas agregadas da base leve
+    (`base_leve.COLUNAS_AGREGADO_INCLUSAO`), para os números da base
+    completa e da leve serem os mesmos: somas pareadas só das
+    escolas que declararam os dois lados, soma sem nenhum valor
+    declarado é None e escola sem declaração é contada à parte.
+    """
+    esp = "matriculas_educacao_especial"
+    comum = "matriculas_educacao_especial_classe_comum"
+    exclusiva = "matriculas_educacao_especial_classe_exclusiva"
+    docentes_esp = "docentes_educacao_especial"
+
+    def soma(campo: str, condicao: Callable[[dict[str, Any]], bool] | None = None) -> int | None:
+        valores = [
+            e[campo]
+            for e in escolas
+            if e.get(campo) is not None and (condicao is None or condicao(e))
+        ]
+        return sum(valores) if valores else None
+
+    def conta(condicao: Callable[[dict[str, Any]], bool]) -> int:
+        return sum(1 for e in escolas if condicao(e))
+
+    def declarado(*campos: str) -> Callable[[dict[str, Any]], bool]:
+        return lambda e: all(e.get(campo) is not None for campo in campos)
+
+    pareado_cc_ce = declarado(esp, comum, exclusiva)
+    contagens: dict[str, Any] = {
+        "incl_esp_soma": soma(esp),
+        "incl_esp_escolas_sem": conta(lambda e: e.get(esp) is None),
+        "incl_esp_escolas_com_alguma": conta(lambda e: (e.get(esp) or 0) > 0),
+        "incl_esp_pareado_soma": soma(esp, declarado(esp, "matriculas_total")),
+        "incl_matriculas_total_pareado_soma": soma(
+            "matriculas_total", declarado(esp, "matriculas_total")
+        ),
+        "incl_esp_pareado_escolas": conta(declarado(esp, "matriculas_total")),
+        "incl_classe_comum_soma": soma(comum),
+        "incl_classe_comum_escolas_sem": conta(lambda e: e.get(comum) is None),
+        "incl_classe_exclusiva_soma": soma(exclusiva),
+        "incl_classe_exclusiva_escolas_sem": conta(
+            lambda e: e.get(exclusiva) is None
+        ),
+        "incl_classe_comum_pareado_soma": soma(comum, pareado_cc_ce),
+        "incl_classe_exclusiva_pareado_soma": soma(exclusiva, pareado_cc_ce),
+        "incl_esp_pareado_cc_ce_soma": soma(esp, pareado_cc_ce),
+        "incl_cc_ce_pareado_escolas": conta(pareado_cc_ce),
+        "incl_docentes_esp_soma": soma(docentes_esp),
+        "incl_docentes_esp_escolas_sem": conta(
+            lambda e: e.get(docentes_esp) is None
+        ),
+        "incl_docentes_esp_escolas_com_algum": conta(
+            lambda e: (e.get(docentes_esp) or 0) > 0
+        ),
+        "incl_docentes_esp_classe_comum_soma": soma(
+            "docentes_educacao_especial_classe_comum"
+        ),
+        "incl_docentes_esp_classe_exclusiva_soma": soma(
+            "docentes_educacao_especial_classe_exclusiva"
+        ),
+        "incl_esp_pareado_docentes_soma": soma(
+            esp, declarado(esp, docentes_esp)
+        ),
+        "incl_docentes_esp_pareado_soma": soma(
+            docentes_esp, declarado(esp, docentes_esp)
+        ),
+        "incl_docentes_pareado_escolas": conta(declarado(esp, docentes_esp)),
+        "incl_aee_nao_oferece": conta(lambda e: e.get("aee_oferta_codigo") == 0),
+        "incl_aee_oferece_nao_exclusivamente": conta(
+            lambda e: e.get("aee_oferta_codigo") == 1
+        ),
+        "incl_aee_oferece_exclusivamente": conta(
+            lambda e: e.get("aee_oferta_codigo") == 2
+        ),
+        "incl_aee_sem_informacao": conta(
+            lambda e: e.get("aee_oferta_codigo") is None
+        ),
+        "incl_com_esp_aee_oferece": conta(
+            lambda e: (e.get(esp) or 0) > 0
+            and e.get("aee_oferta_codigo") in (1, 2)
+        ),
+        "incl_com_esp_aee_nao_oferece": conta(
+            lambda e: (e.get(esp) or 0) > 0
+            and e.get("aee_oferta_codigo") == 0
+        ),
+        "incl_com_esp_aee_sem_informacao": conta(
+            lambda e: (e.get(esp) or 0) > 0
+            and e.get("aee_oferta_codigo") is None
+        ),
+    }
+    for item in base_leve.ITENS_CONTEXTO_INCLUSAO:
+        coluna = f"infra_{item}"
+        contagens[f"incl_com_esp_infra_{item}_com"] = conta(
+            lambda e, c=coluna: (e.get(esp) or 0) > 0 and e.get(c) == 1
+        )
+        contagens[f"incl_com_esp_infra_{item}_sem"] = conta(
+            lambda e, c=coluna: (e.get(esp) or 0) > 0 and e.get(c) == 0
+        )
+        contagens[f"incl_com_esp_infra_{item}_sem_informacao"] = conta(
+            lambda e, c=coluna: (e.get(esp) or 0) > 0 and e.get(c) is None
+        )
+    for etapa, (_rotulo, campo_matriculas) in ETAPAS.items():
+        campo_esp = f"matriculas_educacao_especial_{etapa}"
+        pareado = declarado(campo_esp, campo_matriculas)
+        contagens[f"incl_esp_{etapa}_soma"] = soma(campo_esp)
+        contagens[f"incl_esp_{etapa}_escolas_sem"] = conta(
+            lambda e, c=campo_esp: e.get(c) is None
+        )
+        contagens[f"incl_esp_{etapa}_escolas_com_alguma"] = conta(
+            lambda e, c=campo_esp: (e.get(c) or 0) > 0
+        )
+        contagens[f"incl_esp_{etapa}_pareado_soma"] = soma(campo_esp, pareado)
+        contagens[f"incl_matriculas_{etapa}_pareado_soma"] = soma(
+            campo_matriculas, pareado
+        )
+        contagens[f"incl_esp_{etapa}_pareado_escolas"] = conta(pareado)
+    # Contexto de acessibilidade do recorte inteiro, no mesmo desenho
+    # do agregado leve (com/sem/sem-informação por item).
+    for item in _ITENS_CONTEXTO_INCLUSAO:
+        coluna = f"infra_{item}"
+        contagens[f"infra_{item}_com"] = conta(lambda e, c=coluna: e.get(c) == 1)
+        contagens[f"infra_{item}_sem"] = conta(lambda e, c=coluna: e.get(c) == 0)
+        contagens[f"infra_{item}_sem_informacao"] = conta(
+            lambda e, c=coluna: e.get(c) is None
+        )
+    return contagens
+
+
+def _contagens_inclusao_agregado(
+    linhas: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Soma as colunas agregadas da base leve, faltante preservado.
+
+    Coluna ausente no asset antigo ou soma sem nenhum valor declarado
+    é None — indisponível declarado, nunca zero.
+    """
+    contagens: dict[str, Any] = {}
+    for coluna in base_leve.COLUNAS_AGREGADO_INCLUSAO:
+        contagens[coluna] = _soma_agregada(linhas, coluna) if linhas else None
+    for item in _ITENS_CONTEXTO_INCLUSAO:
+        for sufixo in ("com", "sem", "sem_informacao"):
+            coluna = f"infra_{item}_{sufixo}"
+            contagens[coluna] = (
+                _soma_agregada(linhas, coluna)
+                if linhas and all(coluna in linha for linha in linhas)
+                else None
+            )
+    return contagens
+
+
+def _contexto_inclusao(
+    contagens: dict[str, Any], *, entre_com_esp: bool = False
+) -> list[dict[str, Any]]:
+    """Itens de acessibilidade/AEE com denominador, do agregado."""
+    itens = []
+    nomes = (
+        base_leve.ITENS_CONTEXTO_INCLUSAO
+        if entre_com_esp
+        else _ITENS_CONTEXTO_INCLUSAO
+    )
+    for item in nomes:
+        prefixo = (
+            f"incl_com_esp_infra_{item}" if entre_com_esp else f"infra_{item}"
+        )
+        com = contagens.get(f"{prefixo}_com")
+        sem = contagens.get(f"{prefixo}_sem")
+        sem_informacao = contagens.get(f"{prefixo}_sem_informacao")
+        disponivel = com is not None and sem is not None
+        denominador = (com + sem) if disponivel else None
+        itens.append(
+            {
+                "item": item,
+                "rotulo": ROTULOS_INFRAESTRUTURA[item],
+                "disponivel_na_base": disponivel,
+                "escolas_com": com if disponivel else None,
+                "escolas_sem": sem if disponivel else None,
+                "sem_informacao": sem_informacao if disponivel else None,
+                "denominador": denominador,
+                "percentual": (
+                    _percentual(com, denominador)
+                    if disponivel and denominador
+                    else None
+                ),
+            }
+        )
+    return itens
+
+
+def _resumo_inclusao(
+    grupo: str,
+    universo: int,
+    contagens: dict[str, Any],
+    ano_censo: int,
+) -> dict[str, Any]:
+    """Resumo de inclusão de um recorte, só com agregados declarados."""
+    sem_declaracao = contagens.get("incl_esp_escolas_sem")
+    disponivel = sem_declaracao is not None or not universo
+    declaradas = (
+        universo - sem_declaracao if sem_declaracao is not None else None
+    )
+    cobertura = (
+        _percentual(declaradas, universo) if declaradas is not None else None
+    )
+    com_alguma = contagens.get("incl_esp_escolas_com_alguma")
+    esp_pareado = contagens.get("incl_esp_pareado_soma")
+    total_pareado = contagens.get("incl_matriculas_total_pareado_soma")
+    comum_pareado = contagens.get("incl_classe_comum_pareado_soma")
+    exclusiva_pareado = contagens.get("incl_classe_exclusiva_pareado_soma")
+    esp_cc_ce_pareado = contagens.get("incl_esp_pareado_cc_ce_soma")
+    soma_cc_ce = (
+        comum_pareado + exclusiva_pareado
+        if comum_pareado is not None and exclusiva_pareado is not None
+        else None
+    )
+    aee_nao = contagens.get("incl_aee_nao_oferece")
+    aee_nao_exclusivo = contagens.get("incl_aee_oferece_nao_exclusivamente")
+    aee_exclusivo = contagens.get("incl_aee_oferece_exclusivamente")
+    aee_sem = contagens.get("incl_aee_sem_informacao")
+    aee_oferece = (
+        aee_nao_exclusivo + aee_exclusivo
+        if aee_nao_exclusivo is not None and aee_exclusivo is not None
+        else None
+    )
+    aee_denominador = (
+        aee_oferece + aee_nao
+        if aee_oferece is not None and aee_nao is not None
+        else None
+    )
+    com_esp_aee_oferece = contagens.get("incl_com_esp_aee_oferece")
+    com_esp_aee_nao = contagens.get("incl_com_esp_aee_nao_oferece")
+    com_esp_aee_sem = contagens.get("incl_com_esp_aee_sem_informacao")
+    com_esp_aee_denominador = (
+        com_esp_aee_oferece + com_esp_aee_nao
+        if com_esp_aee_oferece is not None and com_esp_aee_nao is not None
+        else None
+    )
+    docentes_esp = contagens.get("incl_docentes_esp_soma")
+    esp_pareado_docentes = contagens.get("incl_esp_pareado_docentes_soma")
+    docentes_pareado = contagens.get("incl_docentes_esp_pareado_soma")
+    resumo: dict[str, Any] = {
+        "grupo": grupo,
+        "ano_censo": ano_censo,
+        "disponivel": disponivel,
+        "universo_escolas": universo,
+        "escolas_com_matriculas_educacao_especial_declaradas": declaradas,
+        "escolas_sem_declaracao_matriculas_educacao_especial": sem_declaracao,
+        "cobertura_declaracao_percentual": cobertura,
+        "abaixo_do_limiar_cobertura": bool(
+            cobertura is not None and cobertura < _LIMIAR_COBERTURA_INCLUSAO
+        ),
+        "escolas_com_alguma_matricula_educacao_especial": com_alguma,
+        "percentual_escolas_com_alguma_matricula_educacao_especial": (
+            _percentual(com_alguma, declaradas)
+            if com_alguma is not None and declaradas
+            else None
+        ),
+        "denominador_escolas_declaradas": declaradas,
+        "matriculas_educacao_especial": contagens.get("incl_esp_soma"),
+        "matriculas_educacao_especial_pareado": esp_pareado,
+        "matriculas_total_pareado": total_pareado,
+        "escolas_pareado_total": contagens.get("incl_esp_pareado_escolas"),
+        "percentual_educacao_especial_sobre_total_pareado": (
+            _percentual(esp_pareado, total_pareado)
+            if esp_pareado is not None and total_pareado
+            else None
+        ),
+        "classe_comum": {
+            "matriculas": contagens.get("incl_classe_comum_soma"),
+            "escolas_sem_declaracao": contagens.get(
+                "incl_classe_comum_escolas_sem"
+            ),
+            "matriculas_pareado": comum_pareado,
+            "percentual_sobre_classe_comum_mais_exclusiva_pareado": (
+                _percentual(comum_pareado, soma_cc_ce)
+                if comum_pareado is not None and soma_cc_ce
+                else None
+            ),
+        },
+        "classe_exclusiva": {
+            "matriculas": contagens.get("incl_classe_exclusiva_soma"),
+            "escolas_sem_declaracao": contagens.get(
+                "incl_classe_exclusiva_escolas_sem"
+            ),
+            "matriculas_pareado": exclusiva_pareado,
+            "percentual_sobre_classe_comum_mais_exclusiva_pareado": (
+                _percentual(exclusiva_pareado, soma_cc_ce)
+                if exclusiva_pareado is not None and soma_cc_ce
+                else None
+            ),
+        },
+        "classe_comum_mais_exclusiva_pareado": soma_cc_ce,
+        "matriculas_educacao_especial_pareado_classe_comum_exclusiva": (
+            esp_cc_ce_pareado
+        ),
+        "escolas_pareado_classe_comum_exclusiva": contagens.get(
+            "incl_cc_ce_pareado_escolas"
+        ),
+        "diferenca_classe_comum_mais_exclusiva_menos_total_pareado": (
+            soma_cc_ce - esp_cc_ce_pareado
+            if soma_cc_ce is not None and esp_cc_ce_pareado is not None
+            else None
+        ),
+        "atendimento_educacional_especializado": {
+            "escolas_nao_oferecem_declarado": aee_nao,
+            "escolas_oferecem_nao_exclusivamente": aee_nao_exclusivo,
+            "escolas_oferecem_exclusivamente": aee_exclusivo,
+            "escolas_oferecem": aee_oferece,
+            "escolas_sem_informacao": aee_sem,
+            "denominador_escolas_que_declararam": aee_denominador,
+            "percentual_oferecem_sobre_declararam": (
+                _percentual(aee_oferece, aee_denominador)
+                if aee_oferece is not None and aee_denominador
+                else None
+            ),
+            "entre_escolas_com_matricula_educacao_especial": {
+                "escolas": com_alguma,
+                "oferecem": com_esp_aee_oferece,
+                "nao_oferecem_declarado": com_esp_aee_nao,
+                "sem_informacao": com_esp_aee_sem,
+                "denominador_escolas_que_declararam": (
+                    com_esp_aee_denominador
+                ),
+                "percentual_oferecem_sobre_declararam": (
+                    _percentual(com_esp_aee_oferece, com_esp_aee_denominador)
+                    if com_esp_aee_oferece is not None
+                    and com_esp_aee_denominador
+                    else None
+                ),
+                "percentual_nao_oferecem_sobre_declararam": (
+                    _percentual(com_esp_aee_nao, com_esp_aee_denominador)
+                    if com_esp_aee_nao is not None
+                    and com_esp_aee_denominador
+                    else None
+                ),
+            },
+        },
+        "docentes_educacao_especial": {
+            "docentes": docentes_esp,
+            "escolas_sem_declaracao": contagens.get(
+                "incl_docentes_esp_escolas_sem"
+            ),
+            "escolas_com_algum_docente": contagens.get(
+                "incl_docentes_esp_escolas_com_algum"
+            ),
+            "docentes_classe_comum": contagens.get(
+                "incl_docentes_esp_classe_comum_soma"
+            ),
+            "docentes_classe_exclusiva": contagens.get(
+                "incl_docentes_esp_classe_exclusiva_soma"
+            ),
+            "matriculas_educacao_especial_pareado": esp_pareado_docentes,
+            "docentes_pareado": docentes_pareado,
+            "escolas_pareado": contagens.get("incl_docentes_pareado_escolas"),
+            "alunos_educacao_especial_por_docente_pareado": (
+                round(esp_pareado_docentes / docentes_pareado, 2)
+                if esp_pareado_docentes is not None and docentes_pareado
+                else None
+            ),
+        },
+        "contexto_acessibilidade": _contexto_inclusao(contagens),
+        "contexto_entre_escolas_com_matricula_educacao_especial": (
+            _contexto_inclusao(contagens, entre_com_esp=True)
+        ),
+    }
+    if not disponivel:
+        resumo["motivo_indisponivel"] = (
+            "a base que respondeu ainda não traz as matrículas de "
+            "educação especial agregadas; nenhum número de inclusão "
+            "é estimado a partir dela"
+        )
+    elif not universo:
+        resumo["motivo_sem_matriculas"] = (
+            "nenhuma escola em atividade neste recorte no Censo "
+            "declarado; agregados indisponíveis, nunca zero"
+        )
+    return resumo
+
+
+def _etapa_inclusao(
+    etapa: str,
+    rotulo: str,
+    *,
+    universo_rede: int,
+    escolas_que_oferecem: int,
+    matriculas_etapa: int | None,
+    contagens: dict[str, Any],
+    ano_censo: int,
+) -> dict[str, Any]:
+    """Linha por etapa: educação especial da etapa, denominador pareado."""
+    sem_declaracao = contagens.get(f"incl_esp_{etapa}_escolas_sem")
+    disponivel = sem_declaracao is not None or not universo_rede
+    declaradas = (
+        universo_rede - sem_declaracao if sem_declaracao is not None else None
+    )
+    com_alguma = contagens.get(f"incl_esp_{etapa}_escolas_com_alguma")
+    esp_pareado = contagens.get(f"incl_esp_{etapa}_pareado_soma")
+    matriculas_pareado = contagens.get(
+        f"incl_matriculas_{etapa}_pareado_soma"
+    )
+    return {
+        "etapa": etapa,
+        "rotulo": rotulo,
+        "ano_censo": ano_censo,
+        "disponivel": disponivel,
+        "escolas_que_oferecem": escolas_que_oferecem,
+        "escolas_em_atividade_no_recorte": universo_rede,
+        "percentual_escolas_que_oferecem": _percentual(
+            escolas_que_oferecem, universo_rede
+        ),
+        "denominador_escolas": universo_rede,
+        "matriculas_etapa_nas_escolas_que_oferecem": matriculas_etapa,
+        "escolas_com_matriculas_educacao_especial_etapa_declaradas": (
+            declaradas
+        ),
+        "escolas_sem_declaracao_matriculas_educacao_especial_etapa": (
+            sem_declaracao
+        ),
+        "cobertura_declaracao_percentual": (
+            _percentual(declaradas, universo_rede)
+            if declaradas is not None
+            else None
+        ),
+        "escolas_com_alguma_matricula_educacao_especial_etapa": com_alguma,
+        "matriculas_educacao_especial_etapa": contagens.get(
+            f"incl_esp_{etapa}_soma"
+        ),
+        "matriculas_educacao_especial_etapa_pareado": esp_pareado,
+        "matriculas_etapa_pareado": matriculas_pareado,
+        "escolas_pareado_etapa": contagens.get(
+            f"incl_esp_{etapa}_pareado_escolas"
+        ),
+        "percentual_educacao_especial_etapa_sobre_matriculas_etapa_pareado": (
+            _percentual(esp_pareado, matriculas_pareado)
+            if esp_pareado is not None and matriculas_pareado
+            else None
+        ),
+    }
+
+
+def _cartao_compartilhavel_inclusao(
+    municipio: Municipio,
+    resumo: dict[str, Any],
+    ano_censo: int,
+    rede_ok: str | None,
+    etapa_ok: str | None,
+) -> str:
+    """Cartão textual compartilhável de até 700 caracteres, com limites."""
+    recorte = []
+    if rede_ok:
+        recorte.append(f"rede {rede_ok}")
+    if etapa_ok:
+        recorte.append(
+            f"escolas que oferecem {ETAPAS[etapa_ok][0].lower()}"
+        )
+    linhas = [
+        f"Inclusão e educação especial em {municipio.nome}/"
+        f"{municipio.uf} — Censo Escolar de {ano_censo} (INEP)"
+        + (f" · {', '.join(recorte)}" if recorte else "")
+    ]
+    if resumo["disponivel"] and resumo["universo_escolas"]:
+        aee = resumo["atendimento_educacional_especializado"][
+            "entre_escolas_com_matricula_educacao_especial"
+        ]
+        linhas.append(
+            f"{resumo['matriculas_educacao_especial']} matrículas de "
+            "educação especial declaradas "
+            f"({_fmt_numero(resumo['percentual_educacao_especial_sobre_total_pareado'])}% "
+            f"de {resumo['matriculas_total_pareado']} pareadas); "
+            "classe comum "
+            f"{_fmt_numero(resumo['classe_comum']['percentual_sobre_classe_comum_mais_exclusiva_pareado'])}%, "
+            "exclusiva "
+            f"{_fmt_numero(resumo['classe_exclusiva']['percentual_sobre_classe_comum_mais_exclusiva_pareado'])}% "
+            "do pareado. Escolas com alguma: "
+            f"{resumo['escolas_com_alguma_matricula_educacao_especial']} "
+            f"de {resumo['denominador_escolas_declaradas']} que "
+            "declararam; entre elas, AEE oferecido em "
+            f"{aee['oferecem']}, não oferecido em "
+            f"{aee['nao_oferecem_declarado']} "
+            f"(denominador {aee['denominador_escolas_que_declararam']})."
+        )
+    elif resumo["disponivel"]:
+        linhas.append(
+            "Nenhuma escola em atividade neste recorte no Censo "
+            "declarado: agregados indisponíveis, nunca zero."
+        )
+    else:
+        linhas.append(
+            "A base que respondeu ainda não traz as matrículas de "
+            "educação especial agregadas: números indisponíveis "
+            "nesta resposta, com parcialidade declarada "
+            f"({resumo['universo_escolas']} escolas em atividade no "
+            "universo do agregado)."
+        )
+    linhas += [
+        "Só agregados: sem identificar aluno/escola, diagnóstico, "
+        "lista de 'inclusivas' ou recomendação; AEE declarado não "
+        "garante vaga/atendimento; ausência nunca vira zero. Sem "
+        "endereço/bairro; ENEM por escola não divulgado desde 2015.",
+        f"Fonte: INEP — Censo Escolar. Projeto: {_URL_PROJETO}",
+    ]
+    cartao = "\n".join(linhas)
+    if len(cartao) > 700 and ". Escolas com alguma:" in linhas[1]:
+        # Sai o detalhe de escolas/AEE antes de qualquer limite; o
+        # cartão continua com fonte e limites.
+        linhas[1] = linhas[1].split(". Escolas com alguma:")[0] + "."
+        cartao = "\n".join(linhas)
+    if len(cartao) > 700 and "; classe comum" in linhas[1]:
+        linhas[1] = linhas[1].split("; classe comum")[0] + "."
+        cartao = "\n".join(linhas)
+    return cartao[:700].rstrip()
+
+
+def _roteiro_perguntas_inclusao(
+    municipio: Municipio,
+    resumo: dict[str, Any],
+    ano_censo: int,
+) -> list[dict[str, str]]:
+    """Roteiro para famílias e conselho: fato, lacuna e documento."""
+    if resumo["disponivel"] and resumo["universo_escolas"]:
+        aee = resumo["atendimento_educacional_especializado"][
+            "entre_escolas_com_matricula_educacao_especial"
+        ]
+        fato_matriculas = (
+            f"No Censo de {ano_censo}, em {municipio.nome}/"
+            f"{municipio.uf}, foram declaradas "
+            f"{resumo['matriculas_educacao_especial']} matrículas de "
+            "educação especial "
+            f"({_fmt_numero(resumo['percentual_educacao_especial_sobre_total_pareado'])}% "
+            "das matrículas pareadas), com classe comum em "
+            f"{_fmt_numero(resumo['classe_comum']['percentual_sobre_classe_comum_mais_exclusiva_pareado'])}% "
+            "do pareado classe comum + exclusiva."
+        )
+        fato_aee = (
+            "Entre as "
+            f"{aee['escolas']} escolas com alguma matrícula de "
+            "educação especial declarada, o AEE foi declarado como "
+            f"oferecido em {aee['oferecem']} e como não oferecido em "
+            f"{aee['nao_oferecem_declarado']} "
+            f"(denominador {aee['denominador_escolas_que_declararam']} "
+            "que declararam a oferta)."
+        )
+    elif resumo["disponivel"]:
+        fato_matriculas = (
+            f"No Censo de {ano_censo}, em {municipio.nome}/"
+            f"{municipio.uf}, não há escola em atividade neste "
+            "recorte; os agregados estão indisponíveis, nunca zero."
+        )
+        fato_aee = fato_matriculas
+    else:
+        fato_matriculas = (
+            "A base que respondeu ainda não traz as matrículas de "
+            "educação especial agregadas; só o denominador e o "
+            "contexto de acessibilidade do agregado respondem, com "
+            "parcialidade declarada."
+        )
+        fato_aee = fato_matriculas
+    return [
+        {
+            "tema": "matriculas_e_denominador",
+            "fato_da_fonte": fato_matriculas,
+            "lacuna_da_fonte": (
+                "O agregado não diz quem são os alunos, o tipo de "
+                "deficiência, a demanda reprimida nem quem está fora "
+                "da escola; percentual maior ou menor não é nota de "
+                "inclusão da rede."
+            ),
+            "documento_a_pedir": (
+                "relatório oficial da rede com matrículas de "
+                "educação especial por etapa e rede, fila de espera "
+                "por atendimento e data de atualização"
+            ),
+            "pergunta_sugerida": (
+                "Quantas crianças e adolescentes aguardam avaliação "
+                "ou atendimento hoje, por etapa, e qual é o prazo "
+                "médio até o atendimento começar?"
+            ),
+        },
+        {
+            "tema": "classe_comum_e_classe_exclusiva",
+            "fato_da_fonte": (
+                "Classe comum e classe exclusiva saem somadas só "
+                "das escolas que declararam os três campos, com a "
+                "diferença para o total pareado declarada; a "
+                "distribuição é fato da fonte, não juízo sobre onde "
+                "cada aluno deveria estar."
+            ),
+            "lacuna_da_fonte": (
+                "A fonte não diz o plano educacional individual, os "
+                "apoios em sala, a formação da equipe nem a "
+                "participação da família nas decisões."
+            ),
+            "documento_a_pedir": (
+                "diretriz oficial da rede sobre matrícula em classe "
+                "comum e classe exclusiva, apoios oferecidos e "
+                "critérios de encaminhamento, com participação da "
+                "família"
+            ),
+            "pergunta_sugerida": (
+                "Como a rede decide, com a família, entre classe "
+                "comum com apoios e classe exclusiva, e como essa "
+                "decisão é revisada?"
+            ),
+        },
+        {
+            "tema": "aee_e_sala_de_recursos",
+            "fato_da_fonte": fato_aee,
+            "lacuna_da_fonte": (
+                "AEE declarado como oferecido não diz carga "
+                "horária, profissionais, fila nem se o atendimento "
+                "acontece na própria escola ou em outro endereço; "
+                "declarado como não oferecido também não diz se há "
+                "atendimento em centro ou escola vizinha."
+            ),
+            "documento_a_pedir": (
+                "relação oficial dos pontos de AEE da rede, com "
+                "endereço, etapas atendidas, profissionais, vagas "
+                "e fila, com data e responsável pela conferência"
+            ),
+            "pergunta_sugerida": (
+                "Onde cada aluno com matrícula de educação "
+                "especial é atendido no AEE, com quantas horas por "
+                "semana e qual é a fila hoje?"
+            ),
+        },
+        {
+            "tema": "acessibilidade_e_materiais",
+            "fato_da_fonte": (
+                "Sala de recursos, material pedagógico para a "
+                "educação especial, banheiro acessível e recursos "
+                "de acessibilidade saem com percentual e "
+                "denominador, no recorte inteiro e entre as escolas "
+                "com matrícula de educação especial declarada."
+            ),
+            "lacuna_da_fonte": (
+                "Item declarado não diz estado, funcionamento nem "
+                "rota acessível completa; sem declaração nunca é "
+                "'não tem' e nenhum item, sozinho, torna a escola "
+                "acessível."
+            ),
+            "documento_a_pedir": (
+                "diagnóstico oficial de acessibilidade por escola "
+                "(rotas, banheiros, sinalização e materiais), com "
+                "plano de adequação, prazos e fonte de recurso"
+            ),
+            "pergunta_sugerida": (
+                "Quais escolas com alunos da educação especial "
+                "ainda não têm rota acessível completa, e qual é o "
+                "plano de adequação de cada uma, com prazo?"
+            ),
+        },
+        {
+            "tema": "docentes_e_acompanhamento",
+            "fato_da_fonte": (
+                "Docentes da educação especial saem somados como "
+                "declarados, com alunos por docente só no pareado "
+                "das escolas que declararam matrículas e docentes; "
+                "docente em duas escolas conta nas duas."
+            ),
+            "lacuna_da_fonte": (
+                "A fonte não diz formação específica, vínculo, "
+                "carga horária nem profissionais de apoio "
+                "(cuidadores, intérpretes, mediadores)."
+            ),
+            "documento_a_pedir": (
+                "quadro oficial de profissionais da educação "
+                "especial e de apoio por rede e etapa, com "
+                "formação, vagas abertas e plano de contratação"
+            ),
+            "pergunta_sugerida": (
+                "A rede assume acompanhar matrículas, AEE, "
+                "acessibilidade e profissionais ano a ano, com "
+                "revisão pública no conselho — e como as famílias "
+                "acompanham?"
+            ),
+        },
+    ]
+
+
+def inclusao_educacao_especial_cidade(
+    cidade: str = "",
+    uf: str = "",
+    codigo_ibge: str = "",
+    rede: str = "",
+    etapa: str = "",
+    caminho_base: Path | None = None,
+) -> dict[str, Any]:
+    """Inclusão e educação especial na cidade, só com agregados.
+
+    Matrículas de educação especial declaradas no Censo — alunos com
+    alguma deficiência, transtorno do espectro autista ou altas
+    habilidades/superdotação, na definição da fonte — no total, em
+    classes comuns e em classes exclusivas, por rede e por etapa,
+    sempre com denominador: universo de escolas em atividade,
+    escolas que declararam, cobertura de declaração com limiar
+    declarado e percentual sobre as matrículas totais pareadas (só
+    escolas que declararam os dois lados). Oferta de atendimento
+    educacional especializado (AEE) declarada, inclusive entre as
+    escolas com alguma matrícula de educação especial, docentes da
+    educação especial e contexto de acessibilidade (sala de
+    recursos, material pedagógico, banheiro acessível e recursos de
+    acessibilidade) com denominador. Filtro de rede/etapa opcional
+    (etapa estreita o universo às escolas que a oferecem; a linha
+    por etapa traz as matrículas de educação especial daquela
+    etapa). Evolução entre anos do Censo acumulados na base
+    completa, no mesmo recorte; com um ano só ou na base leve, a
+    ausência é declarada. Cartão compartilhável de até 700
+    caracteres e roteiro de perguntas para famílias e conselho
+    escolar. Sem diagnóstico, sem lista de escolas "inclusivas",
+    sem ranking nem recomendação de matrícula, e nenhum aluno ou
+    escola identificado. Responde na base leve com os agregados por
+    município e na completa com os mesmos números; asset leve
+    anterior declara a parcialidade, mantém denominador e contexto
+    de acessibilidade do agregado e não estima matrícula nenhuma.
+    """
+    try:
+        municipio = _resolver_municipio(cidade, uf, codigo_ibge)
+        rede_ok = _resolver_rede(rede)
+        etapa_ok = _resolver_etapa(etapa)
+    except _ErroConsulta as erro:
+        return {"erro": erro.mensagem, **erro.extras, "fonte": montar_fonte()}
+
+    def linhas_do_recorte(
+        base: _Base, ano: int, *, com_etapa: bool
+    ) -> list[dict[str, Any]]:
+        """Escolas em atividade do município/rede (e etapa), base completa."""
+        condicoes = [
+            "ano_censo = ?",
+            "codigo_ibge = ?",
+            "situacao = 'em_atividade'",
+        ]
+        parametros: list[Any] = [ano, municipio.codigo_ibge]
+        if rede_ok == "publica":
+            condicoes.append(
+                "rede IN ('federal', 'estadual', 'municipal')"
+            )
+        elif rede_ok:
+            condicoes.append("rede = ?")
+            parametros.append(rede_ok)
+        if com_etapa and etapa_ok:
+            condicoes.append(f"{ETAPAS[etapa_ok][1]} > 0")
+        return [
+            dict(linha)
+            for linha in base.conexao.execute(
+                "SELECT * FROM escolas WHERE "
+                + " AND ".join(condicoes)
+                + " ORDER BY nome, codigo_inep",
+                parametros,
+            )
+        ]
+
+    def consultar(base: _Base) -> dict[str, Any]:
+        ano_censo = base.ano_censo(0)
+        anos = base.anos_censo()
+        if base.leve:
+            recorte = etapa_ok or "todas"
+            linhas_agregado = _linhas_agregado(
+                base, municipio, rede_ok, recorte, ano_censo
+            )
+            linhas_todas = _linhas_agregado(
+                base, municipio, rede_ok, "todas", ano_censo
+            )
+            universo = sum(linha["escolas"] for linha in linhas_agregado)
+            universo_rede = sum(linha["escolas"] for linha in linhas_todas)
+            contagens = _contagens_inclusao_agregado(linhas_agregado)
+            contagens_todas = _contagens_inclusao_agregado(linhas_todas)
+            resumo = _resumo_inclusao(
+                rede_ok or "total", universo, contagens, ano_censo
+            )
+            if rede_ok == "publica":
+                por_rede = [
+                    {
+                        **resumo,
+                        "grupo": "publica",
+                        "rede": "publica",
+                    }
+                ]
+            elif rede_ok:
+                por_rede = [{**resumo, "rede": rede_ok}]
+            else:
+                por_rede = [
+                    {
+                        **_resumo_inclusao(
+                            linha["rede"] or "sem_rede_declarada",
+                            linha["escolas"],
+                            _contagens_inclusao_agregado([linha]),
+                            ano_censo,
+                        ),
+                        "rede": linha["rede"] or "sem_rede_declarada",
+                    }
+                    for linha in sorted(
+                        linhas_agregado,
+                        key=lambda linha: (
+                            REDES.index(linha["rede"])
+                            if linha["rede"] in REDES
+                            else len(REDES)
+                        ),
+                    )
+                    if linha["escolas"]
+                ]
+            por_etapa = []
+            etapas = [etapa_ok] if etapa_ok else list(ETAPAS)
+            for chave_etapa in etapas:
+                rotulo, _campo = ETAPAS[chave_etapa]
+                oferecem = sum(
+                    linha[f"escolas_com_{chave_etapa}"] or 0
+                    for linha in linhas_todas
+                )
+                por_etapa.append(
+                    _etapa_inclusao(
+                        chave_etapa,
+                        rotulo,
+                        universo_rede=universo_rede,
+                        escolas_que_oferecem=oferecem,
+                        matriculas_etapa=(
+                            _soma_agregada(
+                                linhas_todas,
+                                f"matriculas_{chave_etapa}_soma",
+                            )
+                            if oferecem
+                            else 0
+                        ),
+                        contagens=contagens_todas,
+                        ano_censo=ano_censo,
+                    )
+                )
+            evolucao: dict[str, Any] = {
+                "disponivel": False,
+                "motivo": (
+                    "a base leve guarda os agregados de inclusão só "
+                    f"do Censo mais recente ({ano_censo}); evolução "
+                    "entre anos exige a base completa com mais de "
+                    "um ano acumulado e não é estimada do agregado"
+                ),
+                "serie": [],
+            }
+        else:
+            colunas_escola = base.colunas("escolas")
+            obrigatorias = [
+                "matriculas_educacao_especial",
+                "matriculas_educacao_especial_classe_comum",
+                "matriculas_educacao_especial_classe_exclusiva",
+                "aee_oferta_codigo",
+            ]
+            faltando = [
+                coluna for coluna in obrigatorias
+                if coluna not in colunas_escola
+            ]
+            if faltando:
+                raise _ErroConsulta(
+                    "A base completa local é anterior às matrículas "
+                    "de educação especial e não traz "
+                    + ", ".join(faltando)
+                    + "; nenhum agregado de inclusão é estimado. "
+                    "Atualize a base para ingerir as colunas novas "
+                    "do Censo.",
+                    instrucao=_instrucao_atualizar(),
+                )
+            linhas = linhas_do_recorte(base, ano_censo, com_etapa=True)
+            linhas_rede = linhas_do_recorte(
+                base, ano_censo, com_etapa=False
+            )
+            contagens = _contagens_inclusao_linhas(linhas)
+            contagens_todas = _contagens_inclusao_linhas(linhas_rede)
+            resumo = _resumo_inclusao(
+                rede_ok or "total", len(linhas), contagens, ano_censo
+            )
+            por_rede = [
+                {
+                    **_resumo_inclusao(
+                        chave,
+                        len(do_grupo),
+                        _contagens_inclusao_linhas(do_grupo),
+                        ano_censo,
+                    ),
+                    "rede": chave,
+                }
+                for chave, do_grupo in _grupos_de_rede(
+                    linhas, rede_ok, com_total=False
+                )
+            ]
+            por_etapa = []
+            etapas = [etapa_ok] if etapa_ok else list(ETAPAS)
+            for chave_etapa in etapas:
+                rotulo, campo = ETAPAS[chave_etapa]
+                oferecem = [
+                    e for e in linhas_rede if (e.get(campo) or 0) > 0
+                ]
+                por_etapa.append(
+                    _etapa_inclusao(
+                        chave_etapa,
+                        rotulo,
+                        universo_rede=len(linhas_rede),
+                        escolas_que_oferecem=len(oferecem),
+                        matriculas_etapa=(
+                            sum(e[campo] for e in oferecem)
+                            if oferecem
+                            else 0
+                        ),
+                        contagens=contagens_todas,
+                        ano_censo=ano_censo,
+                    )
+                )
+            if len(anos) > 1:
+                serie = []
+                for ano_serie in anos:
+                    linhas_ano = linhas_do_recorte(
+                        base, ano_serie, com_etapa=True
+                    )
+                    resumo_ano = _resumo_inclusao(
+                        rede_ok or "total",
+                        len(linhas_ano),
+                        _contagens_inclusao_linhas(linhas_ano),
+                        ano_serie,
+                    )
+                    serie.append(
+                        {
+                            "ano_censo": ano_serie,
+                            "universo_escolas": resumo_ano[
+                                "universo_escolas"
+                            ],
+                            "cobertura_declaracao_percentual": resumo_ano[
+                                "cobertura_declaracao_percentual"
+                            ],
+                            "matriculas_educacao_especial": resumo_ano[
+                                "matriculas_educacao_especial"
+                            ],
+                            "percentual_educacao_especial_sobre_total_pareado": resumo_ano[
+                                "percentual_educacao_especial_sobre_total_pareado"
+                            ],
+                            "percentual_classe_comum_pareado": resumo_ano[
+                                "classe_comum"
+                            ][
+                                "percentual_sobre_classe_comum_mais_exclusiva_pareado"
+                            ],
+                            "escolas_com_alguma_matricula_educacao_especial": resumo_ano[
+                                "escolas_com_alguma_matricula_educacao_especial"
+                            ],
+                        }
+                    )
+                primeira, ultima = serie[0], serie[-1]
+                if (
+                    primeira[
+                        "percentual_educacao_especial_sobre_total_pareado"
+                    ]
+                    is None
+                    or ultima[
+                        "percentual_educacao_especial_sobre_total_pareado"
+                    ]
+                    is None
+                ):
+                    variacao: dict[str, Any] = {
+                        "comparavel": False,
+                        "ano_inicial": primeira["ano_censo"],
+                        "ano_final": ultima["ano_censo"],
+                        "motivo_recusa": (
+                            "percentual sem denominador pareado "
+                            "declarado em pelo menos um dos anos no "
+                            "mesmo recorte; variação não calculada e "
+                            "campo de variação omitido, nunca zero"
+                        ),
+                    }
+                else:
+                    variacao = {
+                        "comparavel": True,
+                        "ano_inicial": primeira["ano_censo"],
+                        "ano_final": ultima["ano_censo"],
+                        "variacao_percentual_educacao_especial_pontos": round(
+                            ultima[
+                                "percentual_educacao_especial_sobre_total_pareado"
+                            ]
+                            - primeira[
+                                "percentual_educacao_especial_sobre_total_pareado"
+                            ],
+                            1,
+                        ),
+                        "variacao_percentual_classe_comum_pontos": (
+                            round(
+                                ultima["percentual_classe_comum_pareado"]
+                                - primeira[
+                                    "percentual_classe_comum_pareado"
+                                ],
+                                1,
+                            )
+                            if primeira["percentual_classe_comum_pareado"]
+                            is not None
+                            and ultima["percentual_classe_comum_pareado"]
+                            is not None
+                            else None
+                        ),
+                    }
+                evolucao = {
+                    "disponivel": True,
+                    "recorte": (
+                        f"rede {rede_ok}"
+                        if rede_ok
+                        else "cidade (todas as redes)"
+                    )
+                    + (f", etapa {etapa_ok}" if etapa_ok else ""),
+                    "serie": serie,
+                    "variacao_primeiro_ultimo_ano": variacao,
+                }
+            else:
+                evolucao = {
+                    "disponivel": False,
+                    "motivo": (
+                        f"a base local só tem o Censo de {ano_censo} "
+                        "acumulado; evolução entre anos exige mais "
+                        "de um ano na base e não é estimada a "
+                        "partir de um ano só"
+                    ),
+                    "serie": [],
+                }
+
+        alertas = [
+            "Só agregados declarados no Censo: matrícula de "
+            "educação especial é a de aluno com alguma deficiência, "
+            "transtorno do espectro autista ou altas "
+            "habilidades/superdotação, na definição da fonte; "
+            "nenhum aluno é identificado e nenhuma escola é "
+            "nomeada ou classificada como 'inclusiva'.",
+            "Percentual de classe comum ou de educação especial "
+            "não é nota de inclusão nem recomendação de matrícula: "
+            "a fonte não diz plano individual, apoios em sala, "
+            "demanda reprimida nem quem está fora da escola. AEE "
+            "declarado como oferecido não garante vaga, carga "
+            "horária nem atendimento na própria escola; declarado "
+            "como não oferecido não diz se há atendimento em "
+            "centro ou escola vizinha.",
+            "Sem endereço, bairro ou CEP na fonte, e ENEM por "
+            "escola não é divulgado pelo INEP desde 2015. Item de "
+            "acessibilidade declarado não diz estado nem rota "
+            "acessível completa; sem declaração nunca é 'não tem'.",
+        ]
+        parcial_motivos: list[str] = []
+        if not resumo["disponivel"]:
+            parcial_motivos.append(
+                "base leve anterior às matrículas de educação "
+                "especial agregadas: números de inclusão "
+                "indisponíveis nessa base, declarados; denominador, "
+                "por rede e por etapa e o contexto de "
+                "acessibilidade que o agregado já traz respondem, "
+                "sem estimar matrícula nenhuma a partir dele"
+            )
+            alertas.append(
+                "A base que respondeu é anterior às matrículas de "
+                "educação especial agregadas: apague o cache da "
+                "base leve para baixar o asset mais recente na "
+                "próxima consulta ou gere a base completa com "
+                "`escola-da-minha-cidade-atualizar`. Enquanto isso, "
+                "denominador e limites respondem, sem os números "
+                "de inclusão."
+            )
+        if resumo["abaixo_do_limiar_cobertura"]:
+            parcial_motivos.append(
+                "cobertura de declaração abaixo do limiar declarado "
+                f"de {_fmt_numero(_LIMIAR_COBERTURA_INCLUSAO, 0)}% "
+                f"({resumo['denominador_escolas_declaradas']} de "
+                f"{resumo['universo_escolas']} escolas declararam "
+                "as matrículas de educação especial); a leitura é "
+                "a das escolas que declararam, não a da cidade "
+                "inteira"
+            )
+            alertas.append(
+                "Cobertura de declaração baixa: menos da metade do "
+                "universo declarou as matrículas de educação "
+                "especial; cobrar a declaração completa faz parte "
+                "do roteiro."
+            )
+        if not resumo["universo_escolas"]:
+            alertas.append(
+                "Nenhuma escola em atividade neste município e "
+                f"recorte no Censo de {ano_censo} da base local; "
+                "agregados indisponíveis, nunca zero."
+            )
+        resposta: dict[str, Any] = {
+            "municipio": _bloco_municipio(municipio),
+            "ano_censo": ano_censo,
+            "anos_disponiveis": anos,
+            "filtro": {
+                "situacao": "em_atividade",
+                "rede": rede_ok,
+                "etapa": etapa_ok,
+            },
+            "inclusao_disponivel": resumo["disponivel"],
+            "limiar_cobertura_percentual": _LIMIAR_COBERTURA_INCLUSAO,
+            "universo_escolas": resumo["universo_escolas"],
+            "resumo": resumo,
+            "por_rede": por_rede,
+            "por_etapa": por_etapa,
+            "evolucao_entre_anos": evolucao,
+            "roteiro_perguntas_familias_conselho": (
+                _roteiro_perguntas_inclusao(municipio, resumo, ano_censo)
+            ),
+            "cartao_compartilhavel": _cartao_compartilhavel_inclusao(
+                municipio, resumo, ano_censo, rede_ok, etapa_ok
+            ),
+            "alertas": alertas,
+            "cruzamento_sugerido": cruzamento_sugerido(
+                municipio.codigo_ibge
+            ),
+            "fonte": montar_fonte(
+                ano_censo=ano_censo,
+                amostra=resumo["universo_escolas"],
+                metodo=(
+                    "Escolas em atividade no Censo mais recente da "
+                    "base, no município (e na rede/etapa pedidas; "
+                    "etapa derivada de matrículas declaradas "
+                    "maiores que zero e estreita o universo às "
+                    "escolas que a oferecem). Matrículas de "
+                    "educação especial como declaradas na fonte "
+                    "(alunos com alguma deficiência, transtorno do "
+                    "espectro autista ou altas "
+                    "habilidades/superdotação), no total, em "
+                    "classes comuns do ensino regular/EJA e em "
+                    "classes exclusivas, e por etapa; percentual "
+                    "sobre as matrículas totais pareadas soma só "
+                    "as escolas que declararam os dois lados, e o "
+                    "percentual de classe comum/exclusiva usa o "
+                    "pareado das escolas que declararam total, "
+                    "classe comum e classe exclusiva, com a "
+                    "diferença para o total declarada. Oferta de "
+                    "AEE como declarada (não oferece, oferece não "
+                    "exclusivamente, oferece exclusivamente), "
+                    "também entre as escolas com alguma matrícula "
+                    "de educação especial, sem nomear escola. "
+                    "Docentes da educação especial somados como "
+                    "declarados (docente em duas escolas conta nas "
+                    "duas), alunos por docente só no pareado. "
+                    "Acessibilidade com denominador explícito por "
+                    "item. Ausência nunca vira zero, ordem neutra "
+                    "por rede e etapa, sem diagnóstico, sem lista "
+                    "de escolas 'inclusivas', sem ranking nem "
+                    "recomendação de matrícula. Na base leve sem "
+                    "os agregados de educação especial, o "
+                    "denominador e o contexto de acessibilidade "
+                    "vêm do agregado por município e os números "
+                    "de inclusão saem indisponíveis declarados."
+                ),
+            ),
+        }
+        if parcial_motivos:
+            resposta["parcial"] = True
+            resposta["parcial_motivos"] = parcial_motivos
+        return resposta
+
+    return _com_base(
+        caminho_base if caminho_base is not None else _caminho_da_config(),
+        consultar,
+    )
+
+
 # ---------------------------------------------------------------- IDEB da cidade
 
 
@@ -6460,17 +7659,29 @@ def infraestrutura_escolar(
         if base.leve:
             linhas = _linhas_agregado(base, municipio, rede_ok, "todas", ano)
             total = sum(linha["escolas"] for linha in linhas)
-            contagens_infra = {
-                item: (
-                    sum(linha[f"infra_{item}_com"] or 0 for linha in linhas),
-                    sum(linha[f"infra_{item}_sem"] or 0 for linha in linhas),
-                    sum(
-                        linha[f"infra_{item}_sem_informacao"] or 0
-                        for linha in linhas
-                    ),
-                )
-                for item in COLUNAS_INFRAESTRUTURA
-            }
+            contagens_infra = {}
+            for item in COLUNAS_INFRAESTRUTURA:
+                if linhas and all(
+                    f"infra_{item}_com" in linha for linha in linhas
+                ):
+                    contagens_infra[item] = (
+                        sum(
+                            linha[f"infra_{item}_com"] or 0
+                            for linha in linhas
+                        ),
+                        sum(
+                            linha[f"infra_{item}_sem"] or 0
+                            for linha in linhas
+                        ),
+                        sum(
+                            linha[f"infra_{item}_sem_informacao"] or 0
+                            for linha in linhas
+                        ),
+                    )
+                else:
+                    # Item posterior ao asset (contexto de inclusão):
+                    # indisponível declarado, nunca zero.
+                    contagens_infra[item] = None
         else:
             condicoes = ["ano_censo = ?", "codigo_ibge = ?", "situacao = 'em_atividade'"]
             parametros: list[Any] = [ano, municipio.codigo_ibge]
@@ -6484,8 +7695,12 @@ def infraestrutura_escolar(
                 f"SELECT COUNT(*) FROM escolas WHERE {onde}", parametros
             ).fetchone()[0]
             contagens_infra = {}
+            colunas_escola = base.colunas("escolas")
             for item in COLUNAS_INFRAESTRUTURA:
                 coluna = f"infra_{item}"
+                if coluna not in colunas_escola:
+                    contagens_infra[item] = None
+                    continue
                 contagens_infra[item] = base.conexao.execute(
                     f"SELECT SUM(CASE WHEN {coluna} = 1 THEN 1 ELSE 0 END), "
                     f"SUM(CASE WHEN {coluna} = 0 THEN 1 ELSE 0 END), "
@@ -6494,14 +7709,32 @@ def infraestrutura_escolar(
                     parametros,
                 ).fetchone()
         itens = []
+        indisponiveis = []
         for item in COLUNAS_INFRAESTRUTURA:
-            com, sem, sem_informacao = contagens_infra[item]
+            contagem = contagens_infra[item]
+            if contagem is None:
+                indisponiveis.append(ROTULOS_INFRAESTRUTURA[item])
+                itens.append(
+                    {
+                        "item": item,
+                        "rotulo": ROTULOS_INFRAESTRUTURA[item],
+                        "disponivel_na_base": False,
+                        "escolas_com": None,
+                        "escolas_sem": None,
+                        "sem_informacao": None,
+                        "denominador": None,
+                        "percentual": None,
+                    }
+                )
+                continue
+            com, sem, sem_informacao = contagem
             com, sem, sem_informacao = com or 0, sem or 0, sem_informacao or 0
             denominador = com + sem
             itens.append(
                 {
                     "item": item,
                     "rotulo": ROTULOS_INFRAESTRUTURA[item],
+                    "disponivel_na_base": True,
                     "escolas_com": com,
                     "escolas_sem": sem,
                     "sem_informacao": sem_informacao,
@@ -6512,6 +7745,14 @@ def infraestrutura_escolar(
                 }
             )
         alertas = []
+        if indisponiveis:
+            alertas.append(
+                "Item(ns) ainda não trazido(s) pela base que "
+                "respondeu, indisponível(is) declarado(s) e nunca "
+                "zero: " + ", ".join(indisponiveis) + ". Atualize a "
+                "base completa ou apague o cache da base leve para "
+                "baixar o asset mais recente."
+            )
         if not total:
             alertas.append(
                 "Nenhuma escola em atividade neste município e recorte no "
@@ -8180,7 +9421,9 @@ def cobertura_e_metodologia(
                 "infraestrutura e IDEB dos dois ciclos mais "
                 "recentes divulgados por escola, para a comparação "
                 "da família, as escolas que avançaram, as escolas "
-                "sem itens essenciais e o tamanho das turmas); lista "
+                "sem itens essenciais e o tamanho das turmas, e "
+                "com os agregados de inclusão e educação especial "
+                "por município); lista "
                 "nominal da cidade, ficha completa, pressão por "
                 "vagas e caminho do aluno exigem a base completa"
             ),
@@ -8277,6 +9520,13 @@ def cobertura_e_metodologia(
                     and {"matriculas_total", "turmas"}
                     <= base.colunas(base_leve.TABELA_BUSCA)
                 )
+                # Asset anterior à inclusão: o agregado ainda não
+                # traz as matrículas de educação especial; a
+                # ferramenta declara a parcialidade nessa base.
+                base_local["inclusao_completa_na_base_leve"] = (
+                    "incl_esp_escolas_sem"
+                    in base.colunas("escolas_municipio")
+                )
         finally:
             base.fechar()
     return {
@@ -8290,6 +9540,7 @@ def cobertura_e_metodologia(
             "escolas_que_avancaram_cidade",
             "escolas_sem_itens_essenciais_cidade",
             "tamanho_das_turmas_cidade",
+            "inclusao_educacao_especial_cidade",
             "ideb_da_cidade",
             "infraestrutura_escolar",
             "raio_x_educacao_cidade",
@@ -8415,6 +9666,31 @@ def cobertura_e_metodologia(
             "Asset leve anterior, sem turmas por escola, declara "
             "a parcialidade, mantém o denominador do agregado e "
             "não estima distribuição nenhuma a partir dele.",
+            "Inclusão e educação especial na cidade: matrículas "
+            "de educação especial declaradas no Censo (alunos com "
+            "alguma deficiência, transtorno do espectro autista ou "
+            "altas habilidades/superdotação), no total, em classes "
+            "comuns e em classes exclusivas, por rede e por etapa, "
+            "sempre com denominador — universo, escolas que "
+            "declararam, cobertura de declaração com limiar "
+            "declarado e percentual sobre as matrículas totais "
+            "pareadas. Oferta de AEE declarada, inclusive entre as "
+            "escolas com alguma matrícula de educação especial, "
+            "docentes da educação especial e contexto de "
+            "acessibilidade com denominador, só agregados: nenhum "
+            "aluno identificado, nenhuma escola nomeada ou "
+            "classificada como 'inclusiva', sem diagnóstico, "
+            "ranking nem recomendação de matrícula, cartão "
+            "compartilhável de até 700 caracteres e roteiro de "
+            "perguntas para famílias e conselho. Evolução entre "
+            "anos só na base completa com mais de um ano "
+            "acumulado, no mesmo recorte. Asset leve anterior, "
+            "sem os agregados de educação especial, declara a "
+            "parcialidade, mantém denominador e contexto de "
+            "acessibilidade do agregado e não estima matrícula "
+            "nenhuma a partir dele; na base leve as matrículas de "
+            "educação especial vivem só nos agregados por "
+            "município, nunca por escola no diretório.",
             "Comparação de escolas para a família: 2 a 5 escolas "
             "pelo nome (cidade/UF na entrada ou código INEP para "
             "desambiguar; nome ambíguo devolve candidatas e nenhuma "

@@ -17,6 +17,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 from escola_da_minha_cidade_mcp.ingestao import (
+    COLUNAS_CATEGORIA,
     COLUNAS_CONTAGEM,
     COLUNAS_ESCOLA,
     COLUNAS_INFRAESTRUTURA,
@@ -28,24 +29,52 @@ ESCOLAS = [
     ("32000001", "ESCOLA MUNICIPAL ALFA", "3205309", "Vitória", "ES", "3", "1", "1",
      {"IN_BIBLIOTECA": "1", "IN_INTERNET": "1", "IN_BANDA_LARGA": "1",
       "IN_QUADRA_ESPORTES": "0", "IN_BANHEIRO_PNE": "1",
-      "IN_ACESSIBILIDADE_RAMPAS": "1", "IN_ACESSIBILIDADE_INEXISTENTE": "0"}),
+      "IN_ACESSIBILIDADE_RAMPAS": "1", "IN_ACESSIBILIDADE_INEXISTENTE": "0",
+      "TP_AEE": "1", "IN_SALA_ATENDIMENTO_ESPECIAL": "1",
+      "IN_ESPECIAL_EXCLUSIVA": "0", "IN_MATERIAL_PED_EDU_ESP": "1"}),
     ("32000002", "ESCOLA ESTADUAL BETA", "3205309", "Vitória", "ES", "2", "1", "1",
      {"IN_BIBLIOTECA": "0", "IN_INTERNET": "", "IN_QUADRA_ESPORTES": "1",
-      "IN_LABORATORIO_CIENCIAS": "1", "IN_ACESSIBILIDADE_INEXISTENTE": "1"}),
+      "IN_LABORATORIO_CIENCIAS": "1", "IN_ACESSIBILIDADE_INEXISTENTE": "1",
+      "TP_AEE": "0", "IN_SALA_ATENDIMENTO_ESPECIAL": "0",
+      "IN_ESPECIAL_EXCLUSIVA": "1", "IN_MATERIAL_PED_EDU_ESP": "0"}),
     ("32000003", "ESCOLA MUNICIPAL ALFA FILIAL", "3205309", "Vitória", "ES", "3", "2", "2",
      {}),
     ("32000004", "CRECHE MUNICIPAL GAMA", "3205002", "Serra", "ES", "3", "1", "1",
-     {"IN_BIBLIOTECA": "1", "IN_INTERNET": "0"}),
+     {"IN_BIBLIOTECA": "1", "IN_INTERNET": "0", "TP_AEE": "2",
+      "IN_SALA_ATENDIMENTO_ESPECIAL": "1",
+      "IN_ESPECIAL_EXCLUSIVA": "0"}),
 ]
 
 MATRICULAS = {
     "32000001": {"QT_MAT_BAS": "500", "QT_MAT_INF_PRE": "100",
-                 "QT_MAT_FUND_AI": "400"},
+                 "QT_MAT_FUND_AI": "400",
+                 "QT_MAT_ESP": "20", "QT_MAT_ESP_CC": "18",
+                 "QT_MAT_ESP_CE": "2", "QT_MAT_ESP_INF_CRE": "0",
+                 "QT_MAT_ESP_INF_PRE": "5", "QT_MAT_ESP_FUND_AI": "15",
+                 "QT_MAT_ESP_FUND_AF": "0", "QT_MAT_ESP_MED": "0",
+                 "QT_MAT_ESP_EJA": "0"},
     "32000002": {"QT_MAT_BAS": "800", "QT_MAT_FUND_AF": "500",
-                 "QT_MAT_MED": "300"},
-    "32000004": {"QT_MAT_BAS": "120", "QT_MAT_INF_CRE": "120"},
+                 "QT_MAT_MED": "300",
+                 "QT_MAT_ESP": "30", "QT_MAT_ESP_CC": "20",
+                 "QT_MAT_ESP_CE": "10", "QT_MAT_ESP_INF_CRE": "0",
+                 "QT_MAT_ESP_INF_PRE": "0", "QT_MAT_ESP_FUND_AI": "0",
+                 "QT_MAT_ESP_FUND_AF": "18", "QT_MAT_ESP_MED": "12",
+                 "QT_MAT_ESP_EJA": "0"},
+    "32000004": {"QT_MAT_BAS": "120", "QT_MAT_INF_CRE": "120",
+                 "QT_MAT_ESP": "6", "QT_MAT_ESP_CC": "6",
+                 "QT_MAT_ESP_CE": "0", "QT_MAT_ESP_INF_CRE": "6",
+                 "QT_MAT_ESP_INF_PRE": "0", "QT_MAT_ESP_FUND_AI": "0",
+                 "QT_MAT_ESP_FUND_AF": "0", "QT_MAT_ESP_MED": "0",
+                 "QT_MAT_ESP_EJA": "0"},
 }
-DOCENTES = {"32000001": "25", "32000002": "40", "32000004": "10"}
+DOCENTES = {
+    "32000001": {"QT_DOC_BAS": "25", "QT_DOC_ESP": "3",
+                 "QT_DOC_ESP_CC": "2", "QT_DOC_ESP_CE": "1"},
+    "32000002": {"QT_DOC_BAS": "40", "QT_DOC_ESP": "4",
+                 "QT_DOC_ESP_CC": "3", "QT_DOC_ESP_CE": "1"},
+    "32000004": {"QT_DOC_BAS": "10", "QT_DOC_ESP": "1",
+                 "QT_DOC_ESP_CC": "1", "QT_DOC_ESP_CE": "0"},
+}
 TURMAS = {"32000001": "20", "32000002": "25", "32000004": "6"}
 
 
@@ -67,6 +96,7 @@ def gerar_censo_zip(
     colunas_escola = [
         coluna
         for coluna in list(COLUNAS_ESCOLA.values())
+        + list(COLUNAS_CATEGORIA.values())
         + list(COLUNAS_INFRAESTRUTURA.values())
         if coluna not in omitir
     ]
@@ -102,8 +132,8 @@ def gerar_censo_zip(
         zf.writestr(
             f"{base}/Tabela_Docente_2025_V2.csv",
             tabela_contagem(
-                {codigo: {"QT_DOC_BAS": valor} for codigo, valor in DOCENTES.items()},
-                ["QT_DOC_BAS"],
+                DOCENTES,
+                [c for c in COLUNAS_CONTAGEM.values() if c.startswith("QT_DOC")],
             ),
         )
         zf.writestr(

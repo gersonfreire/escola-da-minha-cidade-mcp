@@ -35,6 +35,7 @@ TITULOS = {
     "escolas_que_avancaram_cidade": "Escola da Minha Cidade — escolas que avançaram na cidade",
     "escolas_sem_itens_essenciais_cidade": "Escola da Minha Cidade — escolas sem itens essenciais na cidade",
     "tamanho_das_turmas_cidade": "Escola da Minha Cidade — tamanho das turmas na cidade",
+    "inclusao_educacao_especial_cidade": "Escola da Minha Cidade — inclusão e educação especial na cidade",
     "ideb_da_cidade": "Escola da Minha Cidade — IDEB da cidade",
     "infraestrutura_escolar": "Escola da Minha Cidade — infraestrutura escolar",
     "raio_x_educacao_cidade": "Escola da Minha Cidade — raio-x da educação da cidade",

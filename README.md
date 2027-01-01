@@ -13,6 +13,24 @@ Servidor MCP (Model Context Protocol) sobre os dados abertos do INEP: Censo
 Escolar e IDEB por escola, rede e município. Projeto independente e não
 oficial, sem vínculo com o INEP.
 
+> **Na main, ainda sem release** — inclusão e educação especial
+> na cidade (`inclusao_educacao_especial_cidade`, #12) e painel
+> visual da cidade como MCP App com fallback textual completo
+> (#14): matrículas de educação especial e atendimento
+> educacional especializado (AEE) só em agregados por
+> cidade/rede/etapa, com denominador pareado, cobertura,
+> acessibilidade declarada, cartão de até 700 caracteres e
+> roteiro para famílias e conselho — sem identificar aluno ou
+> escola, sem diagnóstico, lista de escolas "inclusivas" nem
+> recomendação de matrícula. O painel lê o raio-x, os itens
+> essenciais e a inclusão sem calcular número novo, com fonte,
+> denominador e limites visíveis; cliente sem MCP Apps recebe a
+> mesma resposta em texto. No código da main são dezessete
+> ferramentas e oito roteiros; a versão publicada continua a
+> 0.16.0 abaixo, com dezesseis e sete, até a próxima release
+> semanal, que precisa anexar o asset leve novo com os
+> agregados de inclusão.
+>
 > **Versão 0.16.0 (01/01/2027)** — publicação no GitHub, no
 > PyPI (`escola-da-minha-cidade-mcp`) e no registro oficial de
 > servidores MCP, com a ferramenta `tamanho_das_turmas_cidade`
@@ -150,6 +168,10 @@ imediata de ajudar.
 14. Qual é o tamanho das turmas na minha cidade — a mediana entre
     escolas, as faixas e a diferença por rede e etapa, com que
     denominador, e o que eu pergunto à escola e ao conselho?
+15. Como está a inclusão na minha cidade — quantas matrículas de
+    educação especial, em classe comum ou exclusiva, quantas
+    escolas declaram oferecer AEE e acessibilidade, com que
+    denominador, e o que eu pergunto à secretaria e ao conselho?
 
 Ferramentas: `escolas_da_cidade`, `ficha_da_escola`,
 `buscar_escola_por_nome` (busca nacional pelo nome da escola, sem
@@ -227,6 +249,31 @@ anos do Censo acumulados na base completa e exportação
 Markdown/CSV; responde sobre a base leve e sobre a completa
 com os mesmos números, e asset leve anterior declara a
 parcialidade mantendo o denominador do agregado),
+`inclusao_educacao_especial_cidade` (matrículas de educação
+especial e AEE só em agregados por cidade, rede e etapa do Censo
+mais recente, com filtro de rede/etapa: total, classe comum e
+classe exclusiva com percentual sobre o pareado, escolas com
+alguma matrícula de educação especial, AEE oferecido/não
+oferecido/sem informação — também entre as escolas com alguma
+matrícula de educação especial —, docentes de educação especial
+e alunos por docente pareado, e contexto de acessibilidade
+declarada (sala de recursos multifuncionais, classe especial
+exclusiva, material pedagógico para educação especial, banheiro
+acessível, rampas, elevador, pisos táteis e sinalização), sempre
+com denominador pareado, cobertura de declaração com limiar e
+ausência nunca virando zero; sem identificar aluno ou escola,
+sem diagnóstico, lista de escolas "inclusivas" nem recomendação
+de matrícula, e AEE declarado não garante vaga nem atendimento.
+Cartão compartilhável de até 700 caracteres, roteiro de
+perguntas para famílias e conselho (fato da fonte, lacuna da
+fonte, documento a pedir e pergunta sugerida), evolução entre
+anos do Censo acumulados na base completa e exportação
+Markdown/CSV; responde sobre a base leve com os agregados de
+inclusão por município/rede/etapa — matrículas de educação
+especial por escola não entram no diretório leve — e sobre a
+completa com os mesmos números; asset leve anterior declara a
+parcialidade, mantém universo, denominador e o contexto de
+acessibilidade já agregado e não estima número de inclusão),
 `ideb_da_cidade`, `infraestrutura_escolar`, `raio_x_educacao_cidade`
 (combinada: escolas por rede e etapa, matrículas/docentes/turmas, IDEB
 por etapa e rede com cobertura de escolas e infraestrutura com
@@ -256,14 +303,36 @@ continuidade na mesma escola e na mesma rede, IDEB e rendimento com
 cobertura e comparação com cidades do mesmo porte na base local, sem
 ranking; matrícula por etapa não é coorte acompanhada nem vaga
 livre) e `cobertura_e_metodologia`,
-com 7 roteiros prontos ("Escolas da minha cidade", "Como está a
-educação da minha cidade", "Comparar escolas para a família",
-"Escolas que avançaram na cidade", "Escolas sem itens essenciais
-na cidade", "Tamanho das turmas na cidade" e "Comparar a
-educação entre cidades") e o pacote
+com 8 roteiros prontos no código da main ("Escolas da minha
+cidade", "Como está a educação da minha cidade", "Comparar
+escolas para a família", "Escolas que avançaram na cidade",
+"Escolas sem itens essenciais na cidade", "Tamanho das turmas
+na cidade", "Inclusão e educação especial na cidade" e
+"Comparar a educação entre cidades"; a versão publicada
+0.16.0 tem os sete primeiros menos o de inclusão) e o pacote
 genérico dos irmãos ligado: exportação Markdown/CSV (`formato`), pedido
 de estrela uma vez por sessão e `cruzamento_sugerido` nas respostas com
 município.
+
+## Painel visual da cidade (na main, sem release)
+
+Em cliente com suporte a MCP Apps, o raio-x da cidade, os itens
+essenciais e a inclusão abrem um painel visual autocontido
+(recurso `ui://`, sem script, estilo ou fonte externos e sem
+rastreamento): seletores de cidade/UF/rede/etapa, IDEB com ano
+e cobertura, infraestrutura e itens essenciais com percentual
+e denominador, e os agregados de inclusão com classe
+comum/exclusiva, AEE e acessibilidade — sempre os números que
+a ferramenta declarou, com fonte, período, denominador e
+limites visíveis, estado vazio honesto e botão para copiar o
+cartão textual exatamente como veio. O painel não calcula
+número novo, não faz ranking nem recomendação, e ausência de
+IDEB divulgado nunca aparece como zero. Cliente sem MCP Apps
+recebe a mesma resposta completa em texto/JSON, com exportação
+Markdown/CSV: o painel é apresentação, não fonte. Limitação
+declarada: ainda não provado em cliente MCP Apps real; o
+documento é testado offline e a renderização é exercitada com
+respostas reais da fixture.
 
 ## Primeira consulta: base leve
 
@@ -281,7 +350,9 @@ as escolas sem itens essenciais e o tamanho das turmas;
 nenhum microdado de aluno. Resumo de escolas por
 rede/etapa, busca por nome com ficha simples, comparação de escolas
 da família, escolas que avançaram, escolas sem itens essenciais,
-tamanho das turmas, IDEB, evolução, taxas de
+tamanho das turmas, inclusão e educação especial (agregados
+por município/rede/etapa; matrículas de educação especial por
+escola não entram no diretório), IDEB, evolução, taxas de
 rendimento, infraestrutura,
 raio-x e comparação entre cidades respondem sobre ela, com os mesmos
 números da base completa; lista nominal de escolas da cidade, ficha
@@ -296,7 +367,12 @@ das turmas mantém o denominador do agregado sem nomear escola
 nem estimar distribuição; asset anterior às
 escolas que avançaram,
 sem o IDEB do ciclo anterior por escola, declara a parcialidade e
-não calcula avanço nenhum a partir do agregado. Toda resposta
+não calcula avanço nenhum a partir do agregado; asset anterior
+aos agregados de inclusão responde a inclusão declarando a
+parcialidade, com universo, denominador e contexto de
+acessibilidade já agregado, sem estimar número de educação
+especial — o asset novo com esses agregados acompanha a
+próxima release. Toda resposta
 declara em
 `fonte.base`
 qual base respondeu e a edição dos dados; falha de download é erro
@@ -460,7 +536,7 @@ MCP_TRANSPORT=http escola-da-minha-cidade-mcp
 
 Por padrão ele escuta só em `127.0.0.1:8000`, com o endpoint MCP em
 `/mcp` e a rota aberta `GET /health` (status, versão e se a base está no
-lugar — nunca caminho nem credencial). As dezesseis ferramentas respondem
+lugar — nunca caminho nem credencial). As dezessete ferramentas do código da main respondem
 igual ao stdio, sobre a base local de quem opera, e são só de leitura:
 quem chama não escreve nada.
 
@@ -493,7 +569,7 @@ protege de outro jeito, como uma rede privada):
   endpoint e a audiência exigida no token; `MCP_OAUTH_SCOPES` pode
   exigir escopos de todo token. Não há servidor de autorização, contas
   nem cobrança aqui: OAuth é só autenticação, quem entra chama as
-  mesmas dezesseis ferramentas, e o modo local/stdio continua gratuito e
+  mesmas ferramentas, e o modo local/stdio continua gratuito e
   completo, sem OAuth nenhum. Exemplo:
 
   ```bash

@@ -1,4 +1,4 @@
-# Base leve — primeira consulta sem baixar o INEP (issues #7, #8, #9, #10 e #11)
+# Base leve — primeira consulta sem baixar o INEP (issues #7, #8, #9, #10, #11 e #12)
 
 ## Problema
 
@@ -44,16 +44,19 @@ desde a issue #11, para as escolas sem itens essenciais declarados
 (a infraestrutura por escola do diretório já bastava, sem coluna
 nova) e, desde a issue #15 (publicada na 0.16.0), para o
 tamanho das turmas na cidade (matrículas e turmas por escola do
-mesmo diretório, também sem coluna nova) — nenhum microdado de
-aluno:
+mesmo diretório, também sem coluna nova) e, desde a issue #12
+(na main, ainda sem release), para a inclusão e educação
+especial na cidade — só nos agregados por município/rede/etapa,
+sem matrículas de educação especial por escola no diretório —
+nenhum microdado de aluno:
 
 | Tabela | Conteúdo |
 |---|---|
-| `escolas_municipio` | Escolas em atividade agregadas por ano do Censo × município × rede × recorte de etapa (`todas` ou uma etapa, contando escolas com matrículas declaradas > 0 na etapa): contagem de escolas, somas de matrículas/docentes/turmas, escolas sem o campo declarado, escolas e matrículas por etapa e infraestrutura com/sem/sem-informação por item em cada recorte. |
+| `escolas_municipio` | Escolas em atividade agregadas por ano do Censo × município × rede × recorte de etapa (`todas` ou uma etapa, contando escolas com matrículas declaradas > 0 na etapa): contagem de escolas, somas de matrículas/docentes/turmas, escolas sem o campo declarado, escolas e matrículas por etapa, infraestrutura com/sem/sem-informação por item e, desde a issue #12, os agregados pareados de inclusão (colunas `incl_*`: matrículas de educação especial total/classe comum/classe exclusiva e por etapa com denominadores pareados, escolas com alguma matrícula de educação especial, AEE por categoria e entre essas escolas, docentes de educação especial e contexto de acessibilidade entre elas) em cada recorte. |
 | `ideb_municipio` | IDEB por município/rede/etapa/ano, copiado da base completa (já é agregado municipal, com a série histórica). |
 | `ideb_cobertura_municipio` | Contagens de escolas com/sem IDEB divulgado por município/etapa/ano, agregadas do arquivo de escolas sem guardar nenhuma escola. |
 | `rendimento_municipio` | Taxas de aprovação/reprovação/abandono por município/rede/etapa, copiadas da base completa. |
-| `escolas_busca` | Diretório leve das escolas em atividade do ano de Censo mais recente: código INEP, nome e nome normalizado sem acento, município/UF, rede, localização, matrículas total e por etapa como declaradas, docentes, turmas, infraestrutura declarada por item, o IDEB mais recente divulgado por etapa e o do ciclo anterior a ele, cada um com o ano. Escola paralisada/extinta não entra; faltante continua `NULL`, nunca zero. |
+| `escolas_busca` | Diretório leve das escolas em atividade do ano de Censo mais recente: código INEP, nome e nome normalizado sem acento, município/UF, rede, localização, matrículas total e por etapa como declaradas, docentes, turmas, infraestrutura declarada por item (incluindo, desde a issue #12, sala de recursos multifuncionais, classe especial exclusiva e material pedagógico para educação especial), o IDEB mais recente divulgado por etapa e o do ciclo anterior a ele, cada um com o ano. Matrículas de educação especial por escola **não** entram no diretório: vivem só nos agregados `incl_*` de `escolas_municipio`. Escola paralisada/extinta não entra; faltante continua `NULL`, nunca zero. |
 
 Mais `metadados` (tipo da base, formato, edições, proveniência), sem
 caminho local de quem gerou. Faltante continua faltante também na base
@@ -84,8 +87,17 @@ diretório, mas anterior às escolas que avançaram (sem o IDEB do
 ciclo anterior por escola), também continua válido:
 `escolas_que_avancaram_cidade` declara a parcialidade, mantém
 denominador conhecido e contexto da rede, e não calcula avanço
-nenhum a partir do agregado. O asset com o diretório ampliado vai
-anexado à próxima release pelo mesmo processo.
+nenhum a partir do agregado. Asset anterior aos agregados de
+inclusão (sem as colunas `incl_*`) também continua válido:
+`inclusao_educacao_especial_cidade` declara a parcialidade,
+mantém universo, denominador e o contexto de acessibilidade que
+o agregado antigo já traz e não estima número de educação
+especial nenhum; `cobertura_e_metodologia` declara
+`inclusao_completa_na_base_leve: false` nesse asset. O asset com
+os agregados de inclusão vai anexado à próxima release pelo
+mesmo processo — até lá, quem baixa o asset da release mais
+recente recebe a resposta parcial declarada, nunca um número
+estimado.
 
 ### O que a base leve responde — e o que exige a completa
 
@@ -114,6 +126,14 @@ razão pareada, faixas declaradas e denominador, cartão de até
 anterior às turmas por escola mantém o denominador do agregado
 e declara a distribuição indisponível; evolução entre anos do
 Censo só na base completa com mais de um ano acumulado),
+`inclusao_educacao_especial_cidade` (matrículas de educação
+especial e AEE só em agregados por cidade/rede/etapa, com
+denominador pareado, cobertura, acessibilidade declarada,
+cartão de até 700 caracteres e roteiro para famílias e
+conselho; asset anterior aos agregados `incl_*` declara a
+parcialidade e não estima número de inclusão; evolução entre
+anos do Censo só na base completa com mais de um ano
+acumulado),
 `ideb_da_cidade`,
 `evolucao_ideb_cidade`, `rendimento_escolar_cidade`,
 `infraestrutura_escolar`, `raio_x_educacao_cidade`,
@@ -173,7 +193,29 @@ escola que ele já traz desde a issue #9, então o asset gerado
 da mesma base completa real tem o mesmo tamanho acima
 (26.224.969 bytes) e foi conferido em Vitória/ES, Serra/ES e
 São Paulo/SP (resumo, faixas, por rede e por etapa idênticos
-aos da base completa). No asset antigo sem
+aos da base completa). A inclusão e educação especial (issue
+#12, na main, ainda sem release) amplia os agregados
+`escolas_municipio` com as colunas pareadas `incl_*` e o
+diretório com os três indicadores de contexto, sem matrículas
+de educação especial por escola: gerada da base completa real
+(Censo 2025, IDEB até 2025, taxas 2025), o asset passa a
+**29.091.351 bytes (~29,1 MB)** e o SQLite descomprimido a
+123.244.544 bytes (~123 MB), conferido em Vitória/ES (180
+escolas em atividade, 178 declararam matrículas de educação
+especial: 5.307 matrículas, 6,8% das 77.662 pareadas, classe
+comum 99,7% do pareado, 166 escolas com alguma matrícula de
+educação especial, AEE oferecido em 102 e não oferecido em 64
+delas), Serra/ES (231 escolas, 230 declararam: 8.317
+matrículas, 6,8% das 122.802 pareadas, classe comum 99,9%,
+225 com alguma, AEE em 111 e não oferecido em 114) e São
+Paulo/SP (7.310 escolas, 7.187 declararam: 76.673 matrículas,
+3,1% das 2.512.355 pareadas, classe comum 96,7%, 5.422 com
+alguma, AEE em 1.133 e não oferecido em 4.289) — resumo, por
+rede, por etapa e cartão idênticos aos da base completa nas
+três cidades. Esse asset novo só chega a quem instala quando
+anexado à próxima release; até lá, o asset da release mais
+recente responde a inclusão com a parcialidade declarada. No
+asset antigo sem
 diretório, da 0.10.0, o denominador dos itens essenciais de
 Vitória/ES a partir do agregado conferiu com o da base completa,
 com a lista nominal declarada indisponível.

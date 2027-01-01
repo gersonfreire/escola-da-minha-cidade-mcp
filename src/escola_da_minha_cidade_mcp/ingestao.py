@@ -12,8 +12,10 @@ por motivo e publica o SQLite de forma atômica, preservando os anos de
 Censo já acumulados na base anterior.
 
 Só agregados por escola/município entram: das tabelas do Censo, apenas
-as colunas do MVP são lidas (cadastro, situação, matrículas, docentes,
-turmas e infraestrutura por escola). Microdados de aluno nunca são
+as colunas do MVP são lidas (cadastro, situação, matrículas — inclusive
+as de educação especial, em classe comum e em classe exclusiva, por
+etapa —, docentes, turmas, oferta de atendimento educacional
+especializado e infraestrutura por escola). Microdados de aluno nunca são
 baixados nem lidos, e a base bruta fica fora do repositório.
 
 Medições que sustentam este desenho: docs/validacao-fonte-inep.md.
@@ -97,9 +99,37 @@ COLUNAS_CONTAGEM = {
     "matriculas_anos_finais": "QT_MAT_FUND_AF",
     "matriculas_ensino_medio": "QT_MAT_MED",
     "matriculas_eja": "QT_MAT_EJA",
+    # Educação especial (issue #12): matrículas de alunos com alguma
+    # deficiência, transtorno do espectro autista ou altas
+    # habilidades/superdotação, no total, em classes comuns do ensino
+    # regular/EJA e em classes exclusivas, e por etapa. Conferido no
+    # dicionário de dados e no arquivo real do Censo 2025: classe comum
+    # + classe exclusiva = total e o total não passa das matrículas da
+    # educação básica; a soma por etapa pode ficar abaixo do total
+    # (educação profissional fica fora das etapas listadas aqui).
+    "matriculas_educacao_especial": "QT_MAT_ESP",
+    "matriculas_educacao_especial_classe_comum": "QT_MAT_ESP_CC",
+    "matriculas_educacao_especial_classe_exclusiva": "QT_MAT_ESP_CE",
+    "matriculas_educacao_especial_creche": "QT_MAT_ESP_INF_CRE",
+    "matriculas_educacao_especial_pre_escola": "QT_MAT_ESP_INF_PRE",
+    "matriculas_educacao_especial_anos_iniciais": "QT_MAT_ESP_FUND_AI",
+    "matriculas_educacao_especial_anos_finais": "QT_MAT_ESP_FUND_AF",
+    "matriculas_educacao_especial_ensino_medio": "QT_MAT_ESP_MED",
+    "matriculas_educacao_especial_eja": "QT_MAT_ESP_EJA",
     "docentes": "QT_DOC_BAS",
+    "docentes_educacao_especial": "QT_DOC_ESP",
+    "docentes_educacao_especial_classe_comum": "QT_DOC_ESP_CC",
+    "docentes_educacao_especial_classe_exclusiva": "QT_DOC_ESP_CE",
     "turmas": "QT_TUR_BAS",
 }
+# Oferta de atendimento educacional especializado (AEE), categoria da
+# tabela de escola: 0 = não oferece, 1 = oferece não exclusivamente,
+# 2 = oferece exclusivamente (dicionário de dados do Censo). Valor fora
+# disso é inválido e vira faltante contado, nunca categoria inventada.
+COLUNAS_CATEGORIA = {
+    "aee_oferta_codigo": "TP_AEE",
+}
+VALORES_CATEGORIA = {"aee_oferta_codigo": (0, 1, 2)}
 COLUNAS_INFRAESTRUTURA = {
     "biblioteca": "IN_BIBLIOTECA",
     "laboratorio_informatica": "IN_LABORATORIO_INFORMATICA",
@@ -118,6 +148,13 @@ COLUNAS_INFRAESTRUTURA = {
     "acessibilidade_sinal_tatil": "IN_ACESSIBILIDADE_SINAL_TATIL",
     "acessibilidade_sinal_visual": "IN_ACESSIBILIDADE_SINAL_VISUAL",
     "acessibilidade_inexistente": "IN_ACESSIBILIDADE_INEXISTENTE",
+    # Contexto de inclusão (issue #12), indicadores 0/1 da tabela de
+    # escola: sala de recursos multifuncionais para o AEE, classe
+    # especial exclusiva e materiais pedagógicos para a educação
+    # especial, como declarados — não dizem uso, qualidade nem vaga.
+    "sala_recursos_aee": "IN_SALA_ATENDIMENTO_ESPECIAL",
+    "classe_especial_exclusiva": "IN_ESPECIAL_EXCLUSIVA",
+    "material_pedagogico_educacao_especial": "IN_MATERIAL_PED_EDU_ESP",
 }
 
 REDES = {"1": "federal", "2": "estadual", "3": "municipal", "4": "privada"}
@@ -132,6 +169,7 @@ SITUACOES = {
 CAMPOS_ESCOLA = (
     list(COLUNAS_ESCOLA)
     + list(COLUNAS_CONTAGEM)
+    + list(COLUNAS_CATEGORIA)
     + [f"infra_{item}" for item in COLUNAS_INFRAESTRUTURA]
 )
 
@@ -265,6 +303,19 @@ def _indicador(valor: Any, descartes: Counter, campo: str) -> int | None:
     return None
 
 
+def _categoria(
+    valor: Any, descartes: Counter, campo: str, valores: tuple[int, ...]
+) -> int | None:
+    """Categoria da fonte; vazio é faltante, fora da lista é inválido."""
+    texto = _texto(valor)
+    if not texto or texto == "-":
+        return None
+    if texto.isdigit() and int(texto) in valores:
+        return int(texto)
+    descartes[f"valor_invalido:{campo}"] += 1
+    return None
+
+
 def _decimal(valor: Any) -> float | None:
     """Número da planilha do IDEB; `-` e vazio são faltante, nunca zero."""
     if valor is None:
@@ -374,6 +425,7 @@ def ler_censo(caminho_zip: Path) -> tuple[list[dict[str, Any]], dict[str, Any]]:
         colunas_por_tabela: dict[str, list[str]] = {}
         todas = (
             list(COLUNAS_CONTAGEM.values())
+            + list(COLUNAS_CATEGORIA.values())
             + list(COLUNAS_INFRAESTRUTURA.values())
         )
         for coluna in todas:
@@ -429,6 +481,7 @@ def ler_censo(caminho_zip: Path) -> tuple[list[dict[str, Any]], dict[str, Any]]:
 
         campo_por_coluna = {
             **{coluna: campo for campo, coluna in COLUNAS_CONTAGEM.items()},
+            **{coluna: campo for campo, coluna in COLUNAS_CATEGORIA.items()},
             **{
                 coluna: f"infra_{item}"
                 for item, coluna in COLUNAS_INFRAESTRUTURA.items()
@@ -450,6 +503,11 @@ def ler_censo(caminho_zip: Path) -> tuple[list[dict[str, Any]], dict[str, Any]]:
                     campo = campo_por_coluna[coluna]
                     if coluna in COLUNAS_INFRAESTRUTURA.values():
                         escola[campo] = _indicador(linha[coluna], descartes, campo)
+                    elif campo in VALORES_CATEGORIA:
+                        escola[campo] = _categoria(
+                            linha[coluna], descartes, campo,
+                            VALORES_CATEGORIA[campo],
+                        )
                     else:
                         escola[campo] = _inteiro(linha[coluna], descartes, campo)
 
@@ -1279,6 +1337,7 @@ COLUNAS_DB_ESCOLAS = [
     "rede", "rede_codigo", "localizacao", "localizacao_codigo",
     "situacao", "situacao_codigo",
     *COLUNAS_CONTAGEM,
+    *COLUNAS_CATEGORIA,
     *[f"infra_{item}" for item in COLUNAS_INFRAESTRUTURA],
 ]
 COLUNAS_DB_IDEB_MUNICIPIO = [
@@ -1303,6 +1362,7 @@ CREATE TABLE escolas (
     rede TEXT, rede_codigo TEXT, localizacao TEXT, localizacao_codigo TEXT,
     situacao TEXT NOT NULL, situacao_codigo TEXT,
     {contagens},
+    {categorias},
     {infraestrutura},
     PRIMARY KEY (ano_censo, codigo_inep)
 );
@@ -1330,6 +1390,7 @@ CREATE TABLE rendimento_municipio (
 );
 """.format(
     contagens=", ".join(f"{campo} INTEGER" for campo in COLUNAS_CONTAGEM),
+    categorias=", ".join(f"{campo} INTEGER" for campo in COLUNAS_CATEGORIA),
     infraestrutura=", ".join(
         f"infra_{item} INTEGER" for item in COLUNAS_INFRAESTRUTURA
     ),
@@ -1389,10 +1450,24 @@ def _ler_anterior(destino: Path) -> dict[str, Any]:
             ):
                 if tabela not in tabelas:
                     continue  # base antiga, sem a tabela nova
+                # Base anterior a uma coluna nova (ex.: educação
+                # especial, issue #12): a coluna ausente entra como
+                # NULL — faltante da base antiga, nunca zero — em vez
+                # de quebrar a preservação do acumulado.
+                existentes = {
+                    linha[1]
+                    for linha in conexao.execute(
+                        f"PRAGMA table_info({tabela})"
+                    )
+                }
+                selecao = ", ".join(
+                    coluna if coluna in existentes else f"NULL AS {coluna}"
+                    for coluna in colunas
+                )
                 anterior[tabela] = [
                     dict(linha)
                     for linha in conexao.execute(
-                        f"SELECT {', '.join(colunas)} FROM {tabela}"
+                        f"SELECT {selecao} FROM {tabela}"
                     )
                 ]
             anterior["metadados"] = {
