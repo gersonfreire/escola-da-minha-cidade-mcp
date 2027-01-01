@@ -1,4 +1,4 @@
-"""Base leve para a primeira consulta (issues #7, #8, #9, #10 e #11).
+"""Base leve para a primeira consulta (issues #7, #8, #9, #10, #11 e #15).
 
 A base completa exige baixar os arquivos pesados do INEP pelo pipeline
 (`escola-da-minha-cidade-atualizar`). A base leve é um SQLite pequeno,
@@ -26,10 +26,13 @@ de aluno:
   por etapa e o IDEB divulgado no ciclo anterior a ele, cada um com
   o ano; sem IDEB divulgado, NULL, nunca zero). É o que permite
   `buscar_escola_por_nome`, `comparar_escolas_da_familia`,
-  `escolas_que_avancaram_cidade` e
-  `escolas_sem_itens_essenciais_cidade` sem a base completa — os
+  `escolas_que_avancaram_cidade`,
+  `escolas_sem_itens_essenciais_cidade` e
+  `tamanho_das_turmas_cidade` sem a base completa — os
   itens essenciais usam a infraestrutura declarada por escola que
-  o diretório já traz desde a comparação, sem coluna nova. Assets antigos
+  o diretório já traz desde a comparação e o tamanho das turmas usa
+  matrículas e turmas por escola do mesmo diretório, sem coluna
+  nova nos dois casos. Assets antigos
   do formato 1, sem esta tabela, continuam válidos para as consultas
   de cidade; a busca por nome neles recusa com instrução, sem
   inventar. Asset com o diretório mas sem docentes/turmas/
@@ -38,7 +41,10 @@ de aluno:
   infraestrutura e pressão indisponíveis nessa base, sem estimar
   nada do agregado; os itens essenciais, nesse asset, mantêm o
   denominador do agregado por município/rede/etapa e declaram a
-  lista nominal indisponível, sem nomear escola do agregado. Asset anterior às escolas que avançaram (sem o
+  lista nominal indisponível, sem nomear escola do agregado, e o
+  tamanho das turmas mantém o mesmo denominador e declara a
+  distribuição indisponível, sem estimar mediana nem faixa do
+  agregado. Asset anterior às escolas que avançaram (sem o
   IDEB do ciclo anterior por escola) idem: a ferramenta declara a
   parcialidade e não calcula avanço nenhum a partir do agregado.
 - `metadados`: tipo da base, edições e proveniência, sem caminho local.

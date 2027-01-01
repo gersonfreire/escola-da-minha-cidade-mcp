@@ -8,7 +8,7 @@ demonstração, ela é deliberadamente menor que o modo local:
 - sem chave, conta ou cadastro para quem experimenta — e, por isso,
   incompatível com token, caminho secreto e OAuth, que são o modo
   HTTP protegido de quem opera para pessoas conhecidas;
-- somente leitura de verdade: as quinze ferramentas já são de
+- somente leitura de verdade: as dezesseis ferramentas já são de
   leitura e a base é aberta com ``mode=ro``; além disso a
   demonstração exige a base leve pré-provisionada por quem opera
   (nunca a completa, nunca download disparado por quem chama) e

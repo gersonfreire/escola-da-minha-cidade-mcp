@@ -6,6 +6,50 @@ versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Não lançado]
 
+### Adicionado
+
+- Ferramenta `tamanho_das_turmas_cidade` (#15), na main e ainda
+  não lançada: distribuição entre escolas em atividade da média de
+  alunos por turma de cada escola (matrículas totais / turmas
+  declaradas da educação básica inteira), com mediana, percentis
+  25/75, razão pareada e faixas declaradas (até 15, mais de 15 a
+  20, 20 a 25, 25 a 30, 30 a 35 e acima de 35 — escolas e
+  matrículas por faixa, com denominador), por rede e por etapa
+  (filtro de rede/etapa opcional), sempre com denominador —
+  universo, escolas no cálculo, fora do cálculo por motivo e
+  cobertura com limiar declarado de 50% e alerta abaixo dele.
+  A unidade é a escola: não é o tamanho de cada turma nem a turma
+  de um aluno, e turmas na fonte são totais da escola, não por
+  etapa nem por turno — por etapa vai a média total das escolas
+  que a oferecem, rotulada como tal, sem tamanho de turma da
+  etapa inventado. Ausência nunca vira zero, sem ranking de
+  qualidade nem recomendação de matrícula, matrícula por turma
+  não é vaga livre, sem endereço/bairro na fonte e ENEM por
+  escola não divulgado desde 2015. Termina com
+  `cartao_compartilhavel` de até 700 caracteres (cidade, ano do
+  Censo, mediana, razão pareada, faixas, limites e fonte),
+  roteiro de perguntas para famílias e conselho escolar (fato da
+  fonte, lacuna da fonte, documento a pedir e pergunta
+  sugerida), evolução entre anos do Censo acumulados na base
+  completa no mesmo recorte (com um ano só ou na base leve, a
+  ausência é declarada), cruzamento sugerido com os projetos
+  irmãos pelo código IBGE e exportação Markdown/CSV com fonte e
+  parcialidade. Responde na base leve com as matrículas e turmas
+  por escola que o diretório `escolas_busca` já traz desde a
+  comparação de escolas, sem coluna nova e com os mesmos números
+  da completa — conferido sobre a base completa real e sobre a
+  base leve gerada dela (Vitória/ES: 180 escolas, mediana de
+  22,12 alunos por turma entre escolas; Serra/ES: 231 escolas,
+  mediana de 21,64; São Paulo/SP: 7.310 escolas, mediana de
+  12,77; resumo, faixas, por rede e por etapa idênticos nas duas
+  bases, asset sem coluna nova, mesmo tamanho da edição
+  anterior); asset leve anterior declara a parcialidade, mantém
+  denominador, por rede e por etapa a partir do agregado por
+  município e não estima distribuição nenhuma a partir dele.
+  Dezesseis ferramentas na main e um sétimo roteiro pronto
+  ("Tamanho das turmas na cidade"); a versão publicada segue a
+  0.15.0, com quinze ferramentas.
+
 ## [0.15.0] - 2026-12-31
 
 ### Adicionado

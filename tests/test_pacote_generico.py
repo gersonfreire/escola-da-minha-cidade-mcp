@@ -142,7 +142,7 @@ def test_cruzamento_nao_inventa_sem_codigo_valido_nem_em_erro():
 # ---------------------------------------------------------------- roteiros
 
 
-def test_seis_roteiros_registrados():
+def test_sete_roteiros_registrados():
     prompts = asyncio.run(mcp.list_prompts())
     assert [p.name for p in prompts] == [
         "escolas_da_minha_cidade",
@@ -150,6 +150,7 @@ def test_seis_roteiros_registrados():
         "comparar_escolas_para_a_familia",
         "escolas_que_avancaram_na_cidade",
         "escolas_sem_itens_essenciais_na_cidade",
+        "tamanho_das_turmas_na_cidade",
         "comparar_educacao_entre_cidades",
     ]
 
@@ -163,6 +164,7 @@ def test_roteiros_com_ressalvas_e_guarda_contra_invencao():
         ),
         roteiros.escolas_que_avancaram_na_cidade("Vitória", "ES"),
         roteiros.escolas_sem_itens_essenciais_na_cidade("Vitória", "ES"),
+        roteiros.tamanho_das_turmas_na_cidade("Vitória", "ES"),
         roteiros.comparar_educacao_entre_cidades("Vitória", "Serra", "ES"),
     ]
     for texto in textos:
@@ -184,9 +186,13 @@ def test_roteiros_com_ressalvas_e_guarda_contra_invencao():
     assert "denominador" in textos[4]
     assert "documento a pedir" in textos[4]
     assert "cartão compartilhável" in textos[4]
-    assert "comparar_educacao_cidades" in textos[5]
-    assert "mesmo ano de Censo e de IDEB" in textos[5]
-    assert "sem ranking" in textos[5]
+    assert "tamanho_das_turmas_cidade" in textos[5]
+    assert "denominador" in textos[5]
+    assert "não é vaga livre" in textos[5]
+    assert "cartão compartilhável" in textos[5]
+    assert "comparar_educacao_cidades" in textos[6]
+    assert "mesmo ano de Censo e de IDEB" in textos[6]
+    assert "sem ranking" in textos[6]
 
 
 def test_ferramenta_expoe_parametro_formato():

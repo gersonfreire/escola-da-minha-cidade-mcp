@@ -14,6 +14,21 @@ School Census (Censo Escolar) and IDEB results by school, school network
 and municipality. An independent, unofficial project, not affiliated with
 INEP.
 
+> **On main, not yet released** — the `tamanho_das_turmas_cidade`
+> tool (#15): distribution across schools of each school's mean
+> students per class (median, percentiles, paired ratio and
+> declared bands), by network and stage, always with a
+> denominator, a shareable card of up to 700 characters and a
+> question guide for families and the school council, with no
+> ranking and no enrollment recommendation; the unit is the
+> school, not each student's class, and classes are school
+> totals, not per stage or shift. It answers from the light and
+> the full database with the same numbers, with no new column;
+> an older light asset declares the partiality and keeps the
+> aggregate denominator. Sixteen tools and seven prompts on
+> main; the published version remains 0.15.0 below, with
+> fifteen tools.
+>
 > **Version 0.15.0 (2026-12-31)** — release on GitHub, PyPI
 > (`escola-da-minha-cidade-mcp`) and the official MCP server
 > registry, with the read-only public demonstration mode (#13):
@@ -139,6 +154,10 @@ help.
 13. Which schools in my city declared having no library, lab,
     sports court, internet or accessibility — out of how many that
     declared, and what do I ask the education office and council?
+14. How large are the classes in my city — the median across
+    schools, the bands and the difference by network and stage,
+    with what denominator, and what do I ask the school and the
+    council?
 
 Tools: `escolas_da_cidade`, `ficha_da_escola`,
 `buscar_escola_por_nome` (nationwide search by school name, without
@@ -201,6 +220,25 @@ education office/council with source fact, source gap and
 document to ask for; answers from the light and the full
 database, and an older light asset declares the partiality
 keeping the aggregate denominator, naming no school),
+`tamanho_das_turmas_cidade` (distribution across schools in
+activity of each school's mean students per class — total
+enrollments / declared classes for the whole of basic
+education —, with median, 25th/75th percentiles, paired ratio
+and declared bands, by network and stage, with network/stage
+filters; each cut with universe, schools in the calculation,
+out of the calculation by reason and coverage with a declared
+threshold. The unit is the school, not the size of each class
+or of a student's class, and classes are school totals, not
+per stage or shift: per stage it shows the overall mean of the
+schools offering that stage, with no invented class size for
+the stage; absence never becomes zero, with no ranking, no
+enrollment recommendation and students per class is not an
+open seat. Shareable card of up to 700 characters, question
+guide for families and council, evolution across Census years
+accumulated in the full database and Markdown/CSV export;
+answers from the light and the full database with the same
+numbers, and an older light asset declares the partiality
+keeping the aggregate denominator),
 `ideb_da_cidade`,
 `infraestrutura_escolar`, `raio_x_educacao_cidade` (combined: schools
 by network and stage, enrollments/teachers/classes, IDEB by stage and
@@ -231,7 +269,7 @@ duration-adjusted ratios between stages, continuity within the same
 school and network, IDEB and performance rates with coverage, and a
 comparison with similar-sized cities in the local database, with no
 ranking; enrollment by stage is neither a tracked cohort nor an open
-seat) and `cobertura_e_metodologia`, plus 6
+seat) and `cobertura_e_metodologia`, plus 7
 ready-made prompts and the siblings' generic package wired in:
 Markdown/CSV export (`formato`), a star request once per session, and
 `cruzamento_sugerido` on answers mentioning a municipality. Tool names
@@ -249,11 +287,12 @@ Municipality aggregates plus a light directory of schools in activity
 in the most recent Census (name, city/state, network, stages,
 enrollments, teachers, classes, declared infrastructure and IDEB
 for the two most recent published cycles per stage) for name
-search, the family school comparison, the schools that improved
-and the schools without essential items; no student microdata. School summary by network/stage,
+search, the family school comparison, the schools that improved,
+the schools without essential items and class size; no student
+microdata. School summary by network/stage,
 name search with the simple record, the family school comparison,
 the schools that improved, the schools without essential items,
-IDEB, evolution, performance rates,
+class size, IDEB, evolution, performance rates,
 infrastructure, city x-ray and
 city comparison answer from it with the same numbers as the full
 database; the nominal city school list, the full school record,
@@ -263,8 +302,9 @@ directory stays valid for city queries, and name search on it refuses
 with instructions; an asset with the directory but older than the
 school comparison answers the comparison declaring per-school
 infrastructure and pressure unavailable in that database, estimating
-nothing from the aggregate, and for essential items it keeps the
-aggregate denominator naming no school; an asset older than the
+nothing from the aggregate, and for essential items and class
+size it keeps the aggregate denominator naming no school and
+estimating no distribution; an asset older than the
 schools that
 improved, without each school's previous-cycle IDEB, declares the
 partiality and computes no improvement from the aggregate. Every
@@ -423,7 +463,7 @@ MCP_TRANSPORT=http escola-da-minha-cidade-mcp
 
 By default it listens only on `127.0.0.1:8000`, with the MCP endpoint at
 `/mcp` and an open `GET /health` route (status, version and whether the
-database is in place — never a path or a credential). All fifteen tools
+database is in place — never a path or a credential). All sixteen tools on main
 answer exactly as over stdio, on the operator's local database, and they
 are read-only: callers write nothing.
 
@@ -455,7 +495,7 @@ another way, such as a private network):
   canonical public URL and the audience required in the token;
   `MCP_OAUTH_SCOPES` can require scopes on every token. There is no
   authorization server, no accounts and no charging here: OAuth is
-  authentication only, whoever gets in calls the same fifteen tools, and
+  authentication only, whoever gets in calls the same sixteen tools on main, and
   local/stdio mode stays free and complete, with no OAuth at all.
 
 Token and secret path can be combined; then both are required. OAuth

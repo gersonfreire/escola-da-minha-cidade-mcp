@@ -1,12 +1,14 @@
 """Consultas sobre a base local: completa do pipeline ou leve.
 
-Quinze ferramentas: escolas da cidade, ficha da escola, busca
+Dezesseis ferramentas: escolas da cidade, ficha da escola, busca
 nacional por nome da escola, comparar escolas pelo nome com roteiro
 de visita para famílias, escolas que mais avançaram na cidade entre
 os dois ciclos mais recentes do IDEB (com cobertura, denominador e
 contexto, sem ranking), escolas sem itens essenciais declarados na
 cidade (lista citável com denominador, sem declaração separada de
-'não tem'), IDEB da cidade,
+'não tem'), tamanho das turmas na cidade (distribuição entre escolas
+da média de alunos por turma, com mediana, faixas e denominador),
+IDEB da cidade,
 evolução do IDEB entre ciclos, rendimento escolar da cidade
 (aprovação, reprovação e abandono), infraestrutura escolar, raio-x da
 educação da cidade (combinada), comparar a educação entre cidades,
@@ -4813,6 +4815,946 @@ def escolas_sem_itens_essenciais_cidade(
     )
 
 
+# ---------------------------------------------------------------- tamanho das turmas
+
+# Faixas declaradas da média de alunos por turma da escola (issue #15).
+# A unidade é a escola: matrículas totais divididas pelas turmas
+# declaradas da educação básica inteira. A fonte não traz o tamanho de
+# cada turma nem turmas por etapa/turno, então a distribuição é entre
+# escolas dessa média — nunca a turma de um aluno específico.
+_LIMIAR_COBERTURA_TURMAS = 50.0
+_FAIXAS_TURMAS: tuple[tuple[str, str, float | None, float | None], ...] = (
+    ("ate_15", "Até 15", None, 15.0),
+    ("mais_de_15_a_20", "Mais de 15 a 20", 15.0, 20.0),
+    ("mais_de_20_a_25", "Mais de 20 a 25", 20.0, 25.0),
+    ("mais_de_25_a_30", "Mais de 25 a 30", 25.0, 30.0),
+    ("mais_de_30_a_35", "Mais de 30 a 35", 30.0, 35.0),
+    ("acima_de_35", "Acima de 35", 35.0, None),
+)
+
+
+def _percentil_turmas(valores: list[float], fracao: float) -> float | None:
+    """Percentil entre escolas, interpolação linear sobre os ordenados."""
+    if not valores:
+        return None
+    ordenados = sorted(valores)
+    if len(ordenados) == 1:
+        return float(ordenados[0])
+    posicao = fracao * (len(ordenados) - 1)
+    inferior = int(posicao)
+    superior = min(inferior + 1, len(ordenados) - 1)
+    peso = posicao - inferior
+    return ordenados[inferior] * (1 - peso) + ordenados[superior] * peso
+
+
+def _resumo_tamanho_turmas(
+    grupo: str, escolas: list[dict[str, Any]], ano_censo: int
+) -> dict[str, Any]:
+    """Distribuição da média de alunos por turma entre as escolas.
+
+    Só entra no cálculo escola em atividade que declarou matrículas
+    totais e turmas, os dois maiores que zero; quem ficou fora é
+    contado por motivo exclusivo (na ordem: sem matrículas
+    declaradas, matrículas zero declaradas, sem turmas declaradas,
+    turmas zero declaradas) e nunca vira zero na distribuição.
+    """
+    no_calculo: list[tuple[dict[str, Any], float]] = []
+    fora = {
+        "sem_matriculas_declaradas": 0,
+        "matriculas_zero_declaradas": 0,
+        "sem_turmas_declaradas": 0,
+        "turmas_zero_declaradas": 0,
+    }
+    for escola in escolas:
+        matriculas = escola.get("matriculas_total")
+        turmas = escola.get("turmas")
+        if matriculas is None:
+            fora["sem_matriculas_declaradas"] += 1
+        elif matriculas == 0:
+            fora["matriculas_zero_declaradas"] += 1
+        elif turmas is None:
+            fora["sem_turmas_declaradas"] += 1
+        elif turmas == 0:
+            fora["turmas_zero_declaradas"] += 1
+        else:
+            no_calculo.append((escola, matriculas / turmas))
+    universo = len(escolas)
+    quantidade = len(no_calculo)
+    cobertura = (
+        round(100 * quantidade / universo, 1) if universo else None
+    )
+    matriculas_no_calculo = (
+        sum(e["matriculas_total"] for e, _razao in no_calculo)
+        if no_calculo
+        else None
+    )
+    turmas_no_calculo = (
+        sum(e["turmas"] for e, _razao in no_calculo) if no_calculo else None
+    )
+    razoes = [razao for _escola, razao in no_calculo]
+    mediana = _mediana(razoes)
+    faixas: list[dict[str, Any]] = []
+    for chave, rotulo, minimo, maximo in _FAIXAS_TURMAS:
+        da_faixa = [
+            escola
+            for escola, razao in no_calculo
+            if (minimo is None or razao > minimo)
+            and (maximo is None or razao <= maximo)
+        ]
+        matriculas_faixa = sum(
+            e["matriculas_total"] for e in da_faixa
+        )
+        faixas.append(
+            {
+                "faixa": chave,
+                "rotulo": rotulo,
+                "escolas": len(da_faixa),
+                "percentual_escolas": _percentual(
+                    len(da_faixa), quantidade
+                ),
+                "denominador_escolas": quantidade,
+                "matriculas_nas_escolas_da_faixa": matriculas_faixa,
+                "percentual_matriculas": _percentual(
+                    matriculas_faixa, matriculas_no_calculo or 0
+                ),
+                "denominador_matriculas": matriculas_no_calculo,
+                "turmas_nas_escolas_da_faixa": sum(
+                    e["turmas"] for e in da_faixa
+                ),
+            }
+        )
+    resumo: dict[str, Any] = {
+        "grupo": grupo,
+        "ano_censo": ano_censo,
+        "universo_escolas": universo,
+        "escolas_no_calculo": quantidade,
+        "escolas_fora_do_calculo": universo - quantidade,
+        "fora_do_calculo_por_motivo": fora,
+        "cobertura_calculo_percentual": cobertura,
+        "abaixo_do_limiar_cobertura": bool(
+            cobertura is not None
+            and cobertura < _LIMIAR_COBERTURA_TURMAS
+        ),
+        "matriculas_no_calculo": matriculas_no_calculo,
+        "turmas_no_calculo": turmas_no_calculo,
+        "alunos_por_turma_razao_pareada": (
+            round(matriculas_no_calculo / turmas_no_calculo, 2)
+            if matriculas_no_calculo is not None and turmas_no_calculo
+            else None
+        ),
+        "mediana_alunos_por_turma_entre_escolas": (
+            round(mediana, 2) if mediana is not None else None
+        ),
+        "percentil_25_alunos_por_turma_entre_escolas": (
+            round(_percentil_turmas(razoes, 0.25), 2)
+            if razoes
+            else None
+        ),
+        "percentil_75_alunos_por_turma_entre_escolas": (
+            round(_percentil_turmas(razoes, 0.75), 2)
+            if razoes
+            else None
+        ),
+        "faixas": faixas,
+    }
+    if not universo:
+        resumo["motivo_sem_distribuicao"] = (
+            "nenhuma escola em atividade neste recorte no Censo "
+            "declarado; distribuição indisponível, nunca zero"
+        )
+    elif not quantidade:
+        resumo["motivo_sem_distribuicao"] = (
+            "nenhuma escola do recorte declarou matrículas totais e "
+            "turmas maiores que zero no Censo; mediana, percentis, "
+            "razão pareada e percentuais das faixas indisponíveis, "
+            "nunca zero"
+        )
+    return resumo
+
+
+def _resumo_tamanho_turmas_agregado(
+    grupo: str,
+    linhas_agregado: list[dict[str, Any]],
+    ano_censo: int,
+) -> dict[str, Any]:
+    """Denominador do agregado da base leve, sem distribuição inventada.
+
+    Asset leve anterior ao diretório com turmas por escola: o agregado
+    por município guarda somas e contagens de sem-declaração, mas não
+    a média de cada escola — mediana, percentis e faixas saem
+    indisponíveis declarados e nenhuma razão mistura somas de
+    conjuntos diferentes de escolas.
+    """
+    universo = sum(linha["escolas"] for linha in linhas_agregado)
+    return {
+        "grupo": grupo,
+        "ano_censo": ano_censo,
+        "universo_escolas": universo,
+        "escolas_no_calculo": None,
+        "escolas_fora_do_calculo": None,
+        "matriculas_declaradas_soma": _soma_agregada(
+            linhas_agregado, "matriculas_total_soma"
+        ),
+        "turmas_declaradas_soma": _soma_agregada(
+            linhas_agregado, "turmas_soma"
+        ),
+        "escolas_sem_matriculas_declaradas": sum(
+            linha["matriculas_total_escolas_sem"] or 0
+            for linha in linhas_agregado
+        ),
+        "escolas_sem_turmas_declaradas": sum(
+            linha["turmas_escolas_sem"] or 0
+            for linha in linhas_agregado
+        ),
+        "cobertura_calculo_percentual": None,
+        "abaixo_do_limiar_cobertura": False,
+        "matriculas_no_calculo": None,
+        "turmas_no_calculo": None,
+        "alunos_por_turma_razao_pareada": None,
+        "mediana_alunos_por_turma_entre_escolas": None,
+        "percentil_25_alunos_por_turma_entre_escolas": None,
+        "percentil_75_alunos_por_turma_entre_escolas": None,
+        "faixas": [],
+        "motivo_sem_distribuicao": (
+            "a base leve que respondeu é anterior às turmas por "
+            "escola no diretório: o agregado por município não "
+            "guarda a média de cada escola, então mediana, "
+            "percentis, faixas e razão pareada estão indisponíveis "
+            "nesta resposta, declarados e nunca estimados do "
+            "agregado"
+        ),
+    }
+
+
+def _cartao_compartilhavel_turmas(
+    municipio: Municipio,
+    resumo: dict[str, Any],
+    ano_censo: int,
+    rede_ok: str | None,
+    etapa_ok: str | None,
+    distribuicao_disponivel: bool,
+) -> str:
+    """Cartão textual compartilhável de até 700 caracteres, com limites."""
+    recorte = []
+    if rede_ok:
+        recorte.append(f"rede {rede_ok}")
+    if etapa_ok:
+        recorte.append(ETAPAS[etapa_ok][0].lower())
+    linhas = [
+        f"Tamanho das turmas em {municipio.nome}/{municipio.uf} — "
+        f"Censo Escolar de {ano_censo} (INEP)"
+        + (f" · {', '.join(recorte)}" if recorte else "")
+    ]
+    if distribuicao_disponivel and resumo["escolas_no_calculo"]:
+        linhas.append(
+            "Mediana entre escolas: "
+            f"{_fmt_numero(resumo['mediana_alunos_por_turma_entre_escolas'], 2)} "
+            "alunos por turma (média da escola inteira); razão pareada "
+            f"{_fmt_numero(resumo['alunos_por_turma_razao_pareada'], 2)} "
+            f"({resumo['matriculas_no_calculo']} matrículas / "
+            f"{resumo['turmas_no_calculo']} turmas, "
+            f"{resumo['escolas_no_calculo']} de "
+            f"{resumo['universo_escolas']} escolas no cálculo)."
+        )
+        linhas.append(
+            "Faixas de escolas: "
+            + " · ".join(
+                f"{faixa['rotulo'].lower()}: "
+                f"{_fmt_numero(faixa['percentual_escolas'])}%"
+                for faixa in resumo["faixas"]
+            )
+            + "."
+        )
+    elif distribuicao_disponivel:
+        linhas.append(
+            "Nenhuma escola do recorte declarou matrículas e turmas "
+            "maiores que zero neste Censo: distribuição indisponível, "
+            "nunca zero "
+            f"({resumo['universo_escolas']} escolas em atividade no "
+            "universo)."
+        )
+    else:
+        linhas.append(
+            "A base que respondeu ainda não traz turmas por escola: "
+            "distribuição indisponível nesta resposta, com "
+            "parcialidade declarada "
+            f"({resumo['universo_escolas']} escolas em atividade no "
+            "universo do agregado)."
+        )
+    linhas += [
+        "Não é o tamanho da turma de cada aluno nem vaga livre: "
+        "turmas são totais da escola, sem etapa nem turno; ausência "
+        "nunca vira zero. Sem endereço/bairro na fonte; ENEM por "
+        "escola não divulgado desde 2015. Sem ranking nem "
+        "recomendação de matrícula.",
+        f"Fonte: INEP — Censo Escolar. Projeto: {_URL_PROJETO}",
+    ]
+    cartao = "\n".join(linhas)
+    # Teto declarado da issue: se um nome de município muito longo
+    # estourar, sai a linha das faixas antes de qualquer limite.
+    if len(cartao) > 700 and len(linhas) > 3:
+        linhas = [linhas[0], linhas[1], *linhas[3:]]
+        cartao = "\n".join(linhas)
+    return cartao[:700].rstrip()
+
+
+def _roteiro_perguntas_turmas(
+    municipio: Municipio,
+    resumo: dict[str, Any],
+    ano_censo: int,
+    distribuicao_disponivel: bool,
+) -> list[dict[str, str]]:
+    """Roteiro para famílias e conselho: fato, lacuna e documento."""
+    if distribuicao_disponivel and resumo["escolas_no_calculo"]:
+        fato_mediana = (
+            f"No Censo de {ano_censo}, em {municipio.nome}/"
+            f"{municipio.uf}, a mediana entre escolas foi de "
+            f"{_fmt_numero(resumo['mediana_alunos_por_turma_entre_escolas'], 2)} "
+            "alunos por turma (média da escola inteira), com razão "
+            "pareada de "
+            f"{_fmt_numero(resumo['alunos_por_turma_razao_pareada'], 2)} "
+            f"({resumo['matriculas_no_calculo']} matrículas / "
+            f"{resumo['turmas_no_calculo']} turmas) e "
+            f"{resumo['escolas_no_calculo']} de "
+            f"{resumo['universo_escolas']} escolas no cálculo."
+        )
+    elif distribuicao_disponivel:
+        fato_mediana = (
+            f"No Censo de {ano_censo}, em {municipio.nome}/"
+            f"{municipio.uf}, nenhuma escola do recorte declarou "
+            "matrículas e turmas maiores que zero; a distribuição "
+            "está indisponível, nunca zero."
+        )
+    else:
+        fato_mediana = (
+            "A base que respondeu ainda não traz turmas por escola; "
+            "só o denominador do agregado por município responde, "
+            "com parcialidade declarada."
+        )
+    return [
+        {
+            "tema": "mediana_faixas_e_denominador",
+            "fato_da_fonte": fato_mediana,
+            "lacuna_da_fonte": (
+                "A média da escola inteira não diz o tamanho de cada "
+                "turma: turmas de etapas e turnos diferentes entram "
+                "no mesmo total, e a distribuição entre escolas não "
+                "é a distribuição das turmas dos alunos."
+            ),
+            "documento_a_pedir": (
+                "relação oficial de turmas por escola, etapa e turno "
+                "com o número de alunos de cada turma, com data e "
+                "responsável pela conferência"
+            ),
+            "pergunta_sugerida": (
+                "Quantas turmas da rede têm mais alunos do que a "
+                "mediana da cidade, em quais etapas e turnos, e o "
+                "que está planejado para elas?"
+            ),
+        },
+        {
+            "tema": "etapa_turno_e_turma_do_aluno",
+            "fato_da_fonte": (
+                "Por etapa, esta resposta mostra matrículas da etapa "
+                "e a média total das escolas que a oferecem; turmas "
+                "por etapa não constam na fonte e nenhum tamanho de "
+                "turma da etapa é calculado."
+            ),
+            "lacuna_da_fonte": (
+                "A fonte não diz em qual turma o aluno está, o "
+                "turno, a sala nem o critério de formação das "
+                "turmas."
+            ),
+            "documento_a_pedir": (
+                "quadro de turmas da escola por etapa e turno, com "
+                "alunos por turma e critério de matrícula e de "
+                "formação das turmas"
+            ),
+            "pergunta_sugerida": (
+                "Na etapa do meu filho, quantos alunos tem cada "
+                "turma em cada turno, e como as turmas são formadas?"
+            ),
+        },
+        {
+            "tema": "cobertura_e_declaracao",
+            "fato_da_fonte": (
+                "Cada recorte traz universo, escolas no cálculo, "
+                "fora do cálculo por motivo e cobertura do cálculo "
+                f"do Censo de {ano_censo}; ausência nunca vira zero."
+            ),
+            "lacuna_da_fonte": (
+                "A fonte não diz por que uma escola ficou sem "
+                "matrículas ou turmas declaradas nem confirma a "
+                "declaração com vistoria."
+            ),
+            "documento_a_pedir": (
+                "relação oficial da rede com a situação atual das "
+                "escolas fora do cálculo, com data e responsável "
+                "pela conferência"
+            ),
+            "pergunta_sugerida": (
+                "Quais escolas ficaram fora do cálculo por falta de "
+                "declaração, e a declaração do próximo Censo vai "
+                "sair completa?"
+            ),
+        },
+        {
+            "tema": "rede_planejamento_e_vagas",
+            "fato_da_fonte": (
+                "A distribuição sai por rede, sem ranking de "
+                "qualidade e sem recomendação de matrícula; "
+                "matrícula por turma não é vaga livre."
+            ),
+            "lacuna_da_fonte": (
+                "Fila de espera, vaga aberta, endereço/bairro, obra "
+                "em andamento e plano de expansão não constam nesta "
+                "base."
+            ),
+            "documento_a_pedir": (
+                "plano de atendimento da rede por etapa e região, "
+                "com vagas, fila, obras e prazos públicos"
+            ),
+            "pergunta_sugerida": (
+                "Onde a média de alunos por turma é maior, o plano "
+                "é abrir turma, contratar, construir ou remanejar — "
+                "com que prazo e fonte de recurso?"
+            ),
+        },
+        {
+            "tema": "evolucao_e_acompanhamento",
+            "fato_da_fonte": (
+                "A evolução entre anos do Censo só sai quando a "
+                "base local acumula mais de um ano no mesmo recorte; "
+                "com um ano só, a ausência é declarada e nada é "
+                "estimado."
+            ),
+            "lacuna_da_fonte": (
+                "Dado anual não descreve o ano corrente: turma "
+                "aberta, fechada ou remanejada depois do Censo não "
+                "aparece aqui."
+            ),
+            "documento_a_pedir": (
+                "ata do conselho/secretaria com a série anual de "
+                "turmas e matrículas por rede e etapa, responsáveis, "
+                "prazos e data de revisão pública"
+            ),
+            "pergunta_sugerida": (
+                "A secretaria assume acompanhar a mediana e as "
+                "faixas ano a ano, com revisão pública no conselho "
+                "— e como a sociedade civil acompanha?"
+            ),
+        },
+    ]
+
+
+def tamanho_das_turmas_cidade(
+    cidade: str = "",
+    uf: str = "",
+    codigo_ibge: str = "",
+    rede: str = "",
+    etapa: str = "",
+    caminho_base: Path | None = None,
+) -> dict[str, Any]:
+    """Tamanho das turmas na cidade: distribuição entre escolas.
+
+    Mediana, percentis 25/75 e faixas declaradas (até 15, mais de
+    15 a 20, 20 a 25, 25 a 30, 30 a 35 e acima de 35) da média de
+    alunos por turma de cada escola em atividade — matrículas
+    totais divididas pelas turmas declaradas da educação básica
+    inteira —, por rede e por etapa, sempre com denominador
+    (universo, escolas no cálculo, fora do cálculo por motivo e
+    cobertura com limiar declarado). A fonte não traz turmas por
+    etapa nem o tamanho de cada turma: por etapa sai a média total
+    das escolas que a oferecem, rotulada como tal, e nenhum tamanho
+    de turma da etapa é inventado. Filtro de rede/etapa opcional
+    (etapa estreita o universo às escolas que a oferecem).
+    Evolução entre anos do Censo acumulados na base completa, no
+    mesmo recorte; com um ano só ou na base leve (diretório do ano
+    mais recente), a ausência é declarada. Cartão compartilhável de
+    até 700 caracteres e roteiro de perguntas para famílias e
+    conselho escolar, sem ranking nem recomendação de matrícula.
+    Responde na base leve com o diretório com turmas por escola e
+    na completa com os mesmos números; asset leve anterior declara
+    a parcialidade, mantém o denominador do agregado e não estima
+    distribuição nenhuma a partir dele.
+    """
+    try:
+        municipio = _resolver_municipio(cidade, uf, codigo_ibge)
+        rede_ok = _resolver_rede(rede)
+        etapa_ok = _resolver_etapa(etapa)
+    except _ErroConsulta as erro:
+        return {"erro": erro.mensagem, **erro.extras, "fonte": montar_fonte()}
+
+    def linhas_do_recorte(
+        base: _Base, ano: int, *, com_etapa: bool
+    ) -> list[dict[str, Any]] | None:
+        """Escolas do município/rede (e etapa), ou None sem diretório.
+
+        Base completa: linha por escola do ano pedido. Base leve:
+        diretório do Censo mais recente, só quando traz turmas por
+        escola e o ano confere; asset anterior devolve None e a
+        resposta cai no denominador do agregado, com parcialidade.
+        """
+        condicoes_rede: list[str] = []
+        parametros_rede: list[Any] = []
+        if rede_ok == "publica":
+            condicoes_rede.append(
+                "rede IN ('federal', 'estadual', 'municipal')"
+            )
+        elif rede_ok:
+            condicoes_rede.append("rede = ?")
+            parametros_rede.append(rede_ok)
+        condicao_etapa = (
+            [f"{ETAPAS[etapa_ok][1]} > 0"]
+            if com_etapa and etapa_ok
+            else []
+        )
+        if base.leve:
+            colunas_busca = (
+                base.colunas(base_leve.TABELA_BUSCA)
+                if base_leve.TABELA_BUSCA in base.tabelas
+                else set()
+            )
+            ano_diretorio = None
+            if base_leve.TABELA_BUSCA in base.tabelas:
+                linha_ano = base.conexao.execute(
+                    f"SELECT MAX(ano_censo) FROM {base_leve.TABELA_BUSCA}"
+                ).fetchone()
+                ano_diretorio = linha_ano[0] if linha_ano else None
+            if (
+                "turmas" not in colunas_busca
+                or "matriculas_total" not in colunas_busca
+                or ano_diretorio != ano
+            ):
+                return None
+            condicoes = ["ano_censo = ?", "codigo_ibge = ?"]
+            parametros: list[Any] = [ano, municipio.codigo_ibge]
+            condicoes += condicoes_rede + condicao_etapa
+            parametros += parametros_rede
+            return [
+                dict(linha)
+                for linha in base.conexao.execute(
+                    f"SELECT * FROM {base_leve.TABELA_BUSCA} WHERE "
+                    + " AND ".join(condicoes)
+                    + " ORDER BY nome, codigo_inep",
+                    parametros,
+                )
+            ]
+        colunas_escola = base.colunas("escolas")
+        faltando = [
+            coluna
+            for coluna in ("matriculas_total", "turmas")
+            if coluna not in colunas_escola
+        ]
+        if faltando:
+            raise _ErroConsulta(
+                "A base completa local é anterior às matrículas e "
+                "turmas por escola e não traz "
+                + ", ".join(faltando)
+                + "; nenhuma distribuição é estimada.",
+                instrucao=_instrucao_atualizar(),
+            )
+        condicoes = [
+            "ano_censo = ?",
+            "codigo_ibge = ?",
+            "situacao = 'em_atividade'",
+        ]
+        parametros = [ano, municipio.codigo_ibge]
+        condicoes += condicoes_rede + condicao_etapa
+        parametros += parametros_rede
+        return [
+            dict(linha)
+            for linha in base.conexao.execute(
+                "SELECT * FROM escolas WHERE "
+                + " AND ".join(condicoes)
+                + " ORDER BY nome, codigo_inep",
+                parametros,
+            )
+        ]
+
+    def consultar(base: _Base) -> dict[str, Any]:
+        ano_censo = base.ano_censo(0)
+        anos = base.anos_censo()
+        linhas = linhas_do_recorte(base, ano_censo, com_etapa=True)
+        distribuicao_disponivel = linhas is not None
+        if distribuicao_disponivel:
+            assert linhas is not None
+            linhas_rede = linhas_do_recorte(
+                base, ano_censo, com_etapa=False
+            )
+            assert linhas_rede is not None
+            resumo = _resumo_tamanho_turmas(
+                rede_ok or "total", linhas, ano_censo
+            )
+            grupos = _grupos_de_rede(linhas, rede_ok, com_total=False)
+            por_rede = [
+                {
+                    **_resumo_tamanho_turmas(chave, do_grupo, ano_censo),
+                    "rede": chave,
+                }
+                for chave, do_grupo in grupos
+            ]
+            por_etapa = []
+            etapas = [etapa_ok] if etapa_ok else list(ETAPAS)
+            for chave_etapa in etapas:
+                rotulo, campo = ETAPAS[chave_etapa]
+                oferecem = [
+                    e for e in linhas_rede if (e.get(campo) or 0) > 0
+                ]
+                sem_informacao = sum(
+                    1 for e in linhas_rede if e.get(campo) is None
+                )
+                if oferecem:
+                    matriculas_etapa: int | None = sum(
+                        e[campo] for e in oferecem
+                    )
+                elif any(e.get(campo) is not None for e in linhas_rede):
+                    matriculas_etapa = 0
+                else:
+                    matriculas_etapa = None
+                por_etapa.append(
+                    {
+                        **_resumo_tamanho_turmas(
+                            chave_etapa, oferecem, ano_censo
+                        ),
+                        "etapa": chave_etapa,
+                        "rotulo": rotulo,
+                        "escolas_que_oferecem": len(oferecem),
+                        "escolas_em_atividade_no_recorte": len(
+                            linhas_rede
+                        ),
+                        "percentual_escolas_que_oferecem": _percentual(
+                            len(oferecem), len(linhas_rede)
+                        ),
+                        "denominador_escolas": len(linhas_rede),
+                        "sem_informacao_etapa": sem_informacao,
+                        "matriculas_etapa": matriculas_etapa,
+                        "tamanho_turma_da_etapa_disponivel": False,
+                        "motivo_tamanho_turma_da_etapa": (
+                            "turmas na fonte são totais da educação "
+                            "básica da escola, não por etapa: a "
+                            "distribuição desta linha é a média "
+                            "total das escolas que oferecem a "
+                            "etapa, não o tamanho da turma da etapa"
+                        ),
+                    }
+                )
+        else:
+            recorte = etapa_ok or "todas"
+            linhas_agregado = _linhas_agregado(
+                base, municipio, rede_ok, recorte, ano_censo
+            )
+            resumo = _resumo_tamanho_turmas_agregado(
+                rede_ok or "total", linhas_agregado, ano_censo
+            )
+            por_rede = [
+                {
+                    **_resumo_tamanho_turmas_agregado(
+                        linha["rede"] or "sem_rede_declarada",
+                        [linha],
+                        ano_censo,
+                    ),
+                    "rede": linha["rede"] or "sem_rede_declarada",
+                }
+                for linha in linhas_agregado
+                if linha["escolas"]
+            ]
+            por_etapa = []
+            etapas = [etapa_ok] if etapa_ok else list(ETAPAS)
+            for chave_etapa in etapas:
+                rotulo, _campo = ETAPAS[chave_etapa]
+                agregado_etapa = _linhas_agregado(
+                    base, municipio, rede_ok, chave_etapa, ano_censo
+                )
+                oferecem = sum(
+                    linha["escolas"] for linha in agregado_etapa
+                )
+                universo_rede = sum(
+                    linha["escolas"]
+                    for linha in _linhas_agregado(
+                        base, municipio, rede_ok, "todas", ano_censo
+                    )
+                )
+                por_etapa.append(
+                    {
+                        **_resumo_tamanho_turmas_agregado(
+                            chave_etapa, agregado_etapa, ano_censo
+                        ),
+                        "etapa": chave_etapa,
+                        "rotulo": rotulo,
+                        "escolas_que_oferecem": oferecem,
+                        "escolas_em_atividade_no_recorte": universo_rede,
+                        "percentual_escolas_que_oferecem": _percentual(
+                            oferecem, universo_rede
+                        ),
+                        "denominador_escolas": universo_rede,
+                        "sem_informacao_etapa": None,
+                        "matriculas_etapa": (
+                            _soma_agregada(
+                                agregado_etapa,
+                                f"matriculas_{chave_etapa}_soma",
+                            )
+                            if oferecem
+                            else 0
+                        ),
+                        "tamanho_turma_da_etapa_disponivel": False,
+                        "motivo_tamanho_turma_da_etapa": (
+                            "turmas na fonte são totais da educação "
+                            "básica da escola, não por etapa, e a "
+                            "base que respondeu ainda não traz "
+                            "turmas por escola: nenhum tamanho de "
+                            "turma da etapa é calculado"
+                        ),
+                    }
+                )
+
+        # Evolução entre anos do Censo acumulados na base completa,
+        # mesmo recorte de rede/etapa; na base leve o diretório é só
+        # do ano mais recente e a ausência é declarada.
+        if not base.leve and len(anos) > 1:
+            serie = []
+            for ano_serie in anos:
+                linhas_ano = linhas_do_recorte(
+                    base, ano_serie, com_etapa=True
+                )
+                assert linhas_ano is not None
+                resumo_ano = _resumo_tamanho_turmas(
+                    rede_ok or "total", linhas_ano, ano_serie
+                )
+                serie.append(
+                    {
+                        "ano_censo": ano_serie,
+                        "universo_escolas": resumo_ano[
+                            "universo_escolas"
+                        ],
+                        "escolas_no_calculo": resumo_ano[
+                            "escolas_no_calculo"
+                        ],
+                        "cobertura_calculo_percentual": resumo_ano[
+                            "cobertura_calculo_percentual"
+                        ],
+                        "matriculas_no_calculo": resumo_ano[
+                            "matriculas_no_calculo"
+                        ],
+                        "turmas_no_calculo": resumo_ano[
+                            "turmas_no_calculo"
+                        ],
+                        "alunos_por_turma_razao_pareada": resumo_ano[
+                            "alunos_por_turma_razao_pareada"
+                        ],
+                        "mediana_alunos_por_turma_entre_escolas": (
+                            resumo_ano[
+                                "mediana_alunos_por_turma_entre_escolas"
+                            ]
+                        ),
+                    }
+                )
+            primeira, ultima = serie[0], serie[-1]
+            if (
+                primeira["mediana_alunos_por_turma_entre_escolas"]
+                is None
+                or ultima["mediana_alunos_por_turma_entre_escolas"]
+                is None
+            ):
+                variacao: dict[str, Any] = {
+                    "comparavel": False,
+                    "ano_inicial": primeira["ano_censo"],
+                    "ano_final": ultima["ano_censo"],
+                    "motivo_recusa": (
+                        "mediana sem denominador declarado em pelo "
+                        "menos um dos anos no mesmo recorte; variação "
+                        "não calculada e campo de variação omitido, "
+                        "nunca zero"
+                    ),
+                }
+            else:
+                variacao = {
+                    "comparavel": True,
+                    "ano_inicial": primeira["ano_censo"],
+                    "ano_final": ultima["ano_censo"],
+                    "variacao_mediana_alunos_por_turma": round(
+                        ultima[
+                            "mediana_alunos_por_turma_entre_escolas"
+                        ]
+                        - primeira[
+                            "mediana_alunos_por_turma_entre_escolas"
+                        ],
+                        2,
+                    ),
+                    "variacao_razao_pareada_alunos_por_turma": (
+                        round(
+                            ultima["alunos_por_turma_razao_pareada"]
+                            - primeira[
+                                "alunos_por_turma_razao_pareada"
+                            ],
+                            2,
+                        )
+                        if primeira["alunos_por_turma_razao_pareada"]
+                        is not None
+                        and ultima["alunos_por_turma_razao_pareada"]
+                        is not None
+                        else None
+                    ),
+                }
+            evolucao: dict[str, Any] = {
+                "disponivel": True,
+                "recorte": (
+                    f"rede {rede_ok}" if rede_ok else "cidade (todas as redes)"
+                )
+                + (f", etapa {etapa_ok}" if etapa_ok else ""),
+                "serie": serie,
+                "variacao_primeiro_ultimo_ano": variacao,
+            }
+        else:
+            evolucao = {
+                "disponivel": False,
+                "motivo": (
+                    "a base leve guarda o diretório de escolas só do "
+                    f"Censo mais recente ({ano_censo}); evolução da "
+                    "distribuição entre anos exige a base completa "
+                    "com mais de um ano acumulado e não é estimada "
+                    "do agregado"
+                    if base.leve
+                    else f"a base local só tem o Censo de {ano_censo} "
+                    "acumulado; evolução entre anos exige mais de um "
+                    "ano na base e não é estimada a partir de um "
+                    "ano só"
+                ),
+                "serie": [],
+            }
+
+        alertas = [
+            "A unidade é a escola: alunos por turma aqui é a média "
+            "da escola inteira (matrículas totais / turmas "
+            "declaradas da educação básica), e a distribuição é "
+            "entre escolas dessa média — não é o tamanho de cada "
+            "turma nem a turma de um aluno específico.",
+            "Turmas na fonte são totais da escola, não por etapa "
+            "nem por turno: por etapa sai a média total das escolas "
+            "que a oferecem, rotulada como tal, sem tamanho de "
+            "turma da etapa inventado. Matrícula por turma não é "
+            "vaga livre: a fonte não informa fila de espera nem "
+            "vaga aberta.",
+            "Sem ranking de qualidade nem recomendação de "
+            "matrícula: rede ou etapa com média maior não é pior "
+            "sem contexto. Sem endereço, bairro ou CEP na fonte, e "
+            "ENEM por escola não é divulgado pelo INEP desde 2015.",
+        ]
+        parcial_motivos: list[str] = []
+        if not distribuicao_disponivel:
+            parcial_motivos.append(
+                "base leve anterior às turmas por escola: "
+                "distribuição indisponível nessa base, declarada; "
+                "denominador, por rede e por etapa vêm do agregado "
+                "por município e nenhuma mediana ou faixa é "
+                "estimada a partir dele"
+            )
+            alertas.append(
+                "A base que respondeu é anterior às turmas por "
+                "escola no diretório leve: apague o cache da base "
+                "leve para baixar o asset mais recente na próxima "
+                "consulta ou gere a base completa com "
+                "`escola-da-minha-cidade-atualizar`. Enquanto isso, "
+                "denominador e limites respondem, sem distribuição."
+            )
+        if resumo["abaixo_do_limiar_cobertura"]:
+            parcial_motivos.append(
+                "cobertura do cálculo abaixo do limiar declarado "
+                f"de {_fmt_numero(_LIMIAR_COBERTURA_TURMAS, 0)}% "
+                f"({resumo['escolas_no_calculo']} de "
+                f"{resumo['universo_escolas']} escolas no cálculo); "
+                "a leitura é a das escolas que declararam "
+                "matrículas e turmas, não a da cidade inteira"
+            )
+            alertas.append(
+                "Cobertura do cálculo baixa: menos da metade do "
+                "universo declarou matrículas e turmas maiores que "
+                "zero; cobrar a declaração completa faz parte do "
+                "roteiro."
+            )
+        if not resumo["universo_escolas"]:
+            alertas.append(
+                "Nenhuma escola em atividade neste município e "
+                f"recorte no Censo de {ano_censo} da base local; "
+                "distribuição indisponível, nunca zero."
+            )
+        resposta: dict[str, Any] = {
+            "municipio": _bloco_municipio(municipio),
+            "ano_censo": ano_censo,
+            "anos_disponiveis": anos,
+            "filtro": {
+                "situacao": "em_atividade",
+                "rede": rede_ok,
+                "etapa": etapa_ok,
+            },
+            "distribuicao_disponivel": distribuicao_disponivel,
+            "limiar_cobertura_percentual": _LIMIAR_COBERTURA_TURMAS,
+            "faixas_declaradas": [
+                {"faixa": chave, "rotulo": rotulo}
+                for chave, rotulo, _minimo, _maximo in _FAIXAS_TURMAS
+            ],
+            "universo_escolas": resumo["universo_escolas"],
+            "resumo": resumo,
+            "faixas": resumo["faixas"],
+            "por_rede": por_rede,
+            "por_etapa": por_etapa,
+            "evolucao_entre_anos": evolucao,
+            "roteiro_perguntas_familias_conselho": (
+                _roteiro_perguntas_turmas(
+                    municipio, resumo, ano_censo,
+                    distribuicao_disponivel,
+                )
+            ),
+            "cartao_compartilhavel": _cartao_compartilhavel_turmas(
+                municipio, resumo, ano_censo, rede_ok, etapa_ok,
+                distribuicao_disponivel,
+            ),
+            "alertas": alertas,
+            "cruzamento_sugerido": cruzamento_sugerido(
+                municipio.codigo_ibge
+            ),
+            "fonte": montar_fonte(
+                ano_censo=ano_censo,
+                amostra=resumo["universo_escolas"],
+                metodo=(
+                    "Escolas em atividade no Censo mais recente da "
+                    "base, no município (e na rede/etapa pedidas; "
+                    "etapa derivada de matrículas declaradas "
+                    "maiores que zero e estreita o universo às "
+                    "escolas que a oferecem). Alunos por turma de "
+                    "cada escola é matrículas totais divididas "
+                    "pelas turmas declaradas da educação básica "
+                    "inteira; só entra no cálculo escola que "
+                    "declarou os dois lados maiores que zero, com "
+                    "fora do cálculo contado por motivo e "
+                    "cobertura com limiar declarado. Mediana e "
+                    "percentis 25/75 são entre escolas (percentil "
+                    "por interpolação linear), razão pareada soma "
+                    "matrículas e turmas das mesmas escolas, e as "
+                    "faixas declaradas contam escolas e matrículas "
+                    "com denominador explícito. Turmas não são por "
+                    "etapa nem por turno: por etapa vai a média "
+                    "total das escolas que a oferecem, sem tamanho "
+                    "de turma da etapa inventado. Ausência nunca "
+                    "vira zero, ordem neutra por rede e etapa, sem "
+                    "ranking de qualidade nem recomendação de "
+                    "matrícula. Na base leve sem turmas por escola, "
+                    "o denominador vem do agregado por município e "
+                    "a distribuição sai indisponível declarada."
+                ),
+            ),
+        }
+        if parcial_motivos:
+            resposta["parcial"] = True
+            resposta["parcial_motivos"] = parcial_motivos
+        return resposta
+
+    return _com_base(
+        caminho_base if caminho_base is not None else _caminho_da_config(),
+        consultar,
+    )
+
+
 # ---------------------------------------------------------------- IDEB da cidade
 
 
@@ -7237,8 +8179,8 @@ def cobertura_e_metodologia(
                 "de busca por nome (com docentes, turmas, "
                 "infraestrutura e IDEB dos dois ciclos mais "
                 "recentes divulgados por escola, para a comparação "
-                "da família, as escolas que avançaram e as escolas "
-                "sem itens essenciais); lista "
+                "da família, as escolas que avançaram, as escolas "
+                "sem itens essenciais e o tamanho das turmas); lista "
                 "nominal da cidade, ficha completa, pressão por "
                 "vagas e caminho do aluno exigem a base completa"
             ),
@@ -7327,6 +8269,14 @@ def cobertura_e_metodologia(
                     }
                     <= base.colunas(base_leve.TABELA_BUSCA)
                 )
+                # Asset anterior à comparação também não distribui
+                # o tamanho das turmas: sem turmas por escola no
+                # diretório, só o denominador do agregado.
+                base_local["tamanho_turmas_completo_na_base_leve"] = (
+                    base_leve.TABELA_BUSCA in base.tabelas
+                    and {"matriculas_total", "turmas"}
+                    <= base.colunas(base_leve.TABELA_BUSCA)
+                )
         finally:
             base.fechar()
     return {
@@ -7339,6 +8289,7 @@ def cobertura_e_metodologia(
             "comparar_escolas_da_familia",
             "escolas_que_avancaram_cidade",
             "escolas_sem_itens_essenciais_cidade",
+            "tamanho_das_turmas_cidade",
             "ideb_da_cidade",
             "infraestrutura_escolar",
             "raio_x_educacao_cidade",
@@ -7444,6 +8395,26 @@ def cobertura_e_metodologia(
             "infraestrutura por escola, declara a parcialidade, "
             "mantém o denominador do agregado e não nomeia "
             "escola nenhuma a partir dele.",
+            "Tamanho das turmas na cidade: distribuição entre "
+            "escolas em atividade da média de alunos por turma de "
+            "cada escola (matrículas totais / turmas declaradas da "
+            "educação básica inteira), com mediana, percentis "
+            "25/75, razão pareada e faixas declaradas (até 15, "
+            "mais de 15 a 20, 20 a 25, 25 a 30, 30 a 35 e acima "
+            "de 35), por rede e por etapa, sempre com denominador "
+            "(universo, escolas no cálculo, fora do cálculo por "
+            "motivo e cobertura com limiar declarado). Turmas não "
+            "são por etapa nem por turno: por etapa vai a média "
+            "total das escolas que a oferecem, rotulada como tal, "
+            "sem tamanho de turma da etapa inventado; ausência "
+            "nunca vira zero, sem ranking nem recomendação de "
+            "matrícula, cartão compartilhável de até 700 "
+            "caracteres e roteiro de perguntas para famílias e "
+            "conselho. Evolução entre anos só na base completa "
+            "com mais de um ano acumulado, no mesmo recorte. "
+            "Asset leve anterior, sem turmas por escola, declara "
+            "a parcialidade, mantém o denominador do agregado e "
+            "não estima distribuição nenhuma a partir dele.",
             "Comparação de escolas para a família: 2 a 5 escolas "
             "pelo nome (cidade/UF na entrada ou código INEP para "
             "desambiguar; nome ambíguo devolve candidatas e nenhuma "

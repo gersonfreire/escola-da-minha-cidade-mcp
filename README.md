@@ -13,6 +13,21 @@ Servidor MCP (Model Context Protocol) sobre os dados abertos do INEP: Censo
 Escolar e IDEB por escola, rede e município. Projeto independente e não
 oficial, sem vínculo com o INEP.
 
+> **Na main, ainda não lançado** — ferramenta
+> `tamanho_das_turmas_cidade` (#15): distribuição entre escolas
+> da média de alunos por turma de cada escola (mediana,
+> percentis, razão pareada e faixas declaradas), por rede e
+> etapa, sempre com denominador, cartão compartilhável de até
+> 700 caracteres e roteiro de perguntas para famílias e
+> conselho escolar, sem ranking nem recomendação de matrícula;
+> a unidade é a escola, não a turma de cada aluno, e turmas são
+> totais da escola, não por etapa nem por turno. Responde na
+> base leve e na completa com os mesmos números, sem coluna
+> nova; asset leve anterior declara a parcialidade e mantém o
+> denominador do agregado. Dezesseis ferramentas e sete
+> roteiros na main; a versão publicada segue a 0.15.0 abaixo,
+> com quinze ferramentas.
+>
 > **Versão 0.15.0 (31/12/2026)** — publicação no GitHub, no
 > PyPI (`escola-da-minha-cidade-mcp`) e no registro oficial de
 > servidores MCP, com o modo demonstração pública somente
@@ -135,6 +150,9 @@ imediata de ajudar.
 13. Quais escolas da minha cidade declararam não ter biblioteca,
     laboratório, quadra, internet ou acessibilidade — de quantas
     que declararam, e o que eu peço à secretaria e ao conselho?
+14. Qual é o tamanho das turmas na minha cidade — a mediana entre
+    escolas, as faixas e a diferença por rede e etapa, com que
+    denominador, e o que eu pergunto à escola e ao conselho?
 
 Ferramentas: `escolas_da_cidade`, `ficha_da_escola`,
 `buscar_escola_por_nome` (busca nacional pelo nome da escola, sem
@@ -194,6 +212,24 @@ secretaria/conselho com fato da fonte, lacuna da fonte e
 documento a pedir; responde sobre a base leve e sobre a completa,
 e asset leve anterior declara a parcialidade mantendo o
 denominador do agregado, sem nomear escola),
+`tamanho_das_turmas_cidade` (distribuição entre escolas em
+atividade da média de alunos por turma de cada escola —
+matrículas totais / turmas declaradas da educação básica
+inteira —, com mediana, percentis 25/75, razão pareada e faixas
+declaradas, por rede e etapa, com filtro de rede/etapa; cada
+recorte com universo, escolas no cálculo, fora do cálculo por
+motivo e cobertura com limiar declarado. A unidade é a escola,
+não o tamanho de cada turma nem a turma de um aluno, e turmas
+são totais da escola, não por etapa nem por turno: por etapa
+vai a média total das escolas que a oferecem, sem tamanho de
+turma da etapa inventado; ausência nunca vira zero, sem
+ranking nem recomendação de matrícula e matrícula por turma
+não é vaga livre. Cartão compartilhável de até 700 caracteres,
+roteiro de perguntas para famílias e conselho, evolução entre
+anos do Censo acumulados na base completa e exportação
+Markdown/CSV; responde sobre a base leve e sobre a completa
+com os mesmos números, e asset leve anterior declara a
+parcialidade mantendo o denominador do agregado),
 `ideb_da_cidade`, `infraestrutura_escolar`, `raio_x_educacao_cidade`
 (combinada: escolas por rede e etapa, matrículas/docentes/turmas, IDEB
 por etapa e rede com cobertura de escolas e infraestrutura com
@@ -223,10 +259,11 @@ continuidade na mesma escola e na mesma rede, IDEB e rendimento com
 cobertura e comparação com cidades do mesmo porte na base local, sem
 ranking; matrícula por etapa não é coorte acompanhada nem vaga
 livre) e `cobertura_e_metodologia`,
-com 6 roteiros prontos ("Escolas da minha cidade", "Como está a
+com 7 roteiros prontos ("Escolas da minha cidade", "Como está a
 educação da minha cidade", "Comparar escolas para a família",
 "Escolas que avançaram na cidade", "Escolas sem itens essenciais
-na cidade" e "Comparar a educação entre cidades") e o pacote
+na cidade", "Tamanho das turmas na cidade" e "Comparar a
+educação entre cidades") e o pacote
 genérico dos irmãos ligado: exportação Markdown/CSV (`formato`), pedido
 de estrela uma vez por sessão e `cruzamento_sugerido` nas respostas com
 município.
@@ -242,12 +279,12 @@ completo), com SHA-256 conferido contra o manifesto — e guarda em
 das escolas em atividade do Censo mais recente (nome, cidade/UF, rede,
 etapas, matrículas, docentes, turmas, infraestrutura declarada e IDEB
 dos dois ciclos mais recentes divulgados por etapa) para a busca por
-nome, a comparação de escolas da família, as escolas que avançaram
-e as escolas sem itens essenciais;
+nome, a comparação de escolas da família, as escolas que avançaram,
+as escolas sem itens essenciais e o tamanho das turmas;
 nenhum microdado de aluno. Resumo de escolas por
 rede/etapa, busca por nome com ficha simples, comparação de escolas
 da família, escolas que avançaram, escolas sem itens essenciais,
-IDEB, evolução, taxas de
+tamanho das turmas, IDEB, evolução, taxas de
 rendimento, infraestrutura,
 raio-x e comparação entre cidades respondem sobre ela, com os mesmos
 números da base completa; lista nominal de escolas da cidade, ficha
@@ -257,8 +294,9 @@ diretório de busca, continua válido para as consultas de cidade e a
 busca por nome nele recusa com instrução; asset com o diretório, mas
 anterior à comparação de escolas, responde a comparação declarando
 infraestrutura e pressão por escola indisponíveis nessa base, sem
-estimar nada do agregado, e nos itens essenciais mantém o
-denominador do agregado sem nomear escola; asset anterior às
+estimar nada do agregado, e nos itens essenciais e no tamanho
+das turmas mantém o denominador do agregado sem nomear escola
+nem estimar distribuição; asset anterior às
 escolas que avançaram,
 sem o IDEB do ciclo anterior por escola, declara a parcialidade e
 não calcula avanço nenhum a partir do agregado. Toda resposta
@@ -425,7 +463,7 @@ MCP_TRANSPORT=http escola-da-minha-cidade-mcp
 
 Por padrão ele escuta só em `127.0.0.1:8000`, com o endpoint MCP em
 `/mcp` e a rota aberta `GET /health` (status, versão e se a base está no
-lugar — nunca caminho nem credencial). As quinze ferramentas respondem
+lugar — nunca caminho nem credencial). As dezesseis ferramentas da main respondem
 igual ao stdio, sobre a base local de quem opera, e são só de leitura:
 quem chama não escreve nada.
 
@@ -458,7 +496,7 @@ protege de outro jeito, como uma rede privada):
   endpoint e a audiência exigida no token; `MCP_OAUTH_SCOPES` pode
   exigir escopos de todo token. Não há servidor de autorização, contas
   nem cobrança aqui: OAuth é só autenticação, quem entra chama as
-  mesmas quinze ferramentas, e o modo local/stdio continua gratuito e
+  mesmas dezesseis ferramentas da main, e o modo local/stdio continua gratuito e
   completo, sem OAuth nenhum. Exemplo:
 
   ```bash

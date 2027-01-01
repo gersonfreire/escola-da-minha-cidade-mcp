@@ -8,6 +8,20 @@ projetos irmãos. A fila é renumerada conforme os itens concluem.
 | Prioridade | Item | Tipo | Valor | Complexidade |
 |---|---|---|---|---|
 | 1 | Endpoint hospedado de demonstração, somente leitura (#13): código do modo demonstração pronto, testado e publicado na 0.15.0 (sem chave, base leve pré-provisionada, limite de 30/min por origem, teto de 50.000/mês, decisão em `docs/demonstracao.md`), **sem hospedagem nem custo contratado**; falta só a decisão de hospedar (provedor, valor e teto mensal em reais) | decisão/operação | 5/5 | 4/5 |
+| 2 | Inclusão e educação especial na minha cidade (#12): matrículas de educação especial e atendimento educacional especializado agregados por cidade/rede/etapa, com denominador, cobertura e acessibilidade quando a fonte declarar; exige validar e ingerir colunas da fonte ainda não lidas pelo pipeline | ferramenta | 5/5 | 3/5 |
+| 3 | Painel visual da cidade, MCP App com fallback textual (#14): replicar o padrão do Preço na Bomba para o raio-x/comparação, sem calcular número novo | atratividade | 4/5 | 3/5 |
+
+O tamanho das turmas na cidade (#15, valor 5/5,
+complexidade 3/5) está implementado na main, ainda não lançado —
+dezesseis ferramentas e sete roteiros na main, sem coluna nova na
+base leve (matrículas e turmas por escola do diretório já
+bastavam); a versão publicada segue a 0.15.0 e a issue segue
+aberta até a próxima release semanal. Na priorização, a #15
+empatou com a #12 em valor × complexidade e veio antes porque os
+dados já estavam ingeridos e validados, enquanto a #12 exige
+validar e ingerir colunas novas da fonte; a #14 tem valor menor
+(4/5) e a #13 é decisão de hospedagem, não código. Ver "Já
+feito".
 
 O modo demonstração pública somente leitura (#13, valor
 5/5, complexidade 4/5) foi publicado na 0.15.0 — código pronto e
@@ -46,6 +60,40 @@ versão, pelo workflow ou pelo passo manual equivalente.
   2025 não traz endereço, bairro nem CEP.
 
 ## Já feito
+
+- Tamanho das turmas na cidade (#15), implementado na main e
+  ainda não lançado (a versão publicada segue a 0.15.0; a issue
+  segue aberta até a próxima release semanal): ferramenta
+  `tamanho_das_turmas_cidade` (distribuição entre escolas em
+  atividade da média de alunos por turma de cada escola —
+  matrículas totais / turmas declaradas da educação básica
+  inteira —, com mediana, percentis 25/75, razão pareada e
+  faixas declaradas, por rede e etapa, com filtro de rede/etapa),
+  denominador explícito em cada recorte (universo, escolas no
+  cálculo, fora do cálculo por motivo e cobertura com limiar
+  declarado de 50%), ausência nunca vira zero, sem ranking de
+  qualidade nem recomendação de matrícula, cartão
+  compartilhável de até 700 caracteres e roteiro de perguntas
+  para famílias e conselho escolar (fato da fonte, lacuna da
+  fonte, documento a pedir e pergunta sugerida). Evolução entre
+  anos do Censo acumulados na base completa, no mesmo recorte;
+  com um ano só ou na base leve, a ausência é declarada. Responde
+  na base leve com as matrículas e turmas por escola que o
+  diretório `escolas_busca` já traz desde a comparação de
+  escolas, sem coluna nova; asset anterior declara a
+  parcialidade, mantém o denominador do agregado por município
+  e não estima distribuição nenhuma a partir dele. Limite
+  honesto: a unidade é a escola — não é o tamanho de cada turma
+  nem a turma de um aluno —, turmas são totais da escola, não
+  por etapa nem por turno (por etapa vai a média total das
+  escolas que a oferecem, sem tamanho de turma da etapa
+  inventado), matrícula por turma não é vaga livre, sem
+  endereço/distância e ENEM por escola não divulgado desde
+  2015. A leitura foi conferida sobre a base completa real e
+  sobre a base leve gerada dela (Vitória/ES, Serra/ES e São
+  Paulo/SP com resumo, faixas, por rede e por etapa idênticos
+  nas duas bases; asset sem coluna nova, mesmo tamanho da
+  edição anterior).
 
 - Modo demonstração pública somente leitura (#13), publicado na
   0.15.0: código pronto e testado, **nenhum endpoint hospedado e

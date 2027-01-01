@@ -163,3 +163,35 @@ def escolas_sem_itens_essenciais_na_cidade(
         + _GUARDA
         + _RESSALVAS
     )
+
+
+def tamanho_das_turmas_na_cidade(cidade: str, uf: str = "") -> str:
+    onde = f"{cidade}, {uf}" if uf else cidade
+    return (
+        f"Use tamanho_das_turmas_cidade para {onde}. Apresente a "
+        "distribuição entre escolas da média de alunos por turma "
+        "de cada escola: mediana, percentis 25/75, razão pareada "
+        "e faixas declaradas, por rede e por etapa, sempre com "
+        "denominador (universo, escolas no cálculo, fora do "
+        "cálculo por motivo e cobertura, com o alerta se ficar "
+        "abaixo do limiar declarado) e o ano do Censo. Diga que "
+        "a unidade é a escola — média da escola inteira, não o "
+        "tamanho de cada turma nem a turma de um aluno —, que "
+        "turmas não são por etapa nem por turno (por etapa vai "
+        "a média total das escolas que a oferecem, sem tamanho "
+        "de turma da etapa inventado), que matrícula por turma "
+        "não é vaga livre, sem endereço na fonte e ENEM por "
+        "escola não divulgado desde 2015, sem ranking de "
+        "qualidade e sem recomendar matrícula. Evolução entre "
+        "anos só quando a resposta a trouxer; ausência declarada "
+        "é dita com o motivo, nunca estimada. Termine com o "
+        "roteiro de perguntas para famílias e conselho escolar "
+        "(fato da fonte, lacuna da fonte, documento a pedir e "
+        "pergunta sugerida) e ofereça o cartão compartilhável "
+        "como veio, com denominador, limites e fonte. Se a "
+        "pessoa pedir relatório ou planilha, chame com "
+        "formato='markdown' ou 'csv' e apresente o campo conteudo "
+        "como veio. "
+        + _GUARDA
+        + _RESSALVAS
+    )

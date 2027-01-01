@@ -39,10 +39,13 @@ A base leve é um SQLite com os agregados por município e, desde a
 issue #8, um diretório leve das escolas em atividade do Censo mais
 recente para a busca nacional por nome, desde a issue #9 para a
 comparação de escolas da família, desde a issue #10 para as
-escolas que avançaram entre os dois ciclos mais recentes do IDEB e,
+escolas que avançaram entre os dois ciclos mais recentes do IDEB,
 desde a issue #11, para as escolas sem itens essenciais declarados
 (a infraestrutura por escola do diretório já bastava, sem coluna
-nova) — nenhum microdado de aluno:
+nova) e, desde a issue #15 (na main, ainda não lançada), para o
+tamanho das turmas na cidade (matrículas e turmas por escola do
+mesmo diretório, também sem coluna nova) — nenhum microdado de
+aluno:
 
 | Tabela | Conteúdo |
 |---|---|
@@ -73,7 +76,10 @@ com parcialidade declarada e nada estimado do agregado;
 `escolas_sem_itens_essenciais_cidade`, nesse asset (e no anterior
 ao diretório), mantém denominador, por rede e por etapa a partir
 do agregado `escolas_municipio` e declara a lista nominal
-indisponível, sem nomear escola nenhuma a partir do agregado. Asset com o
+indisponível, sem nomear escola nenhuma a partir do agregado;
+`tamanho_das_turmas_cidade`, no mesmo asset, mantém o mesmo
+denominador e declara a distribuição indisponível, sem estimar
+mediana, percentil ou faixa a partir do agregado. Asset com o
 diretório, mas anterior às escolas que avançaram (sem o IDEB do
 ciclo anterior por escola), também continua válido:
 `escolas_que_avancaram_cidade` declara a parcialidade, mantém
@@ -101,6 +107,13 @@ quem declarou não ter separado de quem não declarou, cartão
 compartilhável e roteiro de cobrança para secretaria/conselho;
 asset anterior à infraestrutura por escola mantém o denominador
 do agregado e declara a lista nominal indisponível),
+`tamanho_das_turmas_cidade` (distribuição entre escolas da média
+de alunos por turma de cada escola, com mediana, percentis,
+razão pareada, faixas declaradas e denominador, cartão de até
+700 caracteres e roteiro para famílias e conselho; asset
+anterior às turmas por escola mantém o denominador do agregado
+e declara a distribuição indisponível; evolução entre anos do
+Censo só na base completa com mais de um ano acumulado),
 `ideb_da_cidade`,
 `evolucao_ideb_cidade`, `rendimento_escolar_cidade`,
 `infraestrutura_escolar`, `raio_x_educacao_cidade`,
@@ -153,7 +166,14 @@ pública somente leitura (issue #13, publicado na 0.15.0) também
 não amplia o diretório nem muda o formato: roda somente leitura
 sobre esta mesma base leve pré-provisionada — o asset da release
 é o arquivo que pré-provisiona uma futura demonstração — e
-recusa iniciar sem ela ou sobre a base completa. No asset antigo sem
+recusa iniciar sem ela ou sobre a base completa. O tamanho das
+turmas na cidade (issue #15, na main e ainda não lançado)
+também não amplia o diretório: usa matrículas e turmas por
+escola que ele já traz desde a issue #9, então o asset gerado
+da mesma base completa real tem o mesmo tamanho acima
+(26.224.969 bytes) e foi conferido em Vitória/ES, Serra/ES e
+São Paulo/SP (resumo, faixas, por rede e por etapa idênticos
+aos da base completa). No asset antigo sem
 diretório, da 0.10.0, o denominador dos itens essenciais de
 Vitória/ES a partir do agregado conferiu com o da base completa,
 com a lista nominal declarada indisponível.

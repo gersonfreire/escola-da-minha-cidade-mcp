@@ -1,6 +1,6 @@
 """Servidor MCP das escolas e do IDEB da cidade (dados abertos do INEP).
 
-Quinze ferramentas sobre a base local — completa, gerada pelo pipeline
+Dezesseis ferramentas sobre a base local — completa, gerada pelo pipeline
 de ingestão (`escola-da-minha-cidade-atualizar`), ou leve por
 município com diretório de busca por nome, baixada uma única vez na
 primeira consulta sem base completa (`base_leve.py`, docs/base-leve.md):
@@ -10,7 +10,9 @@ famílias, escolas que mais avançaram na cidade entre os dois
 ciclos mais recentes do IDEB (cobertura, denominador e contexto,
 sem ranking), escolas sem itens essenciais declarados na cidade
 (lista citável com denominador, sem declaração separada de
-'não tem'), IDEB da cidade, evolução do IDEB entre ciclos, rendimento
+'não tem'), tamanho das turmas na cidade (distribuição entre escolas
+da média de alunos por turma, com mediana, faixas e denominador),
+IDEB da cidade, evolução do IDEB entre ciclos, rendimento
 escolar da cidade, infraestrutura escolar, raio-x da educação da cidade, comparar a
 educação entre cidades, pressão por vagas da cidade, caminho do aluno
 na cidade e cobertura/metodologia. Transportes: stdio (padrão, clientes
@@ -57,7 +59,8 @@ Escolar e IDEB por escola, rede e município).
 Ferramentas: escolas_da_cidade, ficha_da_escola,
 buscar_escola_por_nome, comparar_escolas_da_familia,
 escolas_que_avancaram_cidade,
-escolas_sem_itens_essenciais_cidade, ideb_da_cidade,
+escolas_sem_itens_essenciais_cidade, tamanho_das_turmas_cidade,
+ideb_da_cidade,
 evolucao_ideb_cidade, rendimento_escolar_cidade, infraestrutura_escolar,
 raio_x_educacao_cidade, comparar_educacao_cidades,
 pressao_por_vagas_cidade, caminho_do_aluno_cidade e
@@ -94,7 +97,18 @@ sem ranking nem recomendação de matrícula; sem declaração nunca
 é "não tem". Termine com o roteiro de cobrança para
 secretaria/conselho (fato, lacuna, documento a pedir) e o cartão
 compartilhável como vieram; parcialidade de asset leve anterior
-é dita com o motivo, sem nomear escola do agregado.
+é dita com o motivo, sem nomear escola do agregado. Quem pergunta
+pelo tamanho das turmas usa tamanho_das_turmas_cidade: apresente a
+distribuição entre escolas da média de alunos por turma de cada
+escola (mediana, percentis, razão pareada e faixas declaradas), por
+rede e por etapa, sempre com denominador (universo, escolas no
+cálculo, fora do cálculo por motivo e cobertura) e ano do Censo,
+dizendo que a unidade é a escola — média da escola inteira, não o
+tamanho de cada turma nem a turma de um aluno —, que turmas não são
+por etapa nem por turno e que matrícula por turma não é vaga livre,
+sem ranking nem recomendação de matrícula. Evolução entre anos só
+quando a resposta a trouxer; termine com o roteiro de perguntas
+para famílias e conselho e o cartão compartilhável como vieram.
 
 Limitações que valem desde já:
 - ENEM por escola/cidade não existe como divulgação oficial desde 2015 e
@@ -444,6 +458,33 @@ def escolas_sem_itens_essenciais_cidade(
 
 
 @mcp.tool(
+    title="Tamanho das turmas na cidade",
+    description=(
+        "Distribuição entre escolas da média de alunos por turma "
+        "de cada escola em atividade (matrículas totais / turmas "
+        "declaradas): mediana, percentis, razão pareada e faixas "
+        "declaradas, por rede e etapa, com denominador e "
+        "cobertura, cartão e roteiro para famílias e conselho. "
+        "Não é a turma de cada aluno nem vaga; sem ranking. "
+        "Aceita formato='markdown' ou 'csv'."
+    ),
+    annotations=LEITURA,
+)
+@_com_formato("tamanho_das_turmas_cidade")
+def tamanho_das_turmas_cidade(
+    cidade: str = "",
+    uf: str = "",
+    codigo_ibge: str = "",
+    rede: str = "",
+    etapa: str = "",
+) -> dict[str, Any]:
+    """Tamanho das turmas na cidade, com bloco `fonte`."""
+    return consultas.tamanho_das_turmas_cidade(
+        cidade, uf, codigo_ibge, rede, etapa
+    )
+
+
+@mcp.tool(
     title="IDEB da cidade",
     description=(
         "IDEB das redes do município (municipal, estadual, pública) por "
@@ -715,6 +756,18 @@ def roteiro_escolas_sem_itens_essenciais(
     cidade: str, uf: str = ""
 ) -> str:
     return roteiros.escolas_sem_itens_essenciais_na_cidade(cidade, uf)
+
+
+@mcp.prompt(
+    name="tamanho_das_turmas_na_cidade",
+    title="Tamanho das turmas na cidade",
+    description=(
+        "Distribuição entre escolas da média de alunos por turma, "
+        "com denominador, cartão e roteiro para famílias e conselho."
+    ),
+)
+def roteiro_tamanho_das_turmas(cidade: str, uf: str = "") -> str:
+    return roteiros.tamanho_das_turmas_na_cidade(cidade, uf)
 
 
 @mcp.prompt(
