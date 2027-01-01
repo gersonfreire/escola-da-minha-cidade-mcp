@@ -14,24 +14,21 @@ School Census (Censo Escolar) and IDEB results by school, school network
 and municipality. An independent, unofficial project, not affiliated with
 INEP.
 
-> **On main, not yet released** — the `tamanho_das_turmas_cidade`
-> tool (#15): distribution across schools of each school's mean
-> students per class (median, percentiles, paired ratio and
-> declared bands), by network and stage, always with a
-> denominator, a shareable card of up to 700 characters and a
-> question guide for families and the school council, with no
-> ranking and no enrollment recommendation; the unit is the
-> school, not each student's class, and classes are school
-> totals, not per stage or shift. It answers from the light and
-> the full database with the same numbers, with no new column;
-> an older light asset declares the partiality and keeps the
-> aggregate denominator. Sixteen tools and seven prompts on
-> main; the published version remains 0.15.0 below, with
-> fifteen tools.
->
-> **Version 0.15.0 (2026-12-31)** — release on GitHub, PyPI
+> **Version 0.16.0 (2027-01-01)** — release on GitHub, PyPI
 > (`escola-da-minha-cidade-mcp`) and the official MCP server
-> registry, with the read-only public demonstration mode (#13):
+> registry, with the `tamanho_das_turmas_cidade` tool (#15):
+> distribution across schools of each school's mean students per
+> class (median, percentiles, paired ratio and declared bands),
+> by network and stage, always with a denominator, a shareable
+> card of up to 700 characters and a question guide for families
+> and the school council, with no ranking and no enrollment
+> recommendation; the unit is the school, not each student's
+> class, and classes are school totals, not per stage or shift.
+> It answers from the light and the full database with the same
+> numbers, with no new column; an older light asset declares the
+> partiality and keeps the aggregate denominator. Sixteen tools
+> in total and seven ready-made prompts, alongside the read-only
+> public demonstration mode (#13), released in 0.15.0:
 > code ready and tested, **no endpoint hosted and no cost
 > contracted** — hosting requires a new decision, with provider,
 > price and monthly cap approved beforehand (cap authorized at
@@ -50,7 +47,7 @@ INEP.
 > availability and no star request; decision recorded in
 > [docs/demonstracao.md](docs/demonstracao.md) (in Portuguese).
 > The local/stdio mode stays free, complete and uncapped, with
-> the fifteen tools and six ready-made prompts, alongside the
+> the sixteen tools and seven ready-made prompts, alongside the
 > `escolas_sem_itens_essenciais_cidade` tool (#11): a citable
 > list of schools in activity without essential
 > items declared in the Census (library, labs, sports court,
@@ -66,7 +63,7 @@ INEP.
 > per-school declared infrastructure and from the full one with
 > the same numbers, with no new light-database column; an older
 > light asset declares the partiality and keeps the aggregate
-> denominator, naming no school — fifteen tools in total and six
+> denominator, naming no school — sixteen tools in total and seven
 > ready-made prompts, alongside the schools that improved most,
 > `escolas_que_avancaram_cidade` (#10: largest IDEB improvement
 > between the two most recent published cycles, by stage and
@@ -90,7 +87,7 @@ INEP.
 > tightens when changing stage or network, compared with
 > similar-sized cities), OAuth 2.1 as a *resource server* in HTTP
 > mode (no charging: the local/stdio mode stays free and complete,
-> with all fifteen tools), automatic download of the performance
+> with all sixteen tools), automatic download of the performance
 > rates wired up and checked against the real 2025 edition file,
 > the real School Census and IDEB validation recorded, the
 > `rendimento_escolar_cidade` tool (approval, failure and dropout
@@ -463,7 +460,7 @@ MCP_TRANSPORT=http escola-da-minha-cidade-mcp
 
 By default it listens only on `127.0.0.1:8000`, with the MCP endpoint at
 `/mcp` and an open `GET /health` route (status, version and whether the
-database is in place — never a path or a credential). All sixteen tools on main
+database is in place — never a path or a credential). All sixteen tools
 answer exactly as over stdio, on the operator's local database, and they
 are read-only: callers write nothing.
 
@@ -495,7 +492,7 @@ another way, such as a private network):
   canonical public URL and the audience required in the token;
   `MCP_OAUTH_SCOPES` can require scopes on every token. There is no
   authorization server, no accounts and no charging here: OAuth is
-  authentication only, whoever gets in calls the same sixteen tools on main, and
+  authentication only, whoever gets in calls the same sixteen tools, and
   local/stdio mode stays free and complete, with no OAuth at all.
 
 Token and secret path can be combined; then both are required. OAuth

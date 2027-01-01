@@ -55,7 +55,7 @@ para uso de verdade.
   protegido para pessoas conhecidas; a combinação é recusada na
   inicialização. O OAuth 2.1 resource server existente continua
   valendo para o modo protegido, sem contas nem cobrança próprias.
-- **Somente leitura.** As quinze ferramentas já são de leitura e a
+- **Somente leitura.** As dezesseis ferramentas já são de leitura e a
   base é aberta com `mode=ro`. Além disso, a demonstração exige a
   **base leve pré-provisionada** por quem opera (asset da release,
   apontado por `ESCOLA_DA_MINHA_CIDADE_BASE` ou já em cache válido)

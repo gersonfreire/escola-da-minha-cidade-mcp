@@ -42,7 +42,7 @@ comparação de escolas da família, desde a issue #10 para as
 escolas que avançaram entre os dois ciclos mais recentes do IDEB,
 desde a issue #11, para as escolas sem itens essenciais declarados
 (a infraestrutura por escola do diretório já bastava, sem coluna
-nova) e, desde a issue #15 (na main, ainda não lançada), para o
+nova) e, desde a issue #15 (publicada na 0.16.0), para o
 tamanho das turmas na cidade (matrículas e turmas por escola do
 mesmo diretório, também sem coluna nova) — nenhum microdado de
 aluno:
@@ -167,7 +167,7 @@ não amplia o diretório nem muda o formato: roda somente leitura
 sobre esta mesma base leve pré-provisionada — o asset da release
 é o arquivo que pré-provisiona uma futura demonstração — e
 recusa iniciar sem ela ou sobre a base completa. O tamanho das
-turmas na cidade (issue #15, na main e ainda não lançado)
+turmas na cidade (issue #15, publicado na 0.16.0)
 também não amplia o diretório: usa matrículas e turmas por
 escola que ele já traz desde a issue #9, então o asset gerado
 da mesma base completa real tem o mesmo tamanho acima

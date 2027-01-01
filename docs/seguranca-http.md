@@ -12,7 +12,7 @@ O transporte padrão continua stdio, para clientes locais na mesma máquina.
 O HTTP é opcional (`MCP_TRANSPORT=http` ou `--transporte http`) e serve
 para expor o conector a outras pessoas sobre a base local de quem opera.
 A fonte (INEP) continua sem chave nem cadastro: a credencial protege o servidor
-de quem opera, não é credencial da fonte. As quinze ferramentas são só de
+de quem opera, não é credencial da fonte. As dezesseis ferramentas são só de
 leitura sobre a base local de quem opera: quem chama não escreve nada.
 
 O servidor não implementa servidor de autorização, contas nem cobrança.
@@ -31,7 +31,7 @@ compartilhado, por caminho secreto, por combinação de token com caminho
 secreto ou por OAuth 2.1 com um servidor de autorização externo: este
 servidor atua como *resource server* e valida o access token JWT de quem
 chama. OAuth aqui é só autenticação — quem entra, por qualquer meio,
-chama as mesmas quinze ferramentas, sem plano pago nem ferramenta
+chama as mesmas dezesseis ferramentas, sem plano pago nem ferramenta
 reservada, e o modo local/stdio continua gratuito e completo, sem OAuth
 nenhum.
 
@@ -107,7 +107,7 @@ nenhum.
   `python -c "import secrets; print(secrets.token_urlsafe(32))"`, e não
   use palavra, nome do projeto ou valor reaproveitado de outro serviço.
 - Não há papéis nem permissões por ferramenta: quem entra pode chamar as
-  quinze ferramentas, todas de leitura sobre a base local de quem opera.
+  dezesseis ferramentas, todas de leitura sobre a base local de quem opera.
   Escopo OAuth, quando exigido, vale para o servidor inteiro, não por
   ferramenta, e não é plano pago.
   Não há período de sobreposição na rotação: trocar um valor e reiniciar

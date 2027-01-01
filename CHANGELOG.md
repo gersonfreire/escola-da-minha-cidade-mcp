@@ -6,11 +6,12 @@ versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Não lançado]
 
+## [0.16.0] - 2027-01-01
+
 ### Adicionado
 
-- Ferramenta `tamanho_das_turmas_cidade` (#15), na main e ainda
-  não lançada: distribuição entre escolas em atividade da média de
-  alunos por turma de cada escola (matrículas totais / turmas
+- Ferramenta `tamanho_das_turmas_cidade` (#15): distribuição entre
+  escolas em atividade da média de alunos por turma de cada escola (matrículas totais / turmas
   declaradas da educação básica inteira), com mediana, percentis
   25/75, razão pareada e faixas declaradas (até 15, mais de 15 a
   20, 20 a 25, 25 a 30, 30 a 35 e acima de 35 — escolas e
@@ -46,9 +47,8 @@ versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
   anterior); asset leve anterior declara a parcialidade, mantém
   denominador, por rede e por etapa a partir do agregado por
   município e não estima distribuição nenhuma a partir dele.
-  Dezesseis ferramentas na main e um sétimo roteiro pronto
-  ("Tamanho das turmas na cidade"); a versão publicada segue a
-  0.15.0, com quinze ferramentas.
+  Dezesseis ferramentas no total e um sétimo roteiro pronto
+  ("Tamanho das turmas na cidade").
 
 ## [0.15.0] - 2026-12-31
 
@@ -547,7 +547,8 @@ versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
   Dependabot semanal e OpenSSF Scorecard. Primeira publicação no
   GitHub, no PyPI e no registro oficial de servidores MCP.
 
-[Não lançado]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/compare/v0.15.0...HEAD
+[Não lançado]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/compare/v0.16.0...HEAD
+[0.16.0]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/releases/tag/v0.16.0
 [0.15.0]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/releases/tag/v0.15.0
 [0.14.0]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/releases/tag/v0.14.0
 [0.13.0]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/releases/tag/v0.13.0

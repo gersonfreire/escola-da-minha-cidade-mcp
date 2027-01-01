@@ -12,11 +12,10 @@ projetos irmãos. A fila é renumerada conforme os itens concluem.
 | 3 | Painel visual da cidade, MCP App com fallback textual (#14): replicar o padrão do Preço na Bomba para o raio-x/comparação, sem calcular número novo | atratividade | 4/5 | 3/5 |
 
 O tamanho das turmas na cidade (#15, valor 5/5,
-complexidade 3/5) está implementado na main, ainda não lançado —
-dezesseis ferramentas e sete roteiros na main, sem coluna nova na
-base leve (matrículas e turmas por escola do diretório já
-bastavam); a versão publicada segue a 0.15.0 e a issue segue
-aberta até a próxima release semanal. Na priorização, a #15
+complexidade 3/5) foi publicado na 0.16.0 — dezesseis
+ferramentas e sete roteiros, sem coluna nova na base leve
+(matrículas e turmas por escola do diretório já bastavam).
+Na priorização, a #15
 empatou com a #12 em valor × complexidade e veio antes porque os
 dados já estavam ingeridos e validados, enquanto a #12 exige
 validar e ingerir colunas novas da fonte; a #14 tem valor menor
@@ -61,9 +60,8 @@ versão, pelo workflow ou pelo passo manual equivalente.
 
 ## Já feito
 
-- Tamanho das turmas na cidade (#15), implementado na main e
-  ainda não lançado (a versão publicada segue a 0.15.0; a issue
-  segue aberta até a próxima release semanal): ferramenta
+- Tamanho das turmas na cidade (#15), publicado na 0.16.0:
+  ferramenta
   `tamanho_das_turmas_cidade` (distribuição entre escolas em
   atividade da média de alunos por turma de cada escola —
   matrículas totais / turmas declaradas da educação básica
@@ -433,3 +431,21 @@ versão, pelo workflow ou pelo passo manual equivalente.
   próprio processo, parcialidade declarada e campo `demonstracao`
   em toda resposta, sem disponibilidade garantida; o stdio local
   segue gratuito, completo e sem tetos.
+- 0.16.0 (01/01/2027): publicação no GitHub, no PyPI e no registro
+  oficial de servidores MCP, com a ferramenta
+  `tamanho_das_turmas_cidade` (#15) — dezesseis ferramentas no
+  total e sete roteiros prontos —, sem coluna nova na base leve:
+  matrículas e turmas por escola do diretório `escolas_busca` já
+  bastavam, e `escolas-leve.db.gz` + `escolas-leve.json` acompanham
+  a release pelo workflow "Base leve da release" ou pelo passo
+  manual equivalente. Limites honestos: a unidade é a escola —
+  distribuição da média de alunos por turma de cada escola, não o
+  tamanho de cada turma nem a turma de um aluno —, turmas são
+  totais da escola, não por etapa nem por turno (por etapa vai a
+  média total das escolas que a oferecem, rotulada como tal),
+  ausência nunca vira zero, sem ranking de qualidade nem
+  recomendação de matrícula, matrícula por turma não é vaga
+  livre, denominador e cobertura explícitos, com alerta abaixo do
+  limiar declarado; asset anterior sem diretório declara a
+  parcialidade, mantém o denominador do agregado e não estima
+  distribuição nenhuma a partir dele.

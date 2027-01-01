@@ -13,25 +13,22 @@ Servidor MCP (Model Context Protocol) sobre os dados abertos do INEP: Censo
 Escolar e IDEB por escola, rede e município. Projeto independente e não
 oficial, sem vínculo com o INEP.
 
-> **Na main, ainda não lançado** — ferramenta
-> `tamanho_das_turmas_cidade` (#15): distribuição entre escolas
-> da média de alunos por turma de cada escola (mediana,
-> percentis, razão pareada e faixas declaradas), por rede e
-> etapa, sempre com denominador, cartão compartilhável de até
-> 700 caracteres e roteiro de perguntas para famílias e
-> conselho escolar, sem ranking nem recomendação de matrícula;
-> a unidade é a escola, não a turma de cada aluno, e turmas são
-> totais da escola, não por etapa nem por turno. Responde na
-> base leve e na completa com os mesmos números, sem coluna
-> nova; asset leve anterior declara a parcialidade e mantém o
-> denominador do agregado. Dezesseis ferramentas e sete
-> roteiros na main; a versão publicada segue a 0.15.0 abaixo,
-> com quinze ferramentas.
->
-> **Versão 0.15.0 (31/12/2026)** — publicação no GitHub, no
+> **Versão 0.16.0 (01/01/2027)** — publicação no GitHub, no
 > PyPI (`escola-da-minha-cidade-mcp`) e no registro oficial de
-> servidores MCP, com o modo demonstração pública somente
-> leitura (#13): código pronto e testado, **nenhum endpoint
+> servidores MCP, com a ferramenta `tamanho_das_turmas_cidade`
+> (#15): distribuição entre escolas da média de alunos por turma
+> de cada escola (mediana, percentis, razão pareada e faixas
+> declaradas), por rede e etapa, sempre com denominador, cartão
+> compartilhável de até 700 caracteres e roteiro de perguntas
+> para famílias e conselho escolar, sem ranking nem recomendação
+> de matrícula; a unidade é a escola, não a turma de cada aluno,
+> e turmas são totais da escola, não por etapa nem por turno.
+> Responde na base leve e na completa com os mesmos números, sem
+> coluna nova; asset leve anterior declara a parcialidade e
+> mantém o denominador do agregado. Dezesseis ferramentas no
+> total e sete roteiros prontos, ao lado do modo demonstração
+> pública somente leitura (#13), publicado na 0.15.0:
+> código pronto e testado, **nenhum endpoint
 > hospedado e nenhum custo contratado** — hospedar exige decisão
 > nova, com provedor, valor e teto mensal aprovados antes (teto
 > autorizado nesta etapa: R$ 0/mês). Com `MCP_DEMONSTRACAO=1` no
@@ -49,7 +46,7 @@ oficial, sem vínculo com o INEP.
 > garantida e sem pedido de estrela; decisão registrada em
 > [docs/demonstracao.md](docs/demonstracao.md). O modo
 > local/stdio continua gratuito, completo e sem tetos, com as
-> quinze ferramentas e os seis roteiros prontos, ao lado da
+> dezesseis ferramentas e os sete roteiros prontos, ao lado da
 > ferramenta `escolas_sem_itens_essenciais_cidade` (#11): lista
 > citável das
 > escolas em atividade sem itens essenciais declarados no Censo
@@ -64,8 +61,8 @@ oficial, sem vínculo com o INEP.
 > na base leve com a infraestrutura por escola do diretório e na
 > completa com os mesmos números, sem coluna nova na base leve;
 > asset leve anterior declara a parcialidade e mantém o
-> denominador do agregado, sem nomear escola — quinze ferramentas
-> no total e seis roteiros prontos, ao lado das escolas que mais
+> denominador do agregado, sem nomear escola — dezesseis ferramentas
+> no total e sete roteiros prontos, ao lado das escolas que mais
 > avançaram `escolas_que_avancaram_cidade` (#10: maior avanço de
 > IDEB entre os dois ciclos mais recentes com divulgação, por
 > etapa e rede, e as com queda, ordenadas só pela variação, sem
@@ -89,7 +86,7 @@ oficial, sem vínculo com o INEP.
 > do mesmo porte), o OAuth 2.1 como
 > *resource server* no modo HTTP
 > (sem cobrança: o modo local/stdio continua gratuito e completo,
-> com as quinze ferramentas), o download automático das taxas de
+> com as dezesseis ferramentas), o download automático das taxas de
 > rendimento ligado e conferido contra o arquivo real da edição de
 > 2025, a validação real do Censo Escolar e do IDEB registrada, a
 > ferramenta `rendimento_escolar_cidade` (aprovação, reprovação e
@@ -463,7 +460,7 @@ MCP_TRANSPORT=http escola-da-minha-cidade-mcp
 
 Por padrão ele escuta só em `127.0.0.1:8000`, com o endpoint MCP em
 `/mcp` e a rota aberta `GET /health` (status, versão e se a base está no
-lugar — nunca caminho nem credencial). As dezesseis ferramentas da main respondem
+lugar — nunca caminho nem credencial). As dezesseis ferramentas respondem
 igual ao stdio, sobre a base local de quem opera, e são só de leitura:
 quem chama não escreve nada.
 
@@ -496,7 +493,7 @@ protege de outro jeito, como uma rede privada):
   endpoint e a audiência exigida no token; `MCP_OAUTH_SCOPES` pode
   exigir escopos de todo token. Não há servidor de autorização, contas
   nem cobrança aqui: OAuth é só autenticação, quem entra chama as
-  mesmas dezesseis ferramentas da main, e o modo local/stdio continua gratuito e
+  mesmas dezesseis ferramentas, e o modo local/stdio continua gratuito e
   completo, sem OAuth nenhum. Exemplo:
 
   ```bash
