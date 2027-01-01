@@ -45,7 +45,7 @@ desde a issue #11, para as escolas sem itens essenciais declarados
 nova) e, desde a issue #15 (publicada na 0.16.0), para o
 tamanho das turmas na cidade (matrículas e turmas por escola do
 mesmo diretório, também sem coluna nova) e, desde a issue #12
-(na main, ainda sem release), para a inclusão e educação
+(publicada na 0.17.0), para a inclusão e educação
 especial na cidade — só nos agregados por município/rede/etapa,
 sem matrículas de educação especial por escola no diretório —
 nenhum microdado de aluno:
@@ -94,9 +94,9 @@ mantém universo, denominador e o contexto de acessibilidade que
 o agregado antigo já traz e não estima número de educação
 especial nenhum; `cobertura_e_metodologia` declara
 `inclusao_completa_na_base_leve: false` nesse asset. O asset com
-os agregados de inclusão vai anexado à próxima release pelo
-mesmo processo — até lá, quem baixa o asset da release mais
-recente recebe a resposta parcial declarada, nunca um número
+os agregados de inclusão acompanha a release 0.17.0 pelo
+workflow "Base leve da release" — quem baixa asset anterior
+recebe a resposta parcial declarada, nunca um número
 estimado.
 
 ### O que a base leve responde — e o que exige a completa
@@ -194,7 +194,7 @@ da mesma base completa real tem o mesmo tamanho acima
 (26.224.969 bytes) e foi conferido em Vitória/ES, Serra/ES e
 São Paulo/SP (resumo, faixas, por rede e por etapa idênticos
 aos da base completa). A inclusão e educação especial (issue
-#12, na main, ainda sem release) amplia os agregados
+#12, publicada na 0.17.0) amplia os agregados
 `escolas_municipio` com as colunas pareadas `incl_*` e o
 diretório com os três indicadores de contexto, sem matrículas
 de educação especial por escola: gerada da base completa real
@@ -212,9 +212,9 @@ Paulo/SP (7.310 escolas, 7.187 declararam: 76.673 matrículas,
 3,1% das 2.512.355 pareadas, classe comum 96,7%, 5.422 com
 alguma, AEE em 1.133 e não oferecido em 4.289) — resumo, por
 rede, por etapa e cartão idênticos aos da base completa nas
-três cidades. Esse asset novo só chega a quem instala quando
-anexado à próxima release; até lá, o asset da release mais
-recente responde a inclusão com a parcialidade declarada. No
+três cidades. Esse asset novo acompanha a release 0.17.0, gerado pelo
+workflow "Base leve da release"; asset anterior responde a
+inclusão com a parcialidade declarada. No
 asset antigo sem
 diretório, da 0.10.0, o denominador dos itens essenciais de
 Vitória/ES a partir do agregado conferiu com o da base completa,

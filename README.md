@@ -13,7 +13,9 @@ Servidor MCP (Model Context Protocol) sobre os dados abertos do INEP: Censo
 Escolar e IDEB por escola, rede e município. Projeto independente e não
 oficial, sem vínculo com o INEP.
 
-> **Na main, ainda sem release** — inclusão e educação especial
+> **Versão 0.17.0 (01/01/2027)** — publicação no GitHub, no
+> PyPI (`escola-da-minha-cidade-mcp`) e no registro oficial de
+> servidores MCP, com inclusão e educação especial
 > na cidade (`inclusao_educacao_especial_cidade`, #12) e painel
 > visual da cidade como MCP App com fallback textual completo
 > (#14): matrículas de educação especial e atendimento
@@ -25,16 +27,12 @@ oficial, sem vínculo com o INEP.
 > recomendação de matrícula. O painel lê o raio-x, os itens
 > essenciais e a inclusão sem calcular número novo, com fonte,
 > denominador e limites visíveis; cliente sem MCP Apps recebe a
-> mesma resposta em texto. No código da main são dezessete
-> ferramentas e oito roteiros; a versão publicada continua a
-> 0.16.0 abaixo, com dezesseis e sete, até a próxima release
-> semanal, que precisa anexar o asset leve novo com os
-> agregados de inclusão.
->
-> **Versão 0.16.0 (01/01/2027)** — publicação no GitHub, no
-> PyPI (`escola-da-minha-cidade-mcp`) e no registro oficial de
-> servidores MCP, com a ferramenta `tamanho_das_turmas_cidade`
-> (#15): distribuição entre escolas da média de alunos por turma
+> mesma resposta em texto. Dezessete ferramentas no total e
+> oito roteiros prontos; a release precisa anexar o asset leve
+> novo com os agregados de inclusão, gerado pelo workflow
+> "Base leve da release". Ao lado da ferramenta
+> `tamanho_das_turmas_cidade` (#15, publicada na 0.16.0):
+> distribuição entre escolas da média de alunos por turma
 > de cada escola (mediana, percentis, razão pareada e faixas
 > declaradas), por rede e etapa, sempre com denominador, cartão
 > compartilhável de até 700 caracteres e roteiro de perguntas
@@ -43,8 +41,8 @@ oficial, sem vínculo com o INEP.
 > e turmas são totais da escola, não por etapa nem por turno.
 > Responde na base leve e na completa com os mesmos números, sem
 > coluna nova; asset leve anterior declara a parcialidade e
-> mantém o denominador do agregado. Dezesseis ferramentas no
-> total e sete roteiros prontos, ao lado do modo demonstração
+> mantém o denominador do agregado. Dezessete ferramentas no
+> total e oito roteiros prontos, ao lado do modo demonstração
 > pública somente leitura (#13), publicado na 0.15.0:
 > código pronto e testado, **nenhum endpoint
 > hospedado e nenhum custo contratado** — hospedar exige decisão
@@ -64,7 +62,7 @@ oficial, sem vínculo com o INEP.
 > garantida e sem pedido de estrela; decisão registrada em
 > [docs/demonstracao.md](docs/demonstracao.md). O modo
 > local/stdio continua gratuito, completo e sem tetos, com as
-> dezesseis ferramentas e os sete roteiros prontos, ao lado da
+> dezessete ferramentas e os oito roteiros prontos, ao lado da
 > ferramenta `escolas_sem_itens_essenciais_cidade` (#11): lista
 > citável das
 > escolas em atividade sem itens essenciais declarados no Censo
@@ -79,8 +77,8 @@ oficial, sem vínculo com o INEP.
 > na base leve com a infraestrutura por escola do diretório e na
 > completa com os mesmos números, sem coluna nova na base leve;
 > asset leve anterior declara a parcialidade e mantém o
-> denominador do agregado, sem nomear escola — dezesseis ferramentas
-> no total e sete roteiros prontos, ao lado das escolas que mais
+> denominador do agregado, sem nomear escola — dezessete ferramentas
+> no total e oito roteiros prontos, ao lado das escolas que mais
 > avançaram `escolas_que_avancaram_cidade` (#10: maior avanço de
 > IDEB entre os dois ciclos mais recentes com divulgação, por
 > etapa e rede, e as com queda, ordenadas só pela variação, sem
@@ -104,7 +102,7 @@ oficial, sem vínculo com o INEP.
 > do mesmo porte), o OAuth 2.1 como
 > *resource server* no modo HTTP
 > (sem cobrança: o modo local/stdio continua gratuito e completo,
-> com as dezesseis ferramentas), o download automático das taxas de
+> com as dezessete ferramentas), o download automático das taxas de
 > rendimento ligado e conferido contra o arquivo real da edição de
 > 2025, a validação real do Censo Escolar e do IDEB registrada, a
 > ferramenta `rendimento_escolar_cidade` (aprovação, reprovação e
@@ -303,18 +301,17 @@ continuidade na mesma escola e na mesma rede, IDEB e rendimento com
 cobertura e comparação com cidades do mesmo porte na base local, sem
 ranking; matrícula por etapa não é coorte acompanhada nem vaga
 livre) e `cobertura_e_metodologia`,
-com 8 roteiros prontos no código da main ("Escolas da minha
+com 8 roteiros prontos ("Escolas da minha
 cidade", "Como está a educação da minha cidade", "Comparar
 escolas para a família", "Escolas que avançaram na cidade",
 "Escolas sem itens essenciais na cidade", "Tamanho das turmas
 na cidade", "Inclusão e educação especial na cidade" e
-"Comparar a educação entre cidades"; a versão publicada
-0.16.0 tem os sete primeiros menos o de inclusão) e o pacote
+"Comparar a educação entre cidades") e o pacote
 genérico dos irmãos ligado: exportação Markdown/CSV (`formato`), pedido
 de estrela uma vez por sessão e `cruzamento_sugerido` nas respostas com
 município.
 
-## Painel visual da cidade (na main, sem release)
+## Painel visual da cidade
 
 Em cliente com suporte a MCP Apps, o raio-x da cidade, os itens
 essenciais e a inclusão abrem um painel visual autocontido
@@ -372,7 +369,7 @@ aos agregados de inclusão responde a inclusão declarando a
 parcialidade, com universo, denominador e contexto de
 acessibilidade já agregado, sem estimar número de educação
 especial — o asset novo com esses agregados acompanha a
-próxima release. Toda resposta
+release 0.17.0, gerado pelo workflow "Base leve da release". Toda resposta
 declara em
 `fonte.base`
 qual base respondeu e a edição dos dados; falha de download é erro
@@ -536,7 +533,7 @@ MCP_TRANSPORT=http escola-da-minha-cidade-mcp
 
 Por padrão ele escuta só em `127.0.0.1:8000`, com o endpoint MCP em
 `/mcp` e a rota aberta `GET /health` (status, versão e se a base está no
-lugar — nunca caminho nem credencial). As dezessete ferramentas do código da main respondem
+lugar — nunca caminho nem credencial). As dezessete ferramentas respondem
 igual ao stdio, sobre a base local de quem opera, e são só de leitura:
 quem chama não escreve nada.
 

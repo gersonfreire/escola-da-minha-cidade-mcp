@@ -11,15 +11,15 @@ projetos irmãos. A fila é renumerada conforme os itens concluem.
 
 Inclusão e educação especial na cidade (#12, valor 5/5,
 complexidade 3/5) e o painel visual da cidade como MCP App com
-fallback textual (#14, valor 4/5, complexidade 3/5) estão
-implementados na main, ainda sem release: dezessete ferramentas
-e oito roteiros no código, contra dezesseis e sete na versão
-publicada 0.16.0. A próxima release semanal precisa anexar o
-asset leve novo com os agregados de inclusão por
-município/rede/etapa (matrículas de educação especial por
-escola fora do diretório leve) e só então as issues #12 e #14
-fecham. O painel ainda não foi provado em cliente MCP Apps
-real — limitação declarada, com fallback textual completo.
+fallback textual (#14, valor 4/5, complexidade 3/5) foram
+publicados na 0.17.0 — dezessete ferramentas e oito roteiros.
+A release precisa anexar o asset leve novo com os agregados de
+inclusão por município/rede/etapa (matrículas de educação
+especial por escola fora do diretório leve), gerado pelo
+workflow "Base leve da release"; as issues #12 e #14 só fecham
+com a publicação completa. O painel ainda não foi provado em
+cliente MCP Apps real — limitação declarada, com fallback
+textual completo. Ver "Já feito".
 
 O tamanho das turmas na cidade (#15, valor 5/5,
 complexidade 3/5) foi publicado na 0.16.0 — dezesseis
@@ -69,6 +69,26 @@ versão, pelo workflow ou pelo passo manual equivalente.
   2025 não traz endereço, bairro nem CEP.
 
 ## Já feito
+
+- Inclusão e educação especial na cidade (#12) e painel visual
+  da cidade como MCP App (#14), publicados na 0.17.0:
+  ferramenta `inclusao_educacao_especial_cidade` com matrículas
+  de educação especial e atendimento educacional especializado
+  (AEE) só em agregados por cidade, rede e etapa, com
+  denominador pareado, cobertura de declaração, acessibilidade
+  declarada, cartão compartilhável de até 700 caracteres e
+  roteiro para famílias e conselho — sem identificar aluno ou
+  escola, sem diagnóstico, lista de escolas "inclusivas" nem
+  recomendação de matrícula; na base leve, os números vivem só
+  nos agregados por município/rede/etapa e o asset anterior
+  declara a parcialidade sem estimar número de inclusão. O
+  painel lê o raio-x, os itens essenciais e a inclusão sem
+  calcular número novo, com fonte, denominador e limites
+  visíveis e fallback textual completo; ainda não provado em
+  cliente MCP Apps real — limitação declarada. Dezessete
+  ferramentas e oito roteiros prontos; o asset leve novo com os
+  agregados de inclusão acompanha a release pelo workflow
+  "Base leve da release".
 
 - Tamanho das turmas na cidade (#15), publicado na 0.16.0:
   ferramenta
@@ -459,3 +479,21 @@ versão, pelo workflow ou pelo passo manual equivalente.
   limiar declarado; asset anterior sem diretório declara a
   parcialidade, mantém o denominador do agregado e não estima
   distribuição nenhuma a partir dele.
+- 0.17.0 (01/01/2027): publicação no GitHub, no PyPI e no registro
+  oficial de servidores MCP, com a ferramenta
+  `inclusao_educacao_especial_cidade` (#12) e o painel visual da
+  cidade como MCP App com fallback textual completo (#14) —
+  dezessete ferramentas no total e oito roteiros prontos —, com
+  coluna nova na base leve: os agregados de inclusão por
+  município/rede/etapa (matrículas de educação especial por
+  escola fora do diretório leve) exigem o asset leve novo,
+  `escolas-leve.db.gz` + `escolas-leve.json`, gerado e anexado
+  pelo workflow "Base leve da release" ou pelo passo manual
+  equivalente. Limites honestos: agregados sem identificar aluno
+  ou escola, sem diagnóstico, lista de escolas "inclusivas" nem
+  recomendação de matrícula, AEE declarado não garante vaga nem
+  atendimento, denominador pareado e cobertura explícitos,
+  ausência nunca vira zero; asset anterior declara a
+  parcialidade e não estima número de inclusão; painel ainda não
+  provado em cliente MCP Apps real, com fallback textual
+  completo.

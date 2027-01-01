@@ -6,10 +6,11 @@ versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Não lançado]
 
+## [0.17.0] - 2027-01-01
+
 ### Adicionado
 
-- Ferramenta `inclusao_educacao_especial_cidade` (#12, na main,
-  ainda sem release): matrículas de educação especial e
+- Ferramenta `inclusao_educacao_especial_cidade` (#12): matrículas de educação especial e
   atendimento educacional especializado (AEE) só em agregados
   por cidade, rede e etapa do Censo mais recente, com filtro de
   rede/etapa — total, classe comum e classe exclusiva com
@@ -59,10 +60,9 @@ versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
   96,7%, 5.422 com alguma, AEE em 1.133/4.289; resumo, por
   rede, por etapa e cartão idênticos nas duas bases; asset
   leve novo de 29.091.351 bytes, contra 26.224.969 do
-  anterior). O asset leve novo precisa acompanhar a próxima
-  release.
-- Painel visual da cidade como MCP App (#14, na main, ainda sem
-  release), no padrão do Preço na Bomba: recurso `ui://`
+  anterior). O asset leve novo precisa acompanhar esta
+  release, gerado pelo workflow "Base leve da release".
+- Painel visual da cidade como MCP App (#14), no padrão do Preço na Bomba: recurso `ui://`
   autocontido, sem recurso externo nem rastreamento, ligado
   por `_meta.ui.resourceUri` ao raio-x, aos itens essenciais e
   à inclusão. Seletores de cidade/UF/rede/etapa chamam as
@@ -79,9 +79,7 @@ versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
   nunca como zero. Limitação declarada: painel ainda não
   provado em cliente MCP Apps real; testado offline (registro,
   documento, fallback e renderização com respostas da fixture).
-- Dezessete ferramentas e oito roteiros no código da main; a
-  versão publicada continua a 0.16.0 (dezesseis e sete) até a
-  próxima release semanal.
+- Dezessete ferramentas no total e um oitavo roteiro pronto.
 
 ## [0.16.0] - 2027-01-01
 
@@ -624,7 +622,8 @@ versionamento segue o [SemVer](https://semver.org/lang/pt-BR/).
   Dependabot semanal e OpenSSF Scorecard. Primeira publicação no
   GitHub, no PyPI e no registro oficial de servidores MCP.
 
-[Não lançado]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/compare/v0.16.0...HEAD
+[Não lançado]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/compare/v0.17.0...HEAD
+[0.17.0]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/releases/tag/v0.17.0
 [0.16.0]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/releases/tag/v0.16.0
 [0.15.0]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/releases/tag/v0.15.0
 [0.14.0]: https://github.com/gersonfreire/escola-da-minha-cidade-mcp/releases/tag/v0.14.0
